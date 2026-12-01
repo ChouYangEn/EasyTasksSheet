@@ -16,6 +16,7 @@ import {
   Button,
   Dialog,
   Field,
+  DateInput,
   Input,
   Select,
   Textarea,
@@ -155,23 +156,7 @@ function EditForm({
             />
           </Field>
           <Field label="排程日">
-            <Input
-              type="date"
-              value={draft.scheduledDate}
-              onChange={(e) => set('scheduledDate', e.target.value)}
-              end={
-                draft.scheduledDate ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    iconOnly
-                    icon="x"
-                    aria-label="清除排程日"
-                    onClick={() => set('scheduledDate', '')}
-                  />
-                ) : null
-              }
-            />
+            <DateInput value={draft.scheduledDate} onChange={(v) => set('scheduledDate', v)} />
           </Field>
         </div>
         <div className="ui-field">
@@ -264,7 +249,7 @@ function ScheduleForm({
         }}
       >
         <Field label={`「${item.title}」的排程日`}>
-          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} data-autofocus />
+          <DateInput value={date} onChange={setDate} clearable={false} data-autofocus />
         </Field>
       </form>
     </Dialog>

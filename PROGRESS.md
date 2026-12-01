@@ -124,3 +124,17 @@ fable 三方審查與修正：
 - Docker / Caddy / systemd 未實測；真實 GitHub API 未測。
 - 甘特圖尚未畫依賴箭頭；依賴只支援 finish-to-start、延後以日曆天推算。
 - 後端 5 處與測試 5 檔 docstring 仍寫「行為同 src/server/…」（歷史對照）。
+
+## 2026-12-01 日期選擇器與到期日顏色（`claude/date-picker`）
+
+使用者：「日期選擇工具調得更好一點」＋追加「過期的到期日在全站用顏色標出來」。規格見 [docs/design/date-picker.md](docs/design/date-picker.md)。
+
+- 全站 9 處原生 `<input type="date">`（清單 / 抽屜就地編輯、甘特排入日期、匯報報告、待辦詳情、問題回饋、稽核自訂區間）改用共用 `ui/DatePicker`：
+  - 顯示固定 `YYYY-MM-DD` ＋ 星期（不再跟瀏覽器語系變成 `12/08/2026`）。
+  - 可直接打字：`12/5`、`明天`、`下週五`、`+3`、`2週後`、`月底`…，輸入時預覽解析結果。
+  - 快捷選項（今天、明天、下週一、一週後）、清除日期。
+  - 週一起始月曆、週末底色、今天標記；方向鍵 / PageUp / PageDown / Home / End / T / Enter / Esc。
+  - 開始 / 到期日互相參照：月曆標出區間，另一端以外不可點。
+  - 面板用 popover（top layer），不被抽屜、表格、對話框裁切；`tasks/Popover` 上下都放不下時改為貼齊視窗。
+- 到期日語意上色（`lib/dates.ts` `dueState` / `dueAttrs`、`ui/DueDate`）：未完成且過期＝`--color-status-overdue-text`、今天到期＝`--color-warning-text`、已完成不標；套用於任務清單、詳情抽屜（長格式「2026/11/28（週六） 已逾期 3 天」）、看板、個人清單（任務與待辦）、待辦詳情、甘特左欄、總覽成員卡。
+- 測試：vitest 新增 `lib/dates.test.ts`、`ui/DatePicker.test.tsx`；E2E 新增 `date-picker.spec.ts`（3 個）；`task-list.spec.ts` 日期欄改以 textbox role 定位。
