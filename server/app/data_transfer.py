@@ -159,6 +159,8 @@ TaskCommentItem = create_model(
     deletedByUsername=(_OptUser, None),
     threadResolvedAt=(_OptInt, None),
     threadResolvedByUsername=(_OptUser, None),
+    #: 自動化留下的系統訊息顯示名稱（docs/design/automations.md）；一般留言為 null
+    systemLabel=(Optional[Annotated[str, StringConstraints(max_length=200)]], None),
 )
 
 #: 留言的使用者欄位（JSON 名稱 → DB 欄位）
@@ -174,6 +176,7 @@ _COMMENT_PLAIN_FIELDS = (
     ("editedAt", "edited_at"),
     ("deletedAt", "deleted_at"),
     ("threadResolvedAt", "thread_resolved_at"),
+    ("systemLabel", "system_label"),
 )
 
 
@@ -975,6 +978,8 @@ def _apply_in_tx(
     }
     dep_stats = _dependency_stats()
     if opts.mode == "replace":
+        # 自動化規則不在匯出檔內，且以本機 id 參照任務 / 狀態 / 成員：取代全部時一併清除（docs/design/automations.md）
+        conn.execute("DELETE FROM automation_rules")
         rel_stats["deleted"] = conn.execute("DELETE FROM task_relations").rowcount
         # 任務刪除時依賴關係由外鍵 ON DELETE CASCADE 一併刪除；先記下筆數
         dep_stats["deleted"] = conn.execute("SELECT count(*) FROM task_dependencies").fetchone()[0]

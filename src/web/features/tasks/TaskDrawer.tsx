@@ -18,6 +18,7 @@ import {
   Dialog,
   EmptyState,
   ErrorState,
+  Icon,
   Menu,
   Skeleton,
   Textarea,
@@ -26,6 +27,8 @@ import {
 import { TaskHistorySection } from '../audit/TaskHistorySection.tsx';
 import { PinButton } from '../personal/PinButton.tsx';
 import { DependenciesSection } from '../delay-link/DependenciesSection.tsx';
+import { TaskAutomationsSection } from '../automations/TaskAutomationsSection.tsx';
+import { lastAutomation } from '../automations/model.ts';
 import { TaskPresenceHint } from '../presence/TaskPresence.tsx';
 import { reportEditing } from '../../lib/presence.ts';
 import { useDeleteTaskOptimistic, useOptimisticUpdate } from './data.ts';
@@ -91,8 +94,11 @@ function TaskDrawerPanel({ id, leaving = false }: { id: number; leaving?: boolea
   const del = useDeleteTaskOptimistic();
   const usersById = useUsersById();
   const properties = useProperties().data;
+  // 自動化造成的變更沒有操作者（actorId = null）：最後一次更新是自動化時顯示規則名稱（docs/design/automations.md）
+  const autoName = query.data ? lastAutomation(query.data) : null;
   const nameOf = (uid: number | null) =>
-    (uid != null ? usersById.get(uid)?.displayName : undefined) ?? '其他成員';
+    (uid != null ? usersById.get(uid)?.displayName : autoName ? `自動化「${autoName}」` : undefined) ??
+    '其他成員';
   const remote = useRemoteTaskChanges(id, query.data, { properties, nameOf });
 
   useEffect(() => {
@@ -259,7 +265,17 @@ function TaskDrawerPanel({ id, leaving = false }: { id: number; leaving?: boolea
         {task && (
           <div className="task-drawer-foot tl-drawer-foot">
             <UpdatedAt at={task.createdAt} by={task.createdBy} prefix="建立於" />
-            <UpdatedAt at={task.updatedAt} by={task.updatedBy} prefix="更新於" />
+            <UpdatedAt
+              at={task.updatedAt}
+              by={autoName ? `自動化「${autoName}」` : task.updatedBy}
+              prefix="更新於"
+            />
+            {autoName && (
+              <span className="auto-mark" data-testid="auto-updated">
+                <Icon name="zap" size={12} />
+                自動化
+              </span>
+            )}
           </div>
         )}
         {task && !leaving && <DiscussionSection task={task} />}
@@ -374,6 +390,7 @@ function TaskDetail({ task, titleId }: { task: Task; titleId: string }) {
       </div>
       <RelatedTasks task={task} />
       <DependenciesSection task={task} />
+      <TaskAutomationsSection task={task} />
       <Description task={task} fx={fieldFx('description')} />
       <Checklist taskId={task.id} />
       <TaskHistorySection taskId={task.id} />

@@ -34,7 +34,8 @@ TRUNCATED_KEY = "__truncated__"
 #: 連續「調整順序」在此時間內（同一人、同一筆、尚未還原）合併為一筆
 REORDER_MERGE_MS = 10 * MINUTE_MS
 
-SOURCES = ("web", "api", "import", "sync", "system", "revert")
+#: automation：自動化規則造成的改動（server/app/automations.py；actor 為空，actor_name 為「自動化「規則名稱」」）
+SOURCES = ("web", "api", "import", "sync", "system", "revert", "automation")
 ENTITY_TYPES = (
     "task",
     "project",
@@ -48,6 +49,8 @@ ENTITY_TYPES = (
     "dependency",
     "checklist",
     "comment",
+    # 自動化規則的建立 / 修改 / 刪除（不可還原；docs/design/automations.md）
+    "automation",
 )
 ACTIONS = ("create", "update", "delete", "restore", "reorder", "reset_password", "unlock", "apply")
 
@@ -117,6 +120,7 @@ ENTITY_CAPABILITY = {
     "dependency": "tasks.edit",
     "checklist": "tasks.edit",
     "comment": "comments.moderate",
+    "automation": "automations.manage",
 }
 
 FIELD_LABELS: dict[str, dict[str, str]] = {
@@ -135,6 +139,7 @@ FIELD_LABELS: dict[str, dict[str, str]] = {
         "descriptionLocked": "描述鎖定",
     },
     "comment": {"excerpt": "內容（前 200 字）", "authorName": "發表者"},
+    "automation": {"name": "名稱", "enabled": "啟用", "scope": "範圍", "description": "內容"},
     "project": {"name": "名稱", "color": "顏色", "isArchived": "封存", "sortOrder": "順序"},
     "status": {"name": "名稱", "color": "顏色", "category": "類別", "sortOrder": "順序"},
     "property": {"name": "名稱", "type": "型別", "projectId": "適用專案", "options": "選項", "sortOrder": "順序"},

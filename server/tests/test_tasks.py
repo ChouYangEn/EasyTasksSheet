@@ -98,6 +98,10 @@ def test_create_with_title_only():
         "lockedAt": None,
         "commentCount": 0,
         "unreadComments": 0,
+        # 最後一次由自動化修改的標記（docs/design/automations.md）
+        "autoRuleId": None,
+        "autoRuleName": None,
+        "autoAt": None,
     }
     assert {k: t[k] for k in expected} == expected
     single_extra = {

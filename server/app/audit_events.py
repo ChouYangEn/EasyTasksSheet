@@ -108,12 +108,23 @@ def task_created(conn: sqlite3.Connection, actor: Any, row: Any, ts: int, source
     )
 
 
-def task_updated(conn: sqlite3.Connection, actor: Any, before_row: Any, after_row: Any, ts: int) -> int | None:
+def task_updated(
+    conn: sqlite3.Connection,
+    actor: Any,
+    before_row: Any,
+    after_row: Any,
+    ts: int,
+    *,
+    source: str = "web",
+    actor_name: str | None = None,
+    summary_prefix: str = "",
+) -> int | None:
+    """source / actor_name / summary_prefix：自動化規則造成的修改（server/app/automations.py）用來標示「自動化」"""
     b, a = diff_fields(snapshot("task", before_row), snapshot("task", after_row))
     if not b:
         return None
     tid, title = after_row["id"], after_row["title"]
-    if set(b) == {"sortOrder"}:
+    if set(b) == {"sortOrder"} and source == "web":
         return record_reorder(
             conn,
             actor=actor,
@@ -145,12 +156,14 @@ def task_updated(conn: sqlite3.Connection, actor: Any, before_row: Any, after_ro
         entity_type="task",
         entity_id=tid,
         action="update",
-        summary=summary,
+        summary=summary_prefix + summary,
         before=b,
         after=a,
         task_id=tid,
+        source=source,
         revertable=True,
         entity_label=title,
+        actor_name=actor_name,
         ts=ts,
     )
 

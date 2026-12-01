@@ -30,6 +30,7 @@ export const CAPABILITIES = {
   'sync.resolve': 'manager',
   'comments.moderate': 'manager',
   'tasks.lock': 'manager',
+  'automations.manage': 'manager',
   // root（damageable-command）
   'data.backup_db': 'root',
   'data.import_replace': 'root',

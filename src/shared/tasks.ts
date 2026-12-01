@@ -47,6 +47,13 @@ export const task = z.object({
   /** 討論區：未刪除留言數與目前使用者的未讀數（GET /api/tasks、/api/tasks/:id） */
   commentCount: z.number().int().optional(),
   unreadComments: z.number().int().optional(),
+  /**
+   * 最後一次由自動化修改的標記（docs/design/automations.md）：autoAt 等於 updatedAt 時，
+   * 代表最後一次更新是自動化規則 autoRuleName 做的。選填以相容既有資料。
+   */
+  autoRuleId: z.number().int().nullable().optional(),
+  autoRuleName: z.string().nullable().optional(),
+  autoAt: z.number().int().nullable().optional(),
   ...timestamps,
 });
 export type Task = z.infer<typeof task>;

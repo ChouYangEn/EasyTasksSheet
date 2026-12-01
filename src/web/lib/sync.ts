@@ -22,7 +22,8 @@ const TASK_DETAILS: QueryKey = ['tasks', 'detail'];
 const TASK_DEPENDENT: QueryKey[] = [queryKeys.tasks.all, ['overview'], ['personal'], AUDIT];
 
 export const ENTITY_QUERY_KEYS: Record<EntityType, QueryKey[]> = {
-  task: TASK_DEPENDENT,
+  // 自動化規則的句子會用到任務標題 / 是否已刪除，任務變更時一併重抓（只有開著的規則清單會真的重抓）
+  task: [...TASK_DEPENDENT, ['automations']],
   project: [queryKeys.projects, ...TASK_DEPENDENT],
   status: [queryKeys.statuses, ...TASK_DEPENDENT],
   property: [queryKeys.properties, queryKeys.tasks.all, AUDIT],
@@ -35,6 +36,8 @@ export const ENTITY_QUERY_KEYS: Record<EntityType, QueryKey[]> = {
   permission: [queryKeys.me, ['admin', 'permissions'], AUDIT],
   // 任務討論區：討論串與清單 / 看板 / 詳情的留言徽章（commentCount、unreadComments）；不重抓任務的其他子資源
   task_comment: [['taskComments'], queryKeys.tasks.lists(), TASK_DETAILS, AUDIT],
+  // 自動化規則（features/automations）：規則清單、任務詳情的自動化區、執行紀錄
+  automation: [['automations'], AUDIT],
 };
 
 /** 一批變更需要 invalidate 的查詢鍵（去重；meId 被修改時一併重抓 me） */

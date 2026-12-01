@@ -158,6 +158,7 @@ export const ENTITY_LABELS: Record<AuditEntityType, string> = {
   dependency: '依賴',
   checklist: '待辦清單',
   comment: '留言',
+  automation: '自動化規則',
 };
 
 export const ACTION_LABELS: Record<AuditAction, string> = {
@@ -178,6 +179,7 @@ export const SOURCE_LABELS: Record<AuditSource, string> = {
   sync: '同步',
   system: '系統',
   revert: '還原',
+  automation: '自動化',
 };
 
 export type EntryState = 'reverted' | 'revertable' | 'locked';

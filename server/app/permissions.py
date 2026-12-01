@@ -64,6 +64,7 @@ CAPABILITIES: dict[str, Role] = {
     "sync.resolve": "manager",  # 多台電腦同步：處理待確認衝突、檢視同步紀錄
     "comments.moderate": "manager",  # 任務討論區：刪除他人的訊息、標記任何討論串已解決
     "tasks.lock": "manager",  # 鎖定 / 解鎖任務描述；鎖定後仍可修改描述
+    "automations.manage": "manager",  # 全域自動化規則（任何任務發生事件都會檢查）的新增 / 修改 / 刪除
     # ── root（damageable-command）──
     "data.backup_db": "root",  # 完整資料庫 .db 備份下載（含密碼雜湊與 session）
     "data.import_replace": "root",  # 匯入「取代全部」模式
@@ -99,6 +100,11 @@ CAPABILITY_INFO: dict[str, tuple[str, str, str]] = {
     "comments.write": ("任務討論", "在任務討論區留言、回覆，並編輯或刪除自己的訊息", "work"),
     "comments.moderate": ("管理任務討論", "刪除他人在任務討論區的訊息、標記任何討論串為已解決", "work"),
     "tasks.lock": ("鎖定任務描述", "鎖定後成員無法修改描述、改在討論區補充；具此權限者仍可修改", "work"),
+    "automations.manage": (
+        "管理全域自動化",
+        "新增、修改、停用、刪除套用到所有任務的自動化規則（單一任務的規則只需「編輯任務」）",
+        "work",
+    ),
     "statuses.manage": ("管理狀態", "狀態新增、改名、改色、排序與刪除", "statuses"),
     "eng.edit": ("工程追蹤紀錄", "問題與 worktree 紀錄，含 GitHub 同步與建立 issue", "eng"),
     "eng.status.manage": ("管理工程狀態", "問題與工作樹狀態的新增、改名、改色、排序與封存", "eng"),
@@ -221,6 +227,8 @@ _WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 WRITE_GUARDS: tuple[tuple[frozenset[str], re.Pattern[str], str], ...] = (
     (_WRITE_METHODS, re.compile(r"^/api/tasks/[^/]+/comments(/|$)"), "comments.write"),
     (_WRITE_METHODS, re.compile(r"^/api/tasks(/|$)"), "tasks.edit"),
+    # 自動化規則：一律需 tasks.edit；全域規則另需 automations.manage（features/automations.py 內檢查）
+    (_WRITE_METHODS, re.compile(r"^/api/automations(/|$)"), "tasks.edit"),
     (_WRITE_METHODS, re.compile(r"^/api/feedback(/|$)"), "feedback.edit"),
     (_WRITE_METHODS, re.compile(r"^/api/personal(/|$)"), "personal.edit"),
     (_WRITE_METHODS, re.compile(r"^/api/eng/(issues|worktree-records|worktrees/pending|worktrees/paste)(/|$)"), "eng.edit"),

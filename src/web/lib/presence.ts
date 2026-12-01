@@ -143,6 +143,7 @@ const VIEW_BY_PATH: Record<string, string> = {
   '/feedback': '問題回饋',
   '/me': '個人清單',
   '/eng': '工程追蹤',
+  '/automations': '自動化',
   '/admin/users': '成員管理',
   '/admin/data': '資料管理',
 };

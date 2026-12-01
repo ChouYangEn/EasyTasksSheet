@@ -15,6 +15,8 @@ export const ENTITY_TYPES = [
   'permission',
   // 任務討論區的留言（entityId = 留言 id）：前端重抓討論區與清單的留言徽章
   'task_comment',
+  // 自動化規則（entityId = 規則 id）：規則異動與每次執行；前端重抓規則與執行紀錄
+  'automation',
 ] as const;
 export const entityType = z.enum(ENTITY_TYPES);
 export type EntityType = z.infer<typeof entityType>;

@@ -91,6 +91,8 @@ def comment_to_dict(row: sqlite3.Row) -> dict[str, Any]:
         "deletedBy": row["deleted_by"],
         "threadResolvedAt": row["thread_resolved_at"],
         "threadResolvedBy": row["thread_resolved_by"],
+        # 自動化留下的系統訊息（author 為空）顯示的名稱，例如「自動化「審查完成」」；一般留言為 null
+        "systemLabel": row["system_label"] if "system_label" in row.keys() else None,
     }
 
 

@@ -75,6 +75,16 @@ PROBES = {
     "audit.view": lambda _api: ("GET", "/api/admin/audit", None),
     "audit.revert": lambda _api: ("POST", "/api/admin/audit/999999/revert", {}),
     "audit.view_task_history": lambda _api: ("GET", "/api/tasks/1/history", None),
+    # 全域自動化規則（docs/design/automations.md）
+    "automations.manage": lambda _api: (
+        "POST",
+        "/api/automations",
+        {
+            "scope": "global",
+            "trigger": {"type": "task_created"},
+            "actions": [{"type": "add_comment", "target": "trigger", "body": "權限測試"}],
+        },
+    ),
 }
 
 
@@ -127,6 +137,7 @@ def test_matrix_shape():
         "audit.revert",
         "comments.moderate",
         "tasks.lock",
+        "automations.manage",
     }
     assert by_role["root"] - by_role["manager"] == {
         "data.backup_db",

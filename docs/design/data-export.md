@@ -46,6 +46,8 @@
   taskComments（任務討論區，見 task-discussion.md；父留言須同任務且為根訊息、replyTo 須同串，違規者略過並列出原因；
   更新既有留言不改其所屬任務與討論串）、attachments（只有元資料，匯入時忽略）。
   不含 sessions、login_attempts、changes 與快取 / 快照表。
+- **自動化規則與執行紀錄不匯出**（[automations.md](automations.md) §14）：取代全部匯入時清除所有規則；合併匯入不動規則；
+  匯入寫入的資料不會觸發自動化。自動化的系統訊息隨留言匯出（`taskComments[].systemLabel`，舊檔缺此欄視為一般留言）。
 - 成員 inOverview 只套用到匯入時**新建立**的帳號（缺漏依角色預設），既有帳號不覆寫。描述鎖定旗標由匯入帶入
   （匯入需 manager 權限，屬有權限者執行）；sync-push 則不得改變鎖定，見 [sync.md](../sync.md)。
 - sync-push（多台電腦同步）只涵蓋 SPECS 內的類別（含 taskChecklistItems），不含 taskRelations、taskDependencies、taskComments。
