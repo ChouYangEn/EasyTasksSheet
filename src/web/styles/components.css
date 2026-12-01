@@ -1,6 +1,12 @@
 /* 基礎元件樣式（docs/design/core-shell.md §3）。只用 tokens.css 的變數，不寫死色碼。 */
 
 @layer base {
+  html {
+    /* 原生控制項（日期輸入、捲軸）一律用淺色外觀，不隨系統深色模式變黑 */
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
   html,
   body {
     background: var(--color-bg);
@@ -9,6 +15,10 @@
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    /* 中英文、中文與數字相鄰而沒打空白時，由瀏覽器補上細間距（支援的瀏覽器才生效） */
+    text-autospace: normal;
   }
   body {
     margin: 0;
@@ -17,9 +27,61 @@
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
+  ::selection {
+    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  }
   .tabular-nums,
   time {
     font-variant-numeric: tabular-nums;
+  }
+  /*
+   * 說明文字裡的指令 / 檔名：等寬字 + 淡底，和一般文字分得開。有自己 class 的 code 不受影響；
+   * 各功能在 components 層寫的 `.xxx code` 規則仍會蓋過這裡（base 層）。
+   */
+  code:not([class]) {
+    padding: 1px 5px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, currentColor 7%, transparent);
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+  }
+  /* 輸入框、程式碼維持原樣，不自動補字距（游標位置與等寬對齊不受影響） */
+  input,
+  textarea,
+  pre,
+  code,
+  kbd {
+    text-autospace: no-autospace;
+  }
+
+  /*
+   * 捲軸：細、圓角、平時很淡，滑過才加深；不佔視覺重量（Windows 預設捲軸又寬又有箭頭）。
+   * Chromium / Safari 用 ::-webkit-scrollbar；其餘（Firefox）用標準屬性。
+   */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    min-height: 32px;
+    min-width: 32px;
+    border: 2px solid transparent;
+    border-radius: var(--radius-full);
+    background: var(--color-scrollbar);
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-scrollbar-hover);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-scrollbar) transparent;
+    }
   }
 }
 
@@ -53,6 +115,7 @@
     transition:
       background-color var(--duration-fast) var(--ease-standard),
       border-color var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-fast) var(--ease-standard),
       color var(--duration-fast) var(--ease-standard);
   }
   .ui-btn svg {
@@ -60,10 +123,12 @@
   }
   .ui-btn--sm {
     height: var(--control-sm);
+    padding: 0 10px;
   }
   .ui-btn--lg {
     height: var(--control-lg);
     padding: 0 16px;
+    font-size: var(--text-base);
   }
   .ui-btn--icon {
     padding: 0;
@@ -78,16 +143,22 @@
   .ui-btn--full {
     width: 100%;
   }
+  /* 主要 / 危險按鈕：深一階的邊 + 頂緣一道亮線，讓色塊有厚度而不是一片平塗 */
   .ui-btn--primary {
     background: var(--color-accent);
+    border-color: var(--color-accent-hover);
     color: var(--color-text-on-accent);
-    box-shadow: var(--shadow-xs);
+    box-shadow:
+      var(--shadow-xs),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16);
   }
   .ui-btn--primary:hover {
     background: var(--color-accent-hover);
+    border-color: var(--color-accent-active);
   }
   .ui-btn--primary:active {
     background: var(--color-accent-active);
+    border-color: var(--color-accent-active);
   }
   .ui-btn--secondary {
     background: var(--color-surface);
@@ -115,8 +186,11 @@
   }
   .ui-btn--danger {
     background: var(--color-danger);
+    border-color: color-mix(in srgb, var(--color-danger) 88%, var(--color-text));
     color: var(--color-text-on-accent);
-    box-shadow: var(--shadow-xs);
+    box-shadow:
+      var(--shadow-xs),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16);
   }
   .ui-btn--danger:hover {
     background: color-mix(in srgb, var(--color-danger) 92%, var(--color-text));
@@ -132,6 +206,7 @@
   .ui-btn--primary:disabled,
   .ui-btn--danger:disabled {
     background: var(--color-surface-active);
+    border-color: transparent;
   }
   .ui-btn--secondary:disabled {
     background: var(--color-surface);
@@ -168,15 +243,25 @@
       transform: rotate(360deg);
     }
   }
+  /* 載入骨架：一道由左到右的微光，比整塊閃爍安靜 */
   .ui-skeleton {
     display: block;
-    background: var(--color-surface-active);
+    background: linear-gradient(
+      90deg,
+      var(--color-surface-active) 0%,
+      var(--color-surface-hover) 45%,
+      var(--color-surface-active) 90%
+    );
+    background-size: 200% 100%;
     border-radius: var(--radius-sm);
-    animation: ui-pulse 1.2s ease-in-out infinite;
+    animation: ui-shimmer 1.4s ease-in-out infinite;
   }
-  @keyframes ui-pulse {
-    50% {
-      opacity: 0.45;
+  @keyframes ui-shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -100% 0;
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -223,6 +308,7 @@
     color: var(--color-text);
     font: inherit;
     font-size: var(--text-sm);
+    box-shadow: var(--shadow-xs);
     transition:
       border-color var(--duration-fast) var(--ease-standard),
       box-shadow var(--duration-fast) var(--ease-standard);
@@ -241,6 +327,7 @@
   .ui-textarea {
     padding: 6px 10px;
     min-height: 80px;
+    line-height: var(--text-sm--line-height);
     resize: vertical;
   }
   .ui-input::placeholder,
@@ -261,10 +348,15 @@
   .ui-textarea[aria-invalid='true'] {
     border-color: var(--color-danger);
   }
+  .ui-input[aria-invalid='true']:focus,
+  .ui-textarea[aria-invalid='true']:focus {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 22%, transparent);
+  }
   .ui-input:disabled,
   .ui-textarea:disabled {
     background: var(--color-bg);
     color: var(--color-text-disabled);
+    box-shadow: none;
     cursor: not-allowed;
   }
   .ui-input:read-only:not(.ui-input--keep-border),
@@ -315,9 +407,14 @@
     font-weight: var(--font-medium);
     cursor: pointer;
     white-space: nowrap;
+    box-shadow: var(--shadow-xs);
     transition:
       background-color var(--duration-fast) var(--ease-standard),
       border-color var(--duration-fast) var(--ease-standard);
+  }
+  .ui-select-trigger[aria-expanded='true'] {
+    border-color: var(--color-border-strong);
+    background: var(--color-surface-hover);
   }
   .ui-select-trigger:hover {
     border-color: var(--color-border-strong);
@@ -331,6 +428,7 @@
   .ui-select-trigger:disabled {
     color: var(--color-text-disabled);
     background: var(--color-bg);
+    box-shadow: none;
     cursor: not-allowed;
   }
   .ui-select-trigger .ui-select-chevron {
@@ -375,10 +473,11 @@
     min-height: 32px;
     padding: 0 8px;
     border: none;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     background: transparent;
     color: var(--color-text);
     font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
     text-align: left;
     cursor: pointer;
     white-space: nowrap;
@@ -393,6 +492,10 @@
   }
   .ui-option--danger {
     color: var(--color-danger-text);
+  }
+  .ui-option--danger[data-highlighted='true'],
+  .ui-option--danger:hover {
+    background: var(--color-danger-soft);
   }
   .ui-option-label {
     flex: 1;
@@ -445,6 +548,7 @@
     border: 1px solid var(--color-border-strong);
     border-radius: var(--radius-sm);
     background: var(--color-surface);
+    box-shadow: var(--shadow-xs);
     display: inline-grid;
     place-content: center;
     cursor: pointer;
@@ -467,9 +571,14 @@
     border-bottom: 2px solid var(--color-text-on-accent);
     transform: translateY(-1px) rotate(-45deg);
   }
+  .ui-checkbox:checked:hover:not(:disabled) {
+    background: var(--color-accent-hover);
+    border-color: var(--color-accent-hover);
+  }
   .ui-checkbox:disabled {
     background: var(--color-surface-active);
     border-color: var(--color-border);
+    box-shadow: none;
     cursor: not-allowed;
   }
   .ui-checkbox-label {
@@ -486,10 +595,13 @@
     margin: auto;
     padding: 0;
     border: none;
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-xl);
     background: var(--color-surface);
     color: var(--color-text);
-    box-shadow: var(--shadow-lg);
+    /* 外圈一道極淡的描邊，讓白色對話框在遮罩上邊緣清楚 */
+    box-shadow:
+      0 0 0 1px rgba(16, 24, 40, 0.06),
+      var(--shadow-lg);
     overflow: hidden;
   }
   .ui-dialog--md {
@@ -510,7 +622,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 20px 24px;
+    padding: 20px 20px 16px 24px;
   }
   .ui-dialog-title {
     margin: 0;
@@ -526,8 +638,9 @@
     display: flex;
     justify-content: flex-end;
     gap: 8px;
-    padding: 16px 24px;
-    border-top: 1px solid var(--color-border-subtle);
+    padding: 14px 24px;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-bg);
   }
 
   /* ── Badge / StatusBadge ──────────────── */
@@ -589,6 +702,8 @@
     line-height: 1;
     background: var(--avatar-bg, var(--color-surface-active));
     color: var(--avatar-fg, var(--color-text-secondary));
+    /* 同色系的細內框：淡色底放在白底或淡底上，輪廓仍然清楚 */
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent);
     user-select: none;
   }
   .ui-avatar--xs {
@@ -613,6 +728,7 @@
   .ui-avatar--empty {
     background: transparent;
     border: 1px dashed var(--color-border-strong);
+    box-shadow: none;
     color: var(--color-text-tertiary);
   }
   .ui-avatar-group {
@@ -623,7 +739,9 @@
     margin-left: -6px;
   }
   .ui-avatar-group .ui-avatar {
-    box-shadow: 0 0 0 2px var(--color-surface);
+    box-shadow:
+      0 0 0 2px var(--color-surface),
+      inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent);
   }
 
   /* ── Tooltip ──────────────────────────── */
@@ -638,14 +756,15 @@
     left: 50%;
     bottom: calc(100% + 6px);
     transform: translateX(-50%);
-    padding: 4px 8px;
-    border-radius: var(--radius-sm);
+    padding: 5px 8px;
+    border-radius: var(--radius-md);
     background: var(--color-text);
     color: var(--color-text-on-accent);
     font-size: var(--text-xs);
     line-height: var(--text-xs--line-height);
-    font-weight: var(--font-regular);
+    font-weight: var(--font-medium);
     white-space: nowrap;
+    box-shadow: var(--shadow-sm);
     pointer-events: none;
   }
   .ui-tooltip--bottom {
@@ -667,18 +786,23 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
+  /* 鍵帽：底緣加厚一線，看起來像一顆鍵 */
   .ui-kbd {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    min-width: 18px;
     height: 18px;
     padding: 0 4px;
-    font-family: var(--font-mono);
-    font-size: var(--text-xs);
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: var(--font-medium);
     line-height: 1;
     color: var(--color-text-secondary);
-    background: var(--color-bg);
+    background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
+    box-shadow: inset 0 -1px 0 var(--color-border);
   }
 
   /* ── 提示列（登入頁、頁內提示） ───────── */
@@ -686,7 +810,7 @@
     display: flex;
     align-items: flex-start;
     gap: 8px;
-    padding: 8px 12px;
+    padding: 9px 12px;
     border: 1px solid var(--alert-border);
     border-radius: var(--radius-md);
     background: var(--alert-bg);
@@ -732,18 +856,30 @@
     gap: 4px;
     padding: var(--space-12) var(--space-4);
   }
+  /* 圖示縮為 24px 放進 48px 的圓角方塊：空畫面有個視覺重心，不再只是一個很大的細線圖示 */
   .ui-empty-icon {
-    color: var(--color-text-tertiary);
-    margin-bottom: 8px;
+    box-sizing: content-box;
+    width: 24px;
+    height: 24px;
+    padding: 11px;
+    margin-bottom: 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-xs);
+    color: var(--color-text-secondary);
   }
   .ui-empty--error .ui-empty-icon {
-    color: var(--color-danger);
+    border-color: var(--color-danger-border);
+    background: var(--color-danger-soft);
+    box-shadow: none;
+    color: var(--color-danger-text);
   }
   .ui-empty-title {
     margin: 0;
     font-size: var(--text-base);
     line-height: var(--text-base--line-height);
-    font-weight: var(--font-medium);
+    font-weight: var(--font-semibold);
     color: var(--color-text);
   }
   .ui-empty-desc {
@@ -751,9 +887,10 @@
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
     max-width: 420px;
+    text-wrap: balance;
   }
   .ui-empty-action {
-    margin-top: 12px;
+    margin-top: 16px;
   }
 
   /* ── Toast（僅外觀，佇列由 T9 實作） ──── */

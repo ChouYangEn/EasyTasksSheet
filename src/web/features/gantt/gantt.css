@@ -18,6 +18,7 @@
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xs);
     overflow: hidden;
   }
   .gantt--compact {
@@ -44,6 +45,7 @@
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xs);
     overflow: hidden;
   }
   .gantt-stack > * + * {
@@ -52,6 +54,7 @@
   .gantt-stack > .gantt {
     border: 0;
     border-radius: 0;
+    box-shadow: none;
   }
 
   /* ── 表頭 ── */
@@ -415,12 +418,12 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* 起訖日期長短不一、整段靠右，等寬數字對不齊任何東西，只會佔寬度；用比例數字把空間留給任務標題 */
   .gantt-task-dates {
     flex: none;
     margin-left: auto;
     font-size: var(--text-xs);
     color: var(--color-text-tertiary);
-    font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
   .gantt-task-dates.is-overdue {

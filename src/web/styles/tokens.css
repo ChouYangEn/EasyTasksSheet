@@ -1,5 +1,6 @@
 /*
- * 設計 token（docs/design/core-shell.md §2）。全專案基準，各軌道只引用變數名稱，不得自訂色碼或尺寸。
+ * 設計 token（docs/design/core-shell.md §2；2026-12 視覺精修見 docs/design/ui-polish.md）。
+ * 全專案基準，各軌道只引用變數名稱，不得自訂色碼或尺寸。
  * 色彩、字級、圓角、陰影放在 Tailwind @theme（static：全部輸出到 :root），同時產生 utility：
  *   bg-surface、text-text-secondary（或別名 text-secondary）、border-border、rounded-md、shadow-md、text-sm…
  * 其餘（間距、字重、控制項高度、版面、層級、動態）為一般 :root 變數。
@@ -18,8 +19,9 @@
   --color-border-subtle: #eef0f2;
   --color-border-strong: #c9cdd4;
   --color-text: #1c2024;
-  --color-text-secondary: #5b6370;
-  --color-text-tertiary: #8b929d;
+  /* 次要 / 輔助文字在白底上的對比：7.4:1 / 4.5:1（輔助文字原為 3.1:1，12px 小字不易讀） */
+  --color-text-secondary: #4e5663;
+  --color-text-tertiary: #6f7783;
   --color-text-disabled: #b4b9c1;
   --color-text-on-accent: #ffffff;
   --color-accent: #2f6feb;
@@ -27,8 +29,11 @@
   --color-accent-active: #1d4cb0;
   --color-accent-soft: #eaf1fe;
   --color-accent-text: #1f56c4;
-  --color-focus-ring: rgba(47, 111, 235, 0.35);
-  --color-overlay: rgba(20, 24, 32, 0.4);
+  --color-focus-ring: rgba(47, 111, 235, 0.28);
+  --color-overlay: rgba(20, 24, 32, 0.44);
+  /* 捲軸（細、圓角；hover 才加深） */
+  --color-scrollbar: rgba(28, 32, 36, 0.18);
+  --color-scrollbar-hover: rgba(28, 32, 36, 0.34);
 
   /* 2.2 語意色 */
   --color-success: #1f9d61;
@@ -39,7 +44,8 @@
   --color-warning-soft: #fdf3df;
   --color-warning-text: #8f5a06;
   --color-warning-border: #f3d9a4;
-  --color-danger: #d8433b;
+  /* 白字在危險色按鈕上的對比 4.8:1（原 #d8433b 為 4.4:1） */
+  --color-danger: #d13c34;
   --color-danger-soft: #fdecea;
   --color-danger-text: #a82c26;
   --color-danger-border: #f4c4c0;
@@ -92,8 +98,14 @@
   --color-tag-teal-text: color-mix(in srgb, #1a9ba8 70%, #000000);
 
   /* 2.4 字級 */
-  --font-sans: 'Inter', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
-  --font-mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  /*
+   * 英數用隨站附帶的 Inter（styles/fonts.css，只涵蓋基本拉丁字元），中文依序用系統的
+   * Noto Sans TC（Windows 11 內建）、蘋方、微軟正黑體 UI。中文標點不在 Inter 的範圍內，仍由中文字型繪製。
+   */
+  --font-sans:
+    'Inter', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei UI', 'Microsoft JhengHei', 'Noto Sans CJK TC',
+    system-ui, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'Cascadia Mono', 'SF Mono', Consolas, monospace;
   --text-xs: 12px;
   --text-xs--line-height: 16px;
   --text-sm: 13px;
@@ -111,11 +123,16 @@
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 10px;
+  --radius-xl: 14px;
   --radius-full: 9999px;
+  /*
+   * 陰影改為「貼近的細影 + 擴散的柔影」兩層，浮層邊緣較清楚、不會只是一團灰。
+   * xs：按鈕、輸入框、卡片；sm：拖曳中、hover 浮起；md：選單、Popover、Toast；lg：Dialog、抽屜。
+   */
   --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.05);
-  --shadow-sm: 0 2px 6px rgba(16, 24, 40, 0.08);
-  --shadow-md: 0 8px 24px rgba(16, 24, 40, 0.12);
-  --shadow-lg: 0 16px 48px rgba(16, 24, 40, 0.18);
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06), 0 2px 8px -1px rgba(16, 24, 40, 0.08);
+  --shadow-md: 0 2px 4px -1px rgba(16, 24, 40, 0.06), 0 10px 28px -4px rgba(16, 24, 40, 0.14);
+  --shadow-lg: 0 4px 10px -2px rgba(16, 24, 40, 0.08), 0 24px 56px -8px rgba(16, 24, 40, 0.22);
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
