@@ -17,3 +17,16 @@ export function stripBase(pathname: string): string {
   if (pathname === BASE_PATH) return '/';
   return pathname.startsWith(`${BASE_PATH}/`) ? pathname.slice(BASE_PATH.length) : pathname;
 }
+
+/**
+ * 確保交給 router 的是「路由路徑」：若誤傳了含前綴的瀏覽器網址（/easytasks/me?x=1），去掉前綴。
+ * router 有 basename，會自己再加一次前綴；沒去掉就會變成 /easytasks/easytasks/... 而找不到頁面。
+ */
+export function toRoutePath(to: string): string {
+  if (!BASE_PATH || !to.startsWith(BASE_PATH)) return to;
+  const rest = to.slice(BASE_PATH.length);
+  if (rest === '') return '/';
+  if (rest.startsWith('/')) return rest;
+  if (rest.startsWith('?') || rest.startsWith('#')) return `/${rest}`;
+  return to; // 例如 /easytasks2：只是開頭相同，不是前綴
+}
