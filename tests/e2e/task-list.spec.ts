@@ -95,13 +95,22 @@ test('List 檢視：快速新增、就地編輯、狀態、排序、自訂欄位
 
   // ── 日期：到期日早於開始日 → 錯誤；正常日期 → 寫入 ──
   await rowB.locator('.tl-field--startDate').click();
-  await page.getByRole('dialog', { name: '開始日' }).getByRole('textbox', { name: '開始日' }).fill('2026-12-05');
+  await page
+    .getByRole('dialog', { name: '開始日' })
+    .getByRole('textbox', { name: '開始日' })
+    .fill('2026-12-05');
   await expect(rowB.locator('.tl-field--startDate')).toContainText('12/05');
   await rowB.locator('.tl-field--dueDate').click();
-  await page.getByRole('dialog', { name: '到期日' }).getByRole('textbox', { name: '到期日' }).fill('2026-12-01');
+  await page
+    .getByRole('dialog', { name: '到期日' })
+    .getByRole('textbox', { name: '到期日' })
+    .fill('2026-12-01');
   await expect(rowB.getByRole('alert')).toHaveText('到期日不可早於開始日');
   await rowB.locator('.tl-field--dueDate').click();
-  await page.getByRole('dialog', { name: '到期日' }).getByRole('textbox', { name: '到期日' }).fill('2026-12-31');
+  await page
+    .getByRole('dialog', { name: '到期日' })
+    .getByRole('textbox', { name: '到期日' })
+    .fill('2026-12-31');
   await expect(rowB.locator('.tl-field--dueDate')).toContainText('12/31');
 
   // ── 預估工時：非數字 → 錯誤並回復；2.5 → 寫入 ──
