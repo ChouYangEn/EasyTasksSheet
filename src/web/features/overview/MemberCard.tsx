@@ -10,6 +10,7 @@ import type {
 import type { StatusCategory } from '../../../shared/projects.ts';
 import { statusStyle, statusTone } from '../../lib/colors.ts';
 import { openTask } from '../../lib/openTask.ts';
+import { dueAttrs } from '../../lib/dates.ts';
 import { Avatar, Badge, Button, Tooltip, UpdatedAt } from '../../ui/index.ts';
 import { formatHours, shortDate } from './useOverview.ts';
 import { MemberWeeks } from './WeeksActivity.tsx';
@@ -81,7 +82,6 @@ export function MemberCard({
           {shown.map((t) => {
             const s = statusById.get(t.statusId);
             const tone = s ? statusTone(s) : 'doing';
-            const late = !!t.dueDate && t.dueDate < today;
             return (
               <li key={t.id} className="ov-doing-row">
                 <span className="ui-dot ui-dot--md ov-doing-dot" style={statusStyle(tone)} />
@@ -93,9 +93,7 @@ export function MemberCard({
                 >
                   {t.title}
                 </button>
-                {t.dueDate && (
-                  <span className={`ov-doing-due${late ? ' is-overdue' : ''}`}>{shortDate(t.dueDate)}</span>
-                )}
+                {t.dueDate && <DoingDue date={t.dueDate} today={today} />}
                 <UpdatedAt at={t.updatedAt} by={t.updatedBy} />
               </li>
             );
@@ -155,5 +153,16 @@ export function UnassignedCard({ data }: { data: OverviewResponse['unassigned'] 
         </Link>
       </footer>
     </article>
+  );
+}
+
+/** 進行中任務的到期日：逾期 / 今天到期以共用語意上色（docs/design/date-picker.md） */
+function DoingDue({ date, today }: { date: string; today: string }) {
+  const { note, ...due } = dueAttrs(date, false, today);
+  return (
+    <span {...due} className={`ov-doing-due ui-due${due['data-due'] === 'overdue' ? ' is-overdue' : ''}`}>
+      {shortDate(date)}
+      {note && <span className="sr-only">，{note}</span>}
+    </span>
   );
 }

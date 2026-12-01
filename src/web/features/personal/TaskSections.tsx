@@ -14,6 +14,7 @@ import {
   StatusBadge,
   Tooltip,
   UpdatedAt,
+  DueDate,
 } from '../../ui/index.ts';
 import { usePins } from './api.ts';
 import { assignedRows, dueLabel, isDoneTask } from './model.ts';
@@ -121,7 +122,11 @@ function TaskRow({ task, showAssignee }: { task: Task; showAssignee: boolean }) 
           </Tooltip>
           <span className="pl-task-project-name">{project?.name ?? '—'}</span>
         </span>
-        <span className={`pl-task-due${due.overdue ? ' is-overdue' : ''}`}>{due.text}</span>
+        {task.dueDate ? (
+          <DueDate date={task.dueDate} done={done} text={due.text} className="pl-task-due" />
+        ) : (
+          <span className="pl-task-due">{due.text}</span>
+        )}
         <span className="pl-task-updated">
           <UpdatedAt at={task.updatedAt} by={task.updatedBy} />
         </span>

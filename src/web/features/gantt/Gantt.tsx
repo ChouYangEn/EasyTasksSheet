@@ -20,6 +20,7 @@ import { prefersReducedMotion } from '../../lib/motion.ts';
 import { openTask, readTaskParam } from '../../lib/openTask.ts';
 import { isEditableTarget } from '../../lib/shortcuts.ts';
 import { readStorage, writeStorage } from '../../lib/storage.ts';
+import { dueAttrs } from '../../lib/dates.ts';
 import { Avatar, Badge, ColorDot, Icon, Tooltip } from '../../ui/index.ts';
 import { buildGroups, groupSpan, type GanttGroup, type GroupBy } from './grouping.ts';
 import {
@@ -1091,11 +1092,16 @@ export function Gantt({
                     <span className="gantt-task-title" title={t.title}>
                       {t.title}
                     </span>
-                    {dates && (
-                      <span className={`gantt-task-dates${overdue ? ' is-overdue' : ''}`}>
-                        {overdue ? <Tooltip content={`已逾期 ${odDays} 天`}>{dates}</Tooltip> : dates}
-                      </span>
-                    )}
+                    {dates &&
+                      (() => {
+                        // 起訖文字整段依到期日語意上色：逾期 / 今天到期（共用 dueAttrs，已完成不標）
+                        const { note, ...due } = dueAttrs(t.dueDate, done, today);
+                        return (
+                          <span {...due} className={`gantt-task-dates ui-due${overdue ? ' is-overdue' : ''}`}>
+                            {note ? <Tooltip content={note}>{dates}</Tooltip> : dates}
+                          </span>
+                        );
+                      })()}
                   </div>
                   <div className="gantt-cell-time">
                     {span && geo && (

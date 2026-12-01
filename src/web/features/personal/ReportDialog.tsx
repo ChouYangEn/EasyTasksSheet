@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { REPORT_MAX_DAYS, type ReportIncludeKey } from '../../../shared/personal.ts';
 import { toast } from '../../lib/toast.ts';
-import { Button, Checkbox, ColorDot, Dialog, ErrorState, Spinner } from '../../ui/index.ts';
+import { Button, Checkbox, ColorDot, DateInput, Dialog, ErrorState, Spinner } from '../../ui/index.ts';
 import { useReport } from './api.ts';
 import {
   DEFAULT_REPORT_OPTIONS,
@@ -312,26 +312,31 @@ export function ReportDialog({
                 ))}
               </select>
             </label>
-            <label className="pl-report-field">
-              <span>開始日</span>
-              <input
-                className="ui-input"
-                type="date"
+            {/* 不用 <label> 包住：日期面板在輸入框內部，點面板會被 label 轉成點輸入框 */}
+            <div className="pl-report-field">
+              <span aria-hidden>開始日</span>
+              <DateInput
+                aria-label="開始日"
                 value={from}
+                clearable={false}
                 max={to || undefined}
-                onChange={(e) => setDate('from', e.target.value)}
+                rangeStart={from || undefined}
+                rangeEnd={to || undefined}
+                onChange={(v) => setDate('from', v)}
               />
-            </label>
-            <label className="pl-report-field">
-              <span>結束日</span>
-              <input
-                className="ui-input"
-                type="date"
+            </div>
+            <div className="pl-report-field">
+              <span aria-hidden>結束日</span>
+              <DateInput
+                aria-label="結束日"
                 value={to}
+                clearable={false}
                 min={from || undefined}
-                onChange={(e) => setDate('to', e.target.value)}
+                rangeStart={from || undefined}
+                rangeEnd={to || undefined}
+                onChange={(v) => setDate('to', v)}
               />
-            </label>
+            </div>
           </div>
           <fieldset className="pl-report-opts">
             <legend>納入內容</legend>
