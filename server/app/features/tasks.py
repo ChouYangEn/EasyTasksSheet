@@ -16,7 +16,9 @@ from ..context import get_ctx
 from ..db import next_sort_order, row_to_dict, rows_to_dicts
 from ..errors import bad_request, forbidden, not_found, validation_error
 from ..permissions import can, denied
+from ..dependency_calc import today_local
 from ..schemas import TaskCreateInput, TaskUpdateInput
+from ..task_focus import FOCUS_KEYS, last_comment_times, matches_focus, status_categories
 from ..validate import parse_id, present, read_json
 from .dependencies import attach_dependency_fields, attach_dependency_fields_conn
 from .properties import merge_custom_values
@@ -111,8 +113,14 @@ def _query_issue(name: str, message: str) -> Exception:
 
 @router.get("")
 async def list_tasks(request: Request):
-    """篩選：project / status / assignee 為逗號分隔多值，assignee 可含 none（未指派）；q 為標題關鍵字"""
+    """篩選：project / status / assignee 為逗號分隔多值，assignee 可含 none（未指派）；q 為標題關鍵字；
+    focus 為「只看」條件（六選一，見 task_focus.py / docs/design/admin-oversight.md），與其他條件為 AND"""
     qp = request.query_params
+    focus = qp.get("focus")
+    if focus == "":
+        focus = None
+    if focus is not None and focus not in FOCUS_KEYS:
+        raise _query_issue("focus", f"須為 {' / '.join(FOCUS_KEYS)} 之一")
     conds = ["deleted_at IS NULL"]
     params: list[Any] = []
 
@@ -161,9 +169,28 @@ async def list_tasks(request: Request):
         items = with_checklist_counts(ctx.db.conn, rows_to_dicts(rows), all_tasks=True)
         # 留言數與未讀數：單一聚合查詢（不逐筆查詢）
         stats = comment_stats(ctx.db.conn, ctx.user["id"] if ctx.user else None)
+        if focus is not None:
+            categories = status_categories(ctx.db.conn)
+            last_comments = last_comment_times(ctx.db.conn) if focus == "stale" else {}
     items = [with_comment_stats(t, stats) for t in items]
-    # 依賴（阻擋關係）欄位：isBlocked / blockedByCount / blocksCount / delayDays / projectedEnd（單次批次推算）
-    return attach_dependency_fields(ctx.db, items, ctx.now())
+    # 依賴（阻擋關係）欄位：isBlocked / blockedByCount / blocksCount / delayDays / projectedEnd / scheduleConflict
+    now = ctx.now()
+    items = attach_dependency_fields(ctx.db, items, now)
+    if focus is not None:
+        today = today_local(now)
+        items = [
+            t
+            for t in items
+            if matches_focus(
+                t,
+                focus,
+                category=categories.get(t["statusId"], "todo"),
+                today=today,
+                now_ms=now,
+                last_comment_at=last_comments.get(t["id"]),
+            )
+        ]
+    return items
 
 
 @router.post("")

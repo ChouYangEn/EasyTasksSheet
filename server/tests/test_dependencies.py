@@ -10,6 +10,8 @@ from server.app.dependency_calc import (
     components,
     compute_projections,
     critical_path,
+    downstream_counts,
+    edge_states,
     find_cycle,
     layer_depths,
     today_local,
@@ -438,3 +440,88 @@ def test_old_export_without_dependencies_still_imports(tmp_path):
     assert pv.status_code == 200, pv.text
     bad = {**doc, dt.DEP_KEY: [{"uid": "x"}]}
     assert b.request("POST", "/api/admin/data/import/preview", bad).status_code == 400
+
+
+# ── 時程衝突、依賴邊狀態、下游數（docs/design/admin-oversight.md §4.1） ──
+
+
+def test_schedule_conflict_date_combinations():
+    blocker = T(1, due="2026-01-10")  # bound = 01-11
+    # 有起訖：開始 01-08 < 01-11 → 衝突；開始 01-11 → 不衝突
+    assert proj([blocker, T(2, "2026-01-08", "2026-01-12")], [Edge(1, 2)])[2].schedule_conflict is True
+    assert proj([blocker, T(2, "2026-01-11", "2026-01-12")], [Edge(1, 2)])[2].schedule_conflict is False
+    # 只有到期：等同 delayDays > 0
+    p = proj([blocker, T(2, due="2026-01-10")], [Edge(1, 2)])
+    assert p[2].schedule_conflict is True and p[2].delay_days == 1
+    p = proj([blocker, T(2, due="2026-01-11")], [Edge(1, 2)])
+    assert p[2].schedule_conflict is False and p[2].delay_days == 0
+    # 只有開始：delayDays 為 None，但仍標出衝突
+    p = proj([blocker, T(2, start="2026-01-09")], [Edge(1, 2)])
+    assert p[2].schedule_conflict is True and p[2].delay_days is None
+    # 都沒有：無法判斷
+    assert proj([blocker, T(2)], [Edge(1, 2)])[2].schedule_conflict is False
+    # 前置任務沒有任何日期 → 不算衝突
+    assert proj([T(1), T(2, due="2026-01-06")], [Edge(1, 2)])[2].schedule_conflict is False
+    # 前置任務完成後解除
+    assert proj([T(1, due="2026-01-10", done=True), T(2, due="2026-01-06")], [Edge(1, 2)])[2].schedule_conflict is False
+    # 前置任務本身不算衝突
+    assert proj([blocker, T(2, due="2026-01-06")], [Edge(1, 2)])[1].schedule_conflict is False
+    assert proj([blocker, T(2, due="2026-01-06")], [Edge(1, 2)])[1].as_api()["scheduleConflict"] is False
+
+
+def test_edge_states_ok_conflict_unknown():
+    tasks = {
+        1: T(1, due="2026-01-10"),
+        2: T(2, "2026-01-08", "2026-01-12"),  # 01-08 < 01-11 → 差 3 天
+        3: T(3, "2026-01-20", "2026-01-22"),  # ok
+        4: T(4),  # 後續沒有日期 → unknown
+        5: T(5),  # 前置沒有日期
+        6: T(6, due="2026-01-07"),
+        7: T(7, due="2026-01-30", done=True),
+        8: T(8, due="2026-01-01"),
+    }
+    edges = [Edge(1, 2), Edge(1, 3), Edge(1, 4), Edge(5, 6), Edge(7, 8), Edge(1, 6, lag=2)]
+    p = compute_projections(tasks, edges, TODAY)
+    st = edge_states(tasks, edges, p)
+    assert (7, 8) not in st  # 前置已完成 → 不是有效邊
+    assert st[(1, 2)] == {"blockerEnd": "2026-01-10", "requiredStart": "2026-01-11", "state": "conflict", "shortByDays": 3}
+    assert st[(1, 3)]["state"] == "ok" and st[(1, 3)]["shortByDays"] is None
+    assert st[(1, 4)]["state"] == "unknown"
+    assert st[(5, 6)] == {"blockerEnd": None, "requiredStart": None, "state": "unknown", "shortByDays": None}
+    # lag 2：01-10 + 1 + 2 = 01-13；只有到期日 01-07 → 差 6 天
+    assert st[(1, 6)]["requiredStart"] == "2026-01-13" and st[(1, 6)]["shortByDays"] == 6
+
+
+def test_downstream_counts_diamond_and_chain():
+    diamond = [Edge(1, 2), Edge(1, 3), Edge(2, 4), Edge(3, 4)]
+    assert downstream_counts(diamond) == {1: 3, 2: 1, 3: 1}
+    assert downstream_counts([Edge(1, 2), Edge(2, 3), Edge(3, 4)]) == {1: 3, 2: 2, 3: 1}
+    assert downstream_counts([]) == {}
+
+
+def test_dependency_edges_endpoint():
+    t, _clock, _alice, a = setup()
+    A = mk(a, "前置", startDate="2026-01-06", dueDate="2026-01-10")
+    B = mk(a, "後續", startDate="2026-01-08", dueDate="2026-01-12")
+    C = mk(a, "已完成的前置", dueDate="2026-01-20")
+    D = mk(a, "沒日期")
+    assert link(a, B, A).status_code == 201
+    assert link(a, D, C).status_code == 201
+    assert link(a, D, A, lagDays=1).status_code == 201
+    a.request("PATCH", f"/api/tasks/{C['id']}", {"statusId": done_status(t)})
+    res = a.get("/api/tasks/dependency-edges")
+    assert res.status_code == 200, res.text  # 不被 /{id} 攔截
+    body = res.json()
+    assert body["today"] == TODAY
+    edges = body["edges"]
+    assert [(e["blockerId"], e["blockedId"]) for e in edges] == [(A["id"], B["id"]), (A["id"], D["id"])]
+    assert edges[0]["state"] == "conflict" and edges[0]["shortByDays"] == 3 and edges[0]["lagDays"] == 0
+    assert edges[1]["state"] == "unknown" and edges[1]["requiredStart"] == "2026-01-12"
+    assert [e["id"] for e in edges] == sorted(e["id"] for e in edges)
+    rows = {r["id"]: r for r in a.get("/api/tasks").json()}
+    assert rows[B["id"]]["scheduleConflict"] is True and rows[A["id"]]["scheduleConflict"] is False
+    assert a.get(f"/api/tasks/{B['id']}").json()["scheduleConflict"] is True
+    # 刪除後續任務 → 邊不再回傳
+    a.request("DELETE", f"/api/tasks/{B['id']}")
+    assert [e["blockedId"] for e in a.get("/api/tasks/dependency-edges").json()["edges"]] == [D["id"]]
+    assert client(t).get("/api/tasks/dependency-edges").status_code == 401

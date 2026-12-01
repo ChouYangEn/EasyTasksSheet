@@ -136,7 +136,7 @@ describe('同步：實體 → 查詢鍵', () => {
   });
   it('任務變更會重抓任務、總覽與個人清單（與自動化規則）；去重', () => {
     const keys = keysForChanges([c('task'), c('task', 2)], 1);
-    expect(keys).toEqual([['tasks'], ['overview'], ['personal'], ['audit'], ['automations']]);
+    expect(keys).toEqual([['tasks'], ['overview'], ['personal'], ['audit'], ['insights'], ['automations']]);
   });
   it('自動化規則：異動與執行都重抓規則與稽核', () => {
     expect(keysForChanges([c('automation')], 1)).toEqual([['automations'], ['audit']]);

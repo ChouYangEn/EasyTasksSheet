@@ -4,6 +4,7 @@ import {
   clearTaskFilters,
   emptyFilters,
   hasActiveFilters,
+  newTaskMatchesFocus,
   parseTaskFilters,
   toggleValue,
   toTaskQueryString,
@@ -23,6 +24,7 @@ describe('parseTaskFilters', () => {
       project: [1, 3],
       status: [2, 4],
       assignee: ['none', 2, 5],
+      focus: null,
     });
   });
 
@@ -32,6 +34,7 @@ describe('parseTaskFilters', () => {
       project: [2],
       assignee: ['none'],
       status: [],
+      focus: null,
     });
   });
 });
@@ -50,13 +53,48 @@ describe('writeTaskFilters', () => {
   });
 
   it('來回轉換一致', () => {
-    const f = { q: 'x', project: [2], assignee: ['none' as const, 1], status: [3] };
+    const f = { q: 'x', project: [2], assignee: ['none' as const, 1], status: [3], focus: 'stale' as const };
     expect(parseTaskFilters(writeTaskFilters(sp(''), f))).toEqual(f);
   });
 
-  it('clearTaskFilters 只清篩選參數', () => {
-    const next = clearTaskFilters(sp('q=a&project=1&assignee=none&status=2&task=9'));
+  it('clearTaskFilters 只清篩選參數（含 focus）', () => {
+    const next = clearTaskFilters(sp('q=a&project=1&assignee=none&status=2&focus=overdue&task=9'));
     expect(next.toString()).toBe('task=9');
+  });
+});
+
+describe('focus（只看）', () => {
+  it('解析合法值，不合法視為 null', () => {
+    expect(parseTaskFilters(sp('focus=due-soon')).focus).toBe('due-soon');
+    expect(parseTaskFilters(sp('focus=late')).focus).toBeNull();
+    expect(parseTaskFilters(sp('focus=')).focus).toBeNull();
+  });
+
+  it('寫回與移除', () => {
+    expect(writeTaskFilters(sp('task=1'), { focus: 'conflict' }).toString()).toBe('task=1&focus=conflict');
+    expect(writeTaskFilters(sp('focus=conflict&q=a'), { focus: null }).toString()).toBe('q=a');
+    // 其他條件改變時保留 focus
+    expect(writeTaskFilters(sp('focus=stale'), { status: [2] }).get('focus')).toBe('stale');
+  });
+
+  it('算作有效篩選，並帶進 API 查詢', () => {
+    const f = { ...emptyFilters(), focus: 'overdue' as const };
+    expect(hasActiveFilters(f)).toBe(true);
+    expect(toTaskQueryString(f)).toBe('?focus=overdue');
+    expect(taskListQuery.parse({ focus: 'overdue' })).toEqual({ focus: 'overdue' });
+    expect(taskListQuery.safeParse({ focus: 'late' }).success).toBe(false);
+  });
+
+  it('剛建立的任務只依日期判斷', () => {
+    const today = '2026-12-01';
+    const t = (startDate: string | null, dueDate: string | null) => ({ startDate, dueDate });
+    expect(newTaskMatchesFocus(t(null, null), null, today)).toBe(true);
+    expect(newTaskMatchesFocus(t(null, null), 'unscheduled', today)).toBe(true);
+    expect(newTaskMatchesFocus(t(null, '2026-11-30'), 'overdue', today)).toBe(true);
+    expect(newTaskMatchesFocus(t(null, today), 'overdue', today)).toBe(false);
+    expect(newTaskMatchesFocus(t(null, '2026-12-07'), 'due-soon', today)).toBe(true);
+    expect(newTaskMatchesFocus(t(null, '2026-12-08'), 'due-soon', today)).toBe(false);
+    expect(newTaskMatchesFocus(t(today, null), 'conflict', today)).toBe(false);
   });
 });
 

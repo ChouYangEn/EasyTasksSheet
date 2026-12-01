@@ -160,6 +160,23 @@ fable 三方審查與修正：
 
 已知限制：Windows 10 的微軟正黑體沒有 500 字重，500 與 400 看起來相同（600 正常）；層級主要靠字級與顏色，不只靠 500。這一輪沒有做深色主題（設計規格本來就只有淺色）。
 
+## 管理者監督 / 團隊排程 第一期（2026-12-01，分支 `claude/oversight`）
+
+使用者指示：做「管理者監督 / 團隊排程」第一期，甘特圖依賴箭頭 + 時程衝突 + 「顯示依賴」開關是必做項。研究報告全文 [docs/research/admin-oversight.md](docs/research/admin-oversight.md)，規格 [docs/design/admin-oversight.md](docs/design/admin-oversight.md)。預設值全部採規格建議。
+
+做了什麼：
+1. **甘特圖依賴（A）**：前置任務 → 等待中任務的箭頭；時程衝突的線與長條外框用琥珀色、長條外寫「預計延後 N 天」；等待中長條起點側琥珀色條、左欄時鐘圖示；長條提示寫出等誰、誰在等、衝突的兩個日期與差幾天；右上「顯示依賴」開關（記在 localStorage，預設開，關閉時不發請求）。總覽精簡甘特圖不顯示。新端點 `GET /api/tasks/dependency-edges`，任務多一個 `scheduleConflict` 欄位。
+2. **「只看」條件（B）**：任務區 FilterBar 新增「只看」單選（時程衝突 / 關鍵前置任務 / 逾期 / 7 天內到期 / 一陣子沒更新 / 尚未排程），網址參數 `focus`，清單、看板、甘特圖共用；`GET /api/tasks?focus=`。總覽「逾期 查看 →」改帶 `focus=overdue`。
+3. **團隊排程頁「需要留意」（C）**：新頁 `/insights`（新 capability `insights.view`，預設全員可看），六類任務清單，數字與「只看」筆數一致，「在清單開啟 →」直接帶條件。
+4. **每人每週負載（D）**：成員 × 6 週的件數與剩餘工時（預估 × 未完成比例，依天數分配到各週），中性 / accent 深淺、「偏滿」（6 件或 40 小時）文字，不用紅橘色、不依負載排序；點格看明細與「在甘特圖 / 清單查看」。
+5. 不新增 migration、不發通知、不自動改日期、沒有新環境變數。
+
+測試：pytest 新增 `test_task_focus.py`、`test_insights.py`，`test_dependencies.py` 補衝突 / 邊狀態 / 下游數 / 端點；vitest 新增 `gantt/depLines.test.ts`、`insights/model.test.ts`，`lib/filters.test.ts` 補 focus；E2E 新增 `gantt-deps.spec.ts`（4 個）、`insights.spec.ts`（4 個，含數字一致、權限收回後還原、即時更新）。子路徑（`BASE_PATH=/easytasks`）以實際建置跑過一次：在清單開啟、在甘特圖 / 清單查看、成員連結、總覽「查看 →」、開關任務抽屜、切換顯示依賴，網址都是 `/easytasks/…`、沒有重複前綴。
+
+驗收數字（實測，已併入 `main` 的日期選擇器與 UI 精修後重跑）：`npm run check` 全過（lint、typecheck、vitest 505 / 44 檔、pytest 802、build）；`E2E_PORT=4014 npx playwright test` 107/107（retries 0、無 skip）。
+
+已知限制：同日交接算衝突（沿用延遲鏈規則）；收合群組時不畫線（提示改寫「不在目前畫面」）；「偏滿」是固定門檻，沒有每人容量；負載以日曆天分配。
+
 ## 自動化規則（2026-12-01，分支 `claude/automations`）
 
 使用者需求：像 GitHub Actions / Notion 自動化，「某件事發生時自動做另一件事」；要直覺、不是寫程式。分全域規則與單一任務規則（例：A 是審查、B 在做，B 完成時 A 自動完成）。規格見 [docs/design/automations.md](docs/design/automations.md)。

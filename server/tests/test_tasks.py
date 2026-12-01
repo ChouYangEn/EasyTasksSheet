@@ -115,6 +115,7 @@ def test_create_with_title_only():
         "blocksCount",
         "delayDays",
         "projectedEnd",
+        "scheduleConflict",
     }
     assert set(t) == {*expected, *single_extra}
     assert (t["relationCount"], t["isBlocked"], t["delayDays"]) == (0, False, None)

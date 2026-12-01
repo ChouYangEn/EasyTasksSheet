@@ -49,6 +49,7 @@ CAPABILITIES: dict[str, Role] = {
     "profile.edit": "user",  # 自己的個人資料與密碼
     "audit.view_task_history": "user",  # 任務詳情的「活動歷史」（不含還原、不含全站稽核頁）
     "comments.write": "user",  # 任務討論區：發表、回覆、編輯 / 刪除自己的訊息、標記自己的討論串已解決
+    "insights.view": "user",  # 團隊排程頁（需要留意、每人每週負載；docs/design/admin-oversight.md）
     # ── manager（danger-command）──
     "audit.view": "manager",  # 後台「稽核紀錄」頁（docs/design/audit-log.md）
     "audit.revert": "manager",  # 從稽核紀錄還原（另需該項目原本的管理權限；root 恆有）
@@ -105,6 +106,7 @@ CAPABILITY_INFO: dict[str, tuple[str, str, str]] = {
         "新增、修改、停用、刪除套用到所有任務的自動化規則（單一任務的規則只需「編輯任務」）",
         "work",
     ),
+    "insights.view": ("團隊排程", "查看每人每週負載與需要留意的任務", "work"),
     "statuses.manage": ("管理狀態", "狀態新增、改名、改色、排序與刪除", "statuses"),
     "eng.edit": ("工程追蹤紀錄", "問題與 worktree 紀錄，含 GitHub 同步與建立 issue", "eng"),
     "eng.status.manage": ("管理工程狀態", "問題與工作樹狀態的新增、改名、改色、排序與封存", "eng"),

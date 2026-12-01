@@ -12,6 +12,7 @@ import {
   type Ref,
 } from 'react';
 import { useSearchParams } from 'react-router';
+import type { DependencyEdge } from '../../../shared/dependencies.ts';
 import type { Task } from '../../../shared/tasks.ts';
 import { statusStyle, statusTone } from '../../lib/colors.ts';
 import { formatRelative } from '../../lib/format.ts';
@@ -22,6 +23,15 @@ import { isEditableTarget } from '../../lib/shortcuts.ts';
 import { readStorage, writeStorage } from '../../lib/storage.ts';
 import { dueAttrs } from '../../lib/dates.ts';
 import { Avatar, Badge, ColorDot, Icon, Tooltip } from '../../ui/index.ts';
+import {
+  ganttBlocksText,
+  ganttConflictNote,
+  ganttConflictText,
+  ganttWaitingText,
+  type DepPeer,
+} from '../delay-link/depText.ts';
+import { depFields } from '../delay-link/depFields.ts';
+import { buildDepLines } from './depLines.ts';
 import { buildGroups, groupSpan, type GanttGroup, type GroupBy } from './grouping.ts';
 import {
   dayAtClientX,
@@ -61,6 +71,7 @@ import {
   type Scale,
 } from './timeline.ts';
 import './gantt.css';
+import './ganttDeps.css';
 
 export type DatePatch = { startDate?: string; dueDate?: string };
 
@@ -114,6 +125,11 @@ export type GanttProps = {
   scheduleDrag?: ScheduleDrag | null;
   /** 拖曳排程的落點變動（null = 不在時間軸上，放開即取消） */
   onScheduleTarget?: (target: ScheduleTarget | null) => void;
+  /** 有提供且 showDeps 為 true 才畫依賴（compact 忽略；docs/design/admin-oversight.md §A4） */
+  depEdges?: DependencyEdge[];
+  showDeps?: boolean;
+  /** 依賴提示用的任務標題（含不在時間軸上的任務，例如未排程） */
+  depTitles?: Map<number, string>;
 };
 
 type Row =
@@ -181,6 +197,9 @@ export function Gantt({
   onShowUnscheduled,
   scheduleDrag,
   onScheduleTarget,
+  depEdges,
+  showDeps = false,
+  depTitles,
 }: GanttProps) {
   const editable = !compact && !!onChangeDates;
   const schedTask = editable && scheduleDrag ? scheduleDrag.task : null;
@@ -309,6 +328,64 @@ export function Gantt({
     rows.findIndex((r) => r.key === focusKey),
   );
 
+  /* ── 依賴箭頭（§A5–A7） ─────────────────── */
+  const depsOn = !compact && showDeps && !!depEdges;
+  const [rowH, setRowH] = useState(0);
+  const [focusTaskId, setFocusTaskId] = useState<number | null>(null);
+
+  const rowIndex = useMemo(() => {
+    const m = new Map<number, number>();
+    rows.forEach((r, i) => {
+      if (r.type === 'task') m.set(r.task.id, i);
+    });
+    return m;
+  }, [rows]);
+
+  const depBars = useMemo(() => {
+    const m = new Map<number, { x: number; w: number }>();
+    if (!depsOn) return m;
+    for (const r of rows) {
+      if (r.type !== 'task') continue;
+      const s = taskSpan(r.task);
+      if (!s) continue;
+      const geo = barGeometry(s, dw, s.single);
+      m.set(r.task.id, { x: (s.start - range.start) * dw + geo.offset, w: geo.visualWidth });
+    }
+    return m;
+  }, [depsOn, rows, range.start, dw]);
+
+  const dep = useMemo(
+    () =>
+      depsOn && rowH > 0
+        ? buildDepLines({ edges: depEdges!, rowIndex, bars: depBars, rowH })
+        : { lines: [], hidden: new Map<number, { waitingFor: number[]; blocks: number[] }>() },
+    [depsOn, depEdges, rowIndex, depBars, rowH],
+  );
+
+  /** 每個任務的進出邊（提示文字用；只含有效邊） */
+  const edgesByTask = useMemo(() => {
+    const m = new Map<number, { incoming: DependencyEdge[]; outgoing: DependencyEdge[] }>();
+    if (!depsOn) return m;
+    const get = (id: number) => {
+      let v = m.get(id);
+      if (!v) {
+        v = { incoming: [], outgoing: [] };
+        m.set(id, v);
+      }
+      return v;
+    };
+    for (const e of depEdges!) {
+      get(e.blockedId).incoming.push(e);
+      get(e.blockerId).outgoing.push(e);
+    }
+    return m;
+  }, [depsOn, depEdges]);
+
+  const titleOf = useCallback(
+    (id: number) => depTitles?.get(id) ?? tasks.find((t) => t.id === id)?.title ?? null,
+    [depTitles, tasks],
+  );
+
   /* ── 捲動 ─────────────────────────────── */
   const layoutRef = useRef<{ start: number; dw: number } | null>(null);
   const [scrolledX, setScrolledX] = useState(false);
@@ -331,6 +408,14 @@ export function Gantt({
     ro.observe(el);
     return () => ro.disconnect();
   }, [visibleWidth]);
+
+  // 列高：讀第一列的實際高度（--gantt-row 依視窗寬度變動；不寫死 40）
+  useLayoutEffect(() => {
+    if (!depsOn) return;
+    const first = scrollRef.current?.querySelector<HTMLElement>('.gantt-body > .gantt-row');
+    const h = first?.offsetHeight ?? 0;
+    if (h > 0 && h !== rowH) setRowH(h);
+  }, [depsOn, rowH, rows, viewW]);
 
   const syncScroll = useCallback(() => {
     const el = scrollRef.current;
@@ -821,6 +906,35 @@ export function Gantt({
 
   const userLabel = (id: number | null) => (id == null ? '未指派' : (usersById.get(id)?.displayName ?? '—'));
 
+  /** 長條提示的依賴說明（等待誰、完成後誰可開始、衝突原因） */
+  const depTip = (t: Task): string[] => {
+    const io = edgesByTask.get(t.id);
+    if (!io) return [];
+    const peer = (id: number): DepPeer => ({ title: titleOf(id), offscreen: !rowIndex.has(id) });
+    const out: string[] = [];
+    const waitingText = ganttWaitingText(io.incoming.map((e) => peer(e.blockerId)));
+    if (waitingText) out.push(waitingText);
+    const blocksText = ganttBlocksText(io.outgoing.map((e) => peer(e.blockedId)));
+    if (blocksText) out.push(blocksText);
+    const worst = io.incoming
+      .filter((e) => e.state === 'conflict' && e.shortByDays != null)
+      .sort((a, b) => b.shortByDays! - a.shortByDays! || a.blockerId - b.blockerId)[0];
+    if (worst)
+      out.push(
+        ganttConflictText(
+          {
+            blockerTitle: titleOf(worst.blockerId),
+            blockerEnd: worst.blockerEnd,
+            planned: t.startDate ?? t.dueDate,
+            shortByDays: worst.shortByDays!,
+            delayDays: depFields(t).delayDays,
+          },
+          today,
+        ),
+      );
+    return out;
+  };
+
   // 拖曳排程的預覽：半透明長條 + 日期氣泡（畫在落點那一列的時間軸格內）
   const schedNote = schedInfo ? scheduleFieldNote(schedInfo) : null;
   const dropGroupKey = schedInfo && groupBy !== 'none' ? schedInfo.groupKey : null;
@@ -941,6 +1055,67 @@ export function Gantt({
                 />
               )}
             </div>
+            {depsOn && dep.lines.length > 0 && (
+              <svg
+                className="gantt-deps"
+                aria-hidden="true"
+                width={totalWidth}
+                height={rows.length * rowH}
+                data-testid="gantt-deps"
+              >
+                <defs>
+                  <marker
+                    id="gantt-dep-arrow"
+                    className="gantt-dep-marker"
+                    viewBox="0 0 6 6"
+                    refX="6"
+                    refY="3"
+                    markerWidth="6"
+                    markerHeight="6"
+                    markerUnits="userSpaceOnUse"
+                    orient="auto"
+                  >
+                    <path d="M0 0 L6 3 L0 6 z" />
+                  </marker>
+                  <marker
+                    id="gantt-dep-arrow-conflict"
+                    className="gantt-dep-marker is-conflict"
+                    viewBox="0 0 6 6"
+                    refX="6"
+                    refY="3"
+                    markerWidth="6"
+                    markerHeight="6"
+                    markerUnits="userSpaceOnUse"
+                    orient="auto"
+                  >
+                    <path d="M0 0 L6 3 L0 6 z" />
+                  </marker>
+                </defs>
+                {dep.lines.map((l) => {
+                  const moving = drag?.moved ? drag.taskId : kbPreview?.taskId;
+                  if (moving != null && (l.fromId === moving || l.toId === moving)) return null;
+                  const active = hoverBar ?? focusTaskId;
+                  const related = active != null && (l.fromId === active || l.toId === active);
+                  return (
+                    <path
+                      key={l.id}
+                      className={[
+                        'gantt-dep-line',
+                        l.state === 'conflict' && 'is-conflict',
+                        related && 'is-related',
+                        active != null && !related && 'is-dim',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      d={l.d}
+                      markerEnd={`url(#${l.state === 'conflict' ? 'gantt-dep-arrow-conflict' : 'gantt-dep-arrow'})`}
+                      data-testid={`gantt-dep-${l.fromId}-${l.toId}`}
+                      data-state={l.state}
+                    />
+                  );
+                })}
+              </svg>
+            )}
 
             {rows.map((row, idx) => {
               const tabIndex = idx === focusIndex ? 0 : -1;
@@ -1060,6 +1235,18 @@ export function Gantt({
               const rowLabel = `${t.title}，${t.startDate ?? '未設定'} 至 ${t.dueDate ?? '未設定'}，進度 ${t.progress}%，${status?.name ?? ''}${overdue ? `，已逾期 ${odDays} 天` : ''}，負責人 ${userLabel(t.assigneeId)}`;
               const updaterName = t.updatedBy != null ? usersById.get(t.updatedBy)?.displayName : undefined;
               const dates = formatDateRange(t.startDate, t.dueDate, today);
+              const df = depFields(t);
+              const waiting = depsOn && !done && df.isBlocked;
+              const conflict = depsOn && !done && !!df.scheduleConflict;
+              const depInfo = depsOn ? depTip(t) : [];
+              const fullLabel =
+                rowLabel +
+                (waiting ? `，等待 ${df.blockedByCount} 個前置任務` : '') +
+                (conflict
+                  ? df.delayDays != null && df.delayDays > 0
+                    ? `，時程衝突，預計延後 ${df.delayDays} 天`
+                    : '，時程衝突'
+                  : '');
               return (
                 <div
                   key={row.key}
@@ -1076,11 +1263,15 @@ export function Gantt({
                   role="treeitem"
                   aria-level={row.grouped ? 2 : 1}
                   aria-selected={selectedId === t.id}
-                  aria-label={rowLabel}
+                  aria-label={fullLabel}
                   tabIndex={tabIndex}
                   onFocus={(e) => {
-                    if (e.target === e.currentTarget) setFocusKey(row.key);
+                    if (e.target === e.currentTarget) {
+                      setFocusKey(row.key);
+                      setFocusTaskId(t.id);
+                    }
                   }}
+                  onBlur={() => setFocusTaskId((f) => (f === t.id ? null : f))}
                 >
                   <div
                     className={`gantt-cell-left${row.grouped ? ' gantt-cell-left--indent' : ''}`}
@@ -1089,6 +1280,11 @@ export function Gantt({
                     <Tooltip content={status?.name}>
                       <span className="gantt-status-dot" style={statusStyle(tone)} />
                     </Tooltip>
+                    {waiting && (
+                      <span className="gantt-dep-clock" data-testid="gantt-dep-clock">
+                        <Icon name="clock" size={12} />
+                      </span>
+                    )}
                     <span className="gantt-task-title" title={t.title}>
                       {t.title}
                     </span>
@@ -1112,6 +1308,8 @@ export function Gantt({
                           real?.single && 'gantt-bar--single',
                           overdue && 'gantt-bar--overdue',
                           done && 'gantt-bar--done',
+                          waiting && 'is-waiting',
+                          conflict && 'is-conflict',
                           isDragging && 'is-dragging',
                           editable && 'is-editable',
                         ]
@@ -1143,6 +1341,9 @@ export function Gantt({
                             {showPct && geo.pctInside && <span className="gantt-bar-pct">{t.progress}%</span>}
                           </span>
                         )}
+                        {waiting && (
+                          <span className="gantt-dep-waitbar" data-testid={`gantt-dep-waiting-${t.id}`} />
+                        )}
                         {!done && !geo.narrow && t.progress > 0 && (
                           <span
                             className="gantt-bar-progress"
@@ -1168,6 +1369,18 @@ export function Gantt({
                             <span className="gantt-bar-title">{t.title}</span>
                             {t.progress > 0 && <span className="gantt-bar-meta"> · {t.progress}%</span>}
                             {overdue && <span className="gantt-bar-overdue"> · 逾期 {odDays} 天</span>}
+                            {conflict && (
+                              <span className="gantt-dep-note">{ganttConflictNote(df.delayDays)}</span>
+                            )}
+                          </span>
+                        )}
+                        {conflict && !showOutside && (
+                          <span
+                            className="gantt-bar-label gantt-bar-label--out gantt-dep-note"
+                            data-testid={`gantt-dep-note-${t.id}`}
+                            aria-hidden="true"
+                          >
+                            {ganttConflictNote(df.delayDays).replace(/^ · /, '')}
                           </span>
                         )}
                         {isDragging ? (
@@ -1188,6 +1401,12 @@ export function Gantt({
                               {'\n'}進度 {t.progress}% · {status?.name ?? '—'} · {userLabel(t.assigneeId)}
                               {'\n'}更新於 {formatRelative(t.updatedAt)}
                               {updaterName ? ` · 由 ${updaterName}` : ''}
+                              {depInfo.map((line) => (
+                                <span key={line} className="gantt-tip-dep">
+                                  {'\n'}
+                                  {line}
+                                </span>
+                              ))}
                             </span>
                           )
                         )}

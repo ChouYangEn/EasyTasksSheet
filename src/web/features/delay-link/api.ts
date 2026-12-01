@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   DelayChainsResponse,
   DependencyCreateInput,
+  DependencyEdgesResponse,
   DependencyMutationResult,
   DependencyRemoved,
   TaskDependencies,
@@ -21,7 +22,19 @@ export const depKeys = {
   task: (id: number) => ['tasks', 'detail', id, 'deps'] as const,
   chains: (filters: TaskFilters, includeDone: boolean) =>
     ['tasks', 'delay-chains', filters, includeDone] as const,
+  // 不可放在 ['tasks','list', …] 底下：別處會把 list 查詢的資料當成 Task[] 處理
+  edges: () => ['tasks', 'dep-edges'] as const,
 };
+
+/** 甘特圖依賴箭頭：全部有效依賴邊與時程狀態（enabled = false 時不發請求） */
+export function useDependencyEdges(enabled = true) {
+  return useQuery({
+    queryKey: depKeys.edges(),
+    queryFn: ({ signal }) => api.get<DependencyEdgesResponse>('/tasks/dependency-edges', { signal }),
+    enabled,
+    refetchInterval: listPollInterval,
+  });
+}
 
 export function useTaskDependencies(id: number, enabled = true) {
   return useQuery({
