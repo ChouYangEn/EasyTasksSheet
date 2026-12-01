@@ -283,6 +283,10 @@ def channel_text(info: TaskInfo | None, title: str, items: Sequence[Item], *, in
     return "\n".join(lines)
 
 
+def _escape_chat(text: str) -> str:
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def channel_payload(
     kind: str,
     info: TaskInfo | None,
@@ -300,10 +304,9 @@ def channel_payload(
             text = text[: DISCORD_MAX - 1] + "…"
         # 不讓訊息內容觸發 @everyone / @角色 提及
         return {"content": text, "allowed_mentions": {"parse": []}}
-    if kind == "slack":
-        return {"text": channel_text(info, title, items, include_body=include_body, base=base, markdown=False)}
-    if kind == "google_chat":
-        return {"text": channel_text(info, title, items, include_body=include_body, base=base, markdown=False)}
+    if kind in ("slack", "google_chat"):
+        # 逸出 < > &：避免任務標題裡的 <!channel>、<users/all> 之類變成全頻道提及
+        return {"text": _escape_chat(channel_text(info, title, items, include_body=include_body, base=base, markdown=False))}
     if kind == "teams":
         t = info.title if info else title
         body: list[dict[str, Any]] = [

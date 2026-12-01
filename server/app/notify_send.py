@@ -71,9 +71,10 @@ def build_email(
 ) -> EmailMessage:
     msg = EmailMessage()
     sender = cfg.from_address or cfg.username
-    msg["From"] = formataddr((cfg.from_name or "EasyTasks 通知", sender))
+    msg["From"] = formataddr((_one_line(cfg.from_name) or "EasyTasks 通知", sender))
     msg["To"] = to
-    msg["Subject"] = subject
+    # 標頭不可含換行（任務標題來自使用者輸入）
+    msg["Subject"] = _one_line(subject)
     msg["Date"] = formatdate(localtime=True)
     domain = sender.split("@", 1)[1] if "@" in sender else "easytasks"
     msg["Message-ID"] = make_msgid(domain=domain)
@@ -87,6 +88,10 @@ def build_email(
     if html:
         msg.add_alternative(html, subtype="html")
     return msg
+
+
+def _one_line(v: str) -> str:
+    return " ".join(str(v or "").split())
 
 
 SmtpFactory = Callable[[SmtpConfig], Any]

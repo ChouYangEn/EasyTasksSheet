@@ -207,41 +207,66 @@ class Dispatcher:
             used_today = daily_usage(conn, t, self.settings.tz)
             claimed_channels: set[int] = set()
             for g in groups:
-                rows = conn.execute(
-                    "SELECT * FROM notify_outbox WHERE group_key = ? AND status = 'pending' AND next_attempt_at <= ? ORDER BY id",
-                    (g["group_key"], t),
-                ).fetchall()
-                if not rows:
+                conn.execute("SAVEPOINT notify_group")
+                try:
+                    job = self._claim_group(conn, t, g["group_key"], email_ch, include_body, base, used_today, cap, claimed_channels)
+                    conn.execute("RELEASE notify_group")
+                except Exception as e:  # noqa: BLE001（單一組的程式錯誤不卡住整個佇列）
+                    log.exception("通知組 %s 處理失敗", g["group_key"])
+                    conn.execute("ROLLBACK TO notify_group")
+                    conn.execute("RELEASE notify_group")
+                    conn.execute(
+                        "UPDATE notify_outbox SET status = 'failed', last_error = ? WHERE group_key = ? AND status = 'pending'",
+                        (f"內部錯誤：{type(e).__name__}", g["group_key"]),
+                    )
                     continue
-                ids = [r["id"] for r in rows]
-                first = rows[0]
-                if first["created_at"] < t - STALE_MS:
-                    self._mark(conn, ids, "skipped", "超過 24 小時未能寄出（管道暫停或資料是從別處還原），已略過")
-                    continue
-                items = [render.Item.from_row(r) for r in rows]
-                info = render.task_info(conn, first["task_id"], items[0].title)
-                if info is None or info.deleted:
-                    self._mark(conn, ids, "skipped", "任務已刪除")
-                    continue
-                if first["user_id"] is not None:
-                    job = self._email_job(conn, t, first["user_id"], ids, items, info, email_ch, include_body, base, used_today, cap)
-                    if job is not None:
+                if job is not None:
+                    if job.kind == "email":
                         used_today += 1
-                        jobs.append(job)
-                else:
-                    cid = first["channel_id"]
-                    if cid in claimed_channels:
-                        continue  # 同一頻道一輪只送一則（間隔至少 1 秒）
-                    job = self._channel_job(conn, t, cid, ids, items, info, include_body, base)
-                    if job is not None:
-                        claimed_channels.add(cid)
-                        jobs.append(job)
+                    else:
+                        claimed_channels.add(job.channel_id)
+                    jobs.append(job)
             for j in jobs:
                 conn.execute(
                     f"UPDATE notify_outbox SET status = 'sending', batch_id = ? WHERE id IN ({','.join('?' * len(j.rows))})",
                     (j.batch, *j.rows),
                 )
         return jobs
+
+    def _claim_group(
+        self,
+        conn: sqlite3.Connection,
+        t: int,
+        group_key: str,
+        email_ch: sqlite3.Row | None,
+        include_body: bool,
+        base: str | None,
+        used_today: int,
+        cap: int,
+        claimed_channels: set[int],
+    ) -> _Job | None:
+        rows = conn.execute(
+            "SELECT * FROM notify_outbox WHERE group_key = ? AND status = 'pending' AND next_attempt_at <= ? ORDER BY id",
+            (group_key, t),
+        ).fetchall()
+        if not rows:
+            return None
+        ids = [r["id"] for r in rows]
+        first = rows[0]
+        if first["created_at"] < t - STALE_MS:
+            self._mark(conn, ids, "skipped", "超過 24 小時未能寄出（管道暫停或資料是從別處還原），已略過")
+            return None
+        items = [render.Item.from_row(r) for r in rows]
+        info = render.task_info(conn, first["task_id"], items[0].title)
+        if info is None or info.deleted:
+            self._mark(conn, ids, "skipped", "任務已刪除")
+            return None
+        if first["user_id"] is not None:
+            return self._email_job(conn, t, first["user_id"], ids, items, info, email_ch, include_body, base, used_today, cap)
+        cid = first["channel_id"]
+        if cid in claimed_channels:
+            return None  # 同一頻道一輪只送一則（間隔至少 1 秒）
+        return self._channel_job(conn, t, cid, ids, items, info, include_body, base)
 
     def _mark(self, conn: sqlite3.Connection, ids: list[int], status: str, error: str | None = None) -> None:
         conn.execute(

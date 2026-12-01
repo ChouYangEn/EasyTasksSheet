@@ -881,3 +881,41 @@ def test_channel_spacing_one_message_per_second():
     e.tick_after(CHANNEL_SPACING_MS)
     assert len(e.fake.posts) == 2
     assert e.fake.posts[0][2]["allowed_mentions"] == {"parse": []}
+
+
+def test_links_use_base_path(monkeypatch):
+    """子路徑部署（152：BASE_PATH=/easytasks）：信裡的連結帶前綴、不重複"""
+    import dataclasses
+
+    from server.app import notify_render
+    from server.app.config import config as real
+
+    monkeypatch.setattr(
+        notify_render, "config", dataclasses.replace(real, APP_ORIGIN="https://140.112.180.152", BASE_PATH="/easytasks", PUBLIC_BASE_URL=None)
+    )
+    base = notify_render.public_base()
+    assert base == "https://140.112.180.152/easytasks"
+    assert notify_render.task_url(base, 5) == "https://140.112.180.152/easytasks/tasks/list?task=5"
+    monkeypatch.setattr(notify_render, "config", dataclasses.replace(real, APP_ORIGIN=None, PUBLIC_BASE_URL="https://lab.example/x/"))
+    assert notify_render.public_base() == "https://lab.example/x"
+    monkeypatch.setattr(notify_render, "config", dataclasses.replace(real, APP_ORIGIN=None, PUBLIC_BASE_URL=None))
+    assert notify_render.public_base() is None and notify_render.task_url(None, 5) is None
+
+
+def test_header_injection_and_chat_mentions_are_neutralized():
+    e = Env()
+    e.configure_email()
+    ch = e.add_channel(kind="slack", url="https://hooks.slack.com/services/T/B/x")
+    bob, _ = e.user("小華", "bob@lab.example")
+    _, alice = e.user("小明", "alice@lab.example")
+    e.root.request(
+        "POST", "/api/automations",
+        {"scope": "global", "trigger": {"type": "task_created"}, "actions": [{"type": "post_to_channel", "channelId": ch["id"]}]},
+    )
+    t1 = mk(alice, "標題 <!channel>", assigneeId=bob["id"])
+    e.t.db.execute("UPDATE tasks SET title = ? WHERE id = ?", ("第一行" + chr(10) + "Bcc: evil@x.tw", t1["id"]))
+    e.tick_after(121_000)
+    msg = e.fake.emails[-1][1]
+    assert chr(10) not in msg["Subject"] and msg["Bcc"] is None
+    text = e.fake.posts[-1][2]["text"]
+    assert "<!channel>" not in text

@@ -148,6 +148,7 @@
 - **SSRF**：webhook 網址只有 `integrations.manage`（root）能設定。送出前沿用連結預覽的 `link_preview.check_url`：只接受 https、網址不得含帳密、主機解析後**每個 IP** 都必須是公開位址（含 IPv4-mapped、十進位 / 十六進位等寫法）、連線釘在驗證過的 IP（防 DNS rebinding）、**完全不跟隨轉址**。
   另外拒絕目標主機（或解析出的 IP）等於本系統 `APP_ORIGIN` / `PUBLIC_BASE_URL` 的主機：152 的位址是公開 IP，私有位址清單擋不到，同機的 Gitea、pyDMS 都在那個位址後面（不分埠）。
   Discord / Slack / Google Chat 限定官方主機。`NOTIFY_WEBHOOK_ALLOW_PRIVATE=true` 才放行 http 與內網（只給自架 n8n 或測試）。
+- **內容注入**：信件標頭（主旨、寄件人名稱）去掉換行；Discord 設 `allowed_mentions.parse = []`、Slack / Google Chat 逸出 `< > &`，任務標題裡的 `@everyone`、`<!channel>` 不會變成全頻道提及。
 - **不外洩回應內容**：只記狀態碼與本系統自己的錯誤訊息，不保存對方回應的內文。
 - **機密加密**（`notify_secrets.py`）：SMTP 密碼、webhook 網址、簽章密鑰以 AES-256-GCM 加密存資料庫（`v1:<base64>`）。金鑰依序取 `NOTIFY_SECRET_KEY`（任意字串，SHA-256 衍生）或資料庫旁的 `notify.key`（不存在時自動產生 32 bytes，`data\notify.key`）。API 永遠不回傳機密，只回遮罩（`…pass`、`discord.com/…a1b2`）；修改時沒帶新值就沿用。稽核只記「更新了寄信設定」與主機 / 埠，不記密碼與網址。
   取捨：金鑰與資料庫在同一台機器上，擋得住「備份檔外流」，擋不住「整台 server 被入侵」。
@@ -221,7 +222,7 @@
 
 ## 13. 測試
 
-- pytest `server/tests/test_notifications.py`（41 個）：收件人規則、email 正規化、偏好 API、內建事件（未設定寄信不寫、指派、完成、留言提及 / 回覆 / 編輯）、通知失敗不影響主操作、匯入不通知且只補 email、總開關；合併成一封、附上內文開關、重試排程與重送、認證失敗暫停與測試解除、429、連續失敗暫停、每人每小時上限、全站每日上限與隔天摘要、摘要模式與到期任務、關閉時略過、啟動回復、刪除任務略過、過時略過、修剪；加解密與金鑰檔、API 不回傳機密與「需要重新輸入」、權限、表單驗證；測試信與限流、通用 webhook 簽章；SSRF（各平台主機、本系統主機、十進位 IP、私有位址、釘 IP、不轉址、狀態碼對應）；假 SMTP 物件的 STARTTLS / 登入 / 錯誤對應；兩個自動化動作（含頻道停用時整條規則撤回）、頻道間隔。`test_permissions.py` 的 `PROBES` 加上新 capability。
+- pytest `server/tests/test_notifications.py`（43 個）：收件人規則、email 正規化、偏好 API、內建事件（未設定寄信不寫、指派、完成、留言提及 / 回覆 / 編輯）、通知失敗不影響主操作、匯入不通知且只補 email、總開關；合併成一封、附上內文開關、重試排程與重送、認證失敗暫停與測試解除、429、連續失敗暫停、每人每小時上限、全站每日上限與隔天摘要、摘要模式與到期任務、關閉時略過、啟動回復、刪除任務略過、過時略過、修剪、子路徑連結、標題換行不會注入信件標頭、Slack 的 <!channel> 被逸出；加解密與金鑰檔、API 不回傳機密與「需要重新輸入」、權限、表單驗證；測試信與限流、通用 webhook 簽章；SSRF（各平台主機、本系統主機、十進位 IP、私有位址、釘 IP、不轉址、狀態碼對應）；假 SMTP 物件的 STARTTLS / 登入 / 錯誤對應；兩個自動化動作（含頻道停用時整條規則撤回）、頻道間隔。`test_permissions.py` 的 `PROBES` 加上新 capability。
 - vitest `src/web/features/integrations/model.test.ts`：偏好差異、寄信表單預設值 / 預設按鈕 / 驗證 / 密碼沿用、頻道網址驗證、隨機簽章密鑰、兩個動作的描述與檢查。
 - E2E `tests/e2e/notifications.spec.ts`：測試內開本機假 SMTP 伺服器（Node `net`，不加密不登入）→ 管理員在頁面設定 SMTP、寄測試信 → 成員在個人設定填 Email → 指派任務 → 背景迴圈真的用 smtplib 寄到假伺服器（比對主旨、References）→ 發送紀錄「已寄出」；開本機 webhook 接收端 → 新增通用 webhook 頻道、發測試訊息並驗證 HMAC 簽章 → 用對話框建立「任務完成時貼到頻道」全域規則 → 完成任務 → 接收端收到內容。E2E 伺服器設 `NOTIFY_WEBHOOK_ALLOW_PRIVATE=true`、`NOTIFY_COALESCE_SECONDS=1`、固定 `NOTIFY_SECRET_KEY`。設 `SHOTS_DIR` 可輸出 1440 / 768 截圖。
 
