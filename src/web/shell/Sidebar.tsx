@@ -94,6 +94,7 @@ export function Sidebar({
         {admin.length > 0 && (
           <>
             <div className="sidebar-sep" role="separator" />
+            <div className="sidebar-section">管理</div>
             {admin.map((e) => (
               <NavItemLink key={e.key} entry={e} collapsed={collapsed} />
             ))}

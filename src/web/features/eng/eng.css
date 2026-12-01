@@ -71,6 +71,7 @@
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xs);
     min-width: 0;
   }
   /* 注意：表格容器不可設 overflow，否則列上的 ⋯ 選單與狀態下拉會被裁切；窄螢幕改為卡片式排版（見文末） */
