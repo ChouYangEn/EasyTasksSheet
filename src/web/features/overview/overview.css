@@ -24,6 +24,7 @@
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xs);
     min-width: 0;
     text-align: left;
     font: inherit;
@@ -465,6 +466,7 @@
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xs);
     margin-top: calc(var(--space-6) * -1 + var(--space-4));
   }
   .ov-team-weeks-head {
@@ -482,7 +484,7 @@
   }
   .ov-team-weeks-body {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     gap: var(--space-4);
   }
   .ov-team-weeks-list {

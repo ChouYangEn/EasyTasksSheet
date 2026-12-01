@@ -2,13 +2,15 @@
 
 適用分支：`core/shell`。本文件的 token 與基礎元件為**全專案基準**，之後各軌道設計稿一律引用此處的 CSS 變數名稱，不得自訂色碼或尺寸。
 
+> 2026-12 做過一輪全站視覺精修（字型、文字對比、陰影、捲軸、控制項質感、側欄），本文的數值已同步更新；盤點過程與每項決策的理由見 [ui-polish.md](ui-polish.md)。
+
 ## 1. 視覺方向
 
 - 淺色單一主題（不做深色）。頁面底為近白 `--color-bg`，內容面為純白 `--color-surface`，以 1px 邊框分層，陰影只用在浮層。
 - **單一強調色**（藍 `--color-accent`）只用於：主要按鈕、目前選取的導覽 / 分頁、focus ring、連結。其餘一律中性灰階。
 - 語意色（成功 / 警告 / 危險）與狀態色只以「淡底 + 深字」的小面積出現（Badge、提示列），不做大色塊。
 - 留白：頁面內距 24px，區塊間距 24px，列高 40px；資訊密度適中，不用斑馬紋，列以 `--color-border-subtle` 分隔。
-- 字體：系統字堆疊，數字用 `font-variant-numeric: tabular-nums`。圖示用單一線條風格（1.5px stroke，16 / 20px）。
+- 字體：英數用隨站附帶的 Inter，中文用系統字型（見 §2.4）；數字用 `font-variant-numeric: tabular-nums`。圖示用單一線條風格（1.5px stroke，16 / 20px）。
 
 ## 2. 設計 token（`src/web/styles/tokens.css`，定義於 `:root`）
 
@@ -24,8 +26,8 @@
 | `--color-border-subtle` | `#EEF0F2` | 列分隔線 |
 | `--color-border-strong` | `#C9CDD4` | 輸入框 hover |
 | `--color-text` | `#1C2024` | 主要文字 |
-| `--color-text-secondary` | `#5B6370` | 次要文字、標籤 |
-| `--color-text-tertiary` | `#8B929D` | 輔助說明、時間戳、placeholder |
+| `--color-text-secondary` | `#4E5663` | 次要文字、標籤（白底對比 7.4:1） |
+| `--color-text-tertiary` | `#6F7783` | 輔助說明、時間戳、placeholder（白底對比 4.5:1；原 `#8B929D` 只有 3.1:1） |
 | `--color-text-disabled` | `#B4B9C1` | 停用文字 |
 | `--color-text-on-accent` | `#FFFFFF` | 強調色底上的文字 |
 | `--color-accent` | `#2F6FEB` | 強調色 |
@@ -33,8 +35,9 @@
 | `--color-accent-active` | `#1D4CB0` | 主要按鈕按下 |
 | `--color-accent-soft` | `#EAF1FE` | 選取底色（導覽、分頁、選取列） |
 | `--color-accent-text` | `#1F56C4` | 淡底上的強調文字、連結 |
-| `--color-focus-ring` | `rgba(47,111,235,.35)` | focus 外框 |
-| `--color-overlay` | `rgba(20,24,32,.40)` | Dialog / 抽屜遮罩 |
+| `--color-focus-ring` | `rgba(47,111,235,.28)` | focus 外框 |
+| `--color-overlay` | `rgba(20,24,32,.44)` | Dialog / 抽屜遮罩 |
+| `--color-scrollbar` / `-hover` | `rgba(28,32,36,.18)` / `.34` | 捲軸滑塊（平時 / 滑過） |
 
 ### 2.2 色彩 — 語意色（每組：`-text` 深字 / `-soft` 淡底 / `-border` 邊 / 本色）
 
@@ -42,10 +45,10 @@
 |---|---|---|---|---|
 | `--color-success` | `#1F9D61` | `#E7F6EE` | `#15734A` | `#BFE5D0` |
 | `--color-warning` | `#D98A0B` | `#FDF3DF` | `#8F5A06` | `#F3D9A4` |
-| `--color-danger` | `#D8433B` | `#FDECEA` | `#A82C26` | `#F4C4C0` |
+| `--color-danger` | `#D13C34` | `#FDECEA` | `#A82C26` | `#F4C4C0` |
 | `--color-info` | `#2F6FEB` | `#EAF1FE` | `#1F56C4` | `#C3D6FA` |
 
-變數全名範例：`--color-danger`、`--color-danger-soft`、`--color-danger-text`、`--color-danger-border`。
+變數全名範例：`--color-danger`、`--color-danger-soft`、`--color-danger-text`、`--color-danger-border`。危險色本色為 `#D13C34`（白字在其上對比 4.8:1）；逾期狀態色與標籤紅仍為 `#D8433B`（只當色點與邊框，不放白字）。
 
 ### 2.3 色彩 — 狀態色（對應 `statuses.category`，另含逾期）
 
@@ -61,7 +64,9 @@
 
 ### 2.4 字級
 
-字體：`--font-sans: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif`；`--font-mono: ui-monospace, "Cascadia Code", Consolas, monospace`。
+字體：`--font-sans: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei UI", "Microsoft JhengHei", "Noto Sans CJK TC", system-ui, sans-serif`；`--font-mono: ui-monospace, "Cascadia Code", "Cascadia Mono", "SF Mono", Consolas, monospace`。
+
+Inter 是隨站附帶的字型檔（`src/web/assets/fonts/`，`styles/fonts.css` 宣告），只負責英數與 ASCII 標點；空白與「…」「—」「·」等中文也會用到的標點刻意不交給它，理由見 [ui-polish.md §4.1](ui-polish.md)。中文由使用者電腦上的字型繪製：Windows 11 是 Noto Sans TC，macOS 是蘋方，Windows 10 是微軟正黑體 UI。
 
 | 變數 | 大小 / 行高 | 用途 |
 |---|---|---|
@@ -79,8 +84,8 @@
 | 類別 | 變數 = 值 |
 |---|---|
 | 間距（4px 基準） | `--space-1`=4、`--space-2`=8、`--space-3`=12、`--space-4`=16、`--space-5`=20、`--space-6`=24、`--space-8`=32、`--space-10`=40、`--space-12`=48（px） |
-| 圓角 | `--radius-sm`=4px（Badge、checkbox）、`--radius-md`=6px（按鈕、輸入框、導覽項）、`--radius-lg`=10px（卡片、Dialog、選單）、`--radius-full`=9999px（Avatar、膠囊） |
-| 陰影 | `--shadow-xs`: `0 1px 2px rgba(16,24,40,.05)`（按鈕、卡片）<br>`--shadow-sm`: `0 2px 6px rgba(16,24,40,.08)`（拖曳中卡片）<br>`--shadow-md`: `0 8px 24px rgba(16,24,40,.12)`（選單、Popover、Toast）<br>`--shadow-lg`: `0 16px 48px rgba(16,24,40,.18)`（Dialog、抽屜） |
+| 圓角 | `--radius-sm`=4px（Badge、checkbox）、`--radius-md`=6px（按鈕、輸入框、導覽項、選單項目）、`--radius-lg`=10px（卡片、選單）、`--radius-xl`=14px（Dialog、登入卡片）、`--radius-full`=9999px（Avatar、膠囊） |
+| 陰影（sm 以上為「貼近的細影 + 擴散的柔影」兩層） | `--shadow-xs`: `0 1px 2px rgba(16,24,40,.05)`（按鈕、輸入框、**所有卡片**）<br>`--shadow-sm`: `0 1px 2px rgba(16,24,40,.06), 0 2px 8px -1px rgba(16,24,40,.08)`（拖曳中卡片、Tooltip、登入卡片）<br>`--shadow-md`: `0 2px 4px -1px rgba(16,24,40,.06), 0 10px 28px -4px rgba(16,24,40,.14)`（選單、Popover、Toast）<br>`--shadow-lg`: `0 4px 10px -2px rgba(16,24,40,.08), 0 24px 56px -8px rgba(16,24,40,.22)`（Dialog、抽屜） |
 | 控制項高度 | `--control-sm`=28px、`--control-md`=32px（預設）、`--control-lg`=40px（登入頁） |
 | 版面 | `--sidebar-width`=232px、`--sidebar-width-collapsed`=56px、`--header-height`=52px、`--drawer-width`=480px、`--content-max`=1440px、`--row-height`=40px |
 | 層級 | `--z-header`=10、`--z-sidebar`=20、`--z-drawer`=30、`--z-dialog`=40、`--z-popover`=50、`--z-toast`=60 |
@@ -93,7 +98,7 @@ Tailwind 設定將以上變數對應為 theme 值（如 `bg-surface`、`text-sec
 共通：focus-visible 一律 `outline: 2px solid var(--color-accent); outline-offset: 2px`（輸入框改為邊框變 accent + `0 0 0 3px var(--color-focus-ring)`）；停用為 `opacity` 不變、改用 disabled 色並 `cursor: not-allowed`；轉場 `--duration-fast`。
 
 ### Button
-尺寸 `sm`(28) / `md`(32) / `lg`(40)，水平內距 12 / 12 / 16，`--text-sm` 500，`--radius-md`；可帶前置圖示（16px，間距 6px）；`iconOnly` 為正方形且必須有 `aria-label`。
+尺寸 `sm`(28) / `md`(32) / `lg`(40)，水平內距 10 / 12 / 16，`--text-sm` 500（`lg` 為 `--text-base`），`--radius-md`；可帶前置圖示（16px，間距 6px）；`iconOnly` 為正方形且必須有 `aria-label`。`primary` / `danger` 另有深一階的 1px 邊與頂緣一道亮線（`inset 0 1px 0 rgba(255,255,255,.16)`），讓色塊有厚度。
 
 | variant | 預設 | hover | active | disabled |
 |---|---|---|---|---|
@@ -105,13 +110,13 @@ Tailwind 設定將以上變數對應為 theme 值（如 `bg-surface`、`text-sec
 載入中：寬度不變，文字換為 14px spinner + 原文字，`aria-busy`，不可點。
 
 ### Input / Textarea
-高 32（`lg` 40），內距 0 10px，surface 底、1px border、`--radius-md`、`--text-sm`。placeholder 用 text-tertiary。狀態：hover → border-strong；focus → accent 邊框 + focus ring；錯誤 → danger 邊框，下方 `--text-xs` danger-text 訊息（`aria-describedby`）；disabled → bg 底、disabled 字；readonly → 無邊框、透明底。可帶前置圖示（搜尋）與尾端清除鈕。Label 在上方 `--text-sm` 500 text-secondary，間距 6px。
+高 32（`lg` 40），內距 0 10px，surface 底、1px border、`--radius-md`、`--shadow-xs`、`--text-sm`。placeholder 用 text-tertiary。狀態：hover → border-strong；focus → accent 邊框 + focus ring；錯誤 → danger 邊框，下方 `--text-xs` danger-text 訊息（`aria-describedby`）；disabled → bg 底、disabled 字；readonly → 無邊框、透明底。可帶前置圖示（搜尋）與尾端清除鈕。Label 在上方 `--text-sm` 500 text-secondary，間距 6px。
 
 ### Select（含下拉選單 Menu 的共用面板樣式）
-觸發鈕外觀同 Input，右側 chevron 16px。面板：surface、border、`--radius-lg`、`--shadow-md`，內距 4px，最小寬同觸發鈕、最大高 320px 可捲動。選項高 32、內距 0 8px、`--radius-sm`；hover / 鍵盤游標 → surface-hover；已選 → 右側 accent 勾勾；disabled → disabled 字。選項可帶色點或 Avatar。超過 8 項時頂部出現搜尋輸入。空結果顯示「沒有符合的項目」。
+觸發鈕外觀同 Input，右側 chevron 16px。面板：surface、border、`--radius-lg`、`--shadow-md`，內距 4px，最小寬同觸發鈕、最大高 320px 可捲動。選項高 32、內距 0 8px、`--radius-md`；hover / 鍵盤游標 → surface-hover；已選 → 右側 accent 勾勾；disabled → disabled 字。選項可帶色點或 Avatar。超過 8 項時頂部出現搜尋輸入。空結果顯示「沒有符合的項目」。
 
 ### Dialog
-置中，寬 `sm` 400 / `md` 520，surface、`--radius-lg`、`--shadow-lg`，遮罩 `--color-overlay`。結構：標題列（`--text-lg` 600 + 右上關閉鈕，內距 20 24）／內容（內距 0 24 20）／動作列（右對齊，次要在左、主要在右，內距 16 24，上緣 border-subtle）。確認型（刪除等）主要鈕用 `danger`。開啟時 focus 移入第一個可互動元素，focus trap，Esc 與點遮罩關閉（表單有未存內容時不因點遮罩關閉），關閉後 focus 回到觸發元素。
+置中，寬 `sm` 400 / `md` 520，surface、`--radius-xl`、`--shadow-lg` 外加一圈極淡描邊，遮罩 `--color-overlay`。結構：標題列（`--text-lg` 600 + 右上關閉鈕，內距 20 20 16 24）／內容（內距 0 24 20）／動作列（右對齊，次要在左、主要在右，內距 14 24，上緣 border、底色 `--color-bg`，與內容區分開）。確認型（刪除等）主要鈕用 `danger`。開啟時 focus 移入第一個可互動元素，focus trap，Esc 與點遮罩關閉（表單有未存內容時不因點遮罩關閉），關閉後 focus 回到觸發元素。
 
 ### Badge
 高 20、內距 0 6px、`--radius-sm`、`--text-xs` 500。tone：`neutral`（surface-active 底 / text-secondary）、`accent`、`success`、`warning`、`danger`（各用對應 `-soft` 底 + `-text` 字），以及 tag 調色盤 8 色。可選前置 6px 色點。計數型用 `--radius-full`、最小寬 20。
@@ -120,7 +125,7 @@ Tailwind 設定將以上變數對應為 theme 值（如 `bg-surface`、`text-sec
 Badge 的狀態版：`--radius-full`、高 22、內距 0 8px、前置 6px 圓點；顏色依 `status.category` 取 `--color-status-*`（名稱含「審查」或 color=`purple` 時用 review 色）。`interactive` 時為按鈕：hover 加 1px 同色 border、顯示 chevron，點擊開 Select 面板（由 T1 使用）。唯讀版不可聚焦。
 
 ### Avatar
-圓形，尺寸 `xs` 20 / `sm` 24 / `md` 28 / `lg` 36。無圖片，顯示顯示名稱首字（中文取第一字，英文取首字母大寫），底色由 user id 對 tag 調色盤取模（用 `-soft` 底 + 本色加深字），`--text-xs` 600。未指派：虛線邊框圓 + 人形圖示，text-tertiary。hover 顯示名稱 tooltip。`AvatarGroup`：重疊 -6px、白色 2px 外框，超過 3 個顯示 `+N`。
+圓形，尺寸 `xs` 20 / `sm` 24 / `md` 28 / `lg` 36。無圖片，顯示顯示名稱首字（中文取第一字，英文取首字母大寫），底色由 user id 對 tag 調色盤取模（用 `-soft` 底 + 本色加深字，另有一圈同色系的 1px 細內框），`--text-xs` 600。未指派：虛線邊框圓 + 人形圖示，text-tertiary。hover 顯示名稱 tooltip。`AvatarGroup`：重疊 -6px、白色 2px 外框，超過 3 個顯示 `+N`。
 
 ### UpdatedAt
 `--text-xs` text-tertiary、tabular-nums。顯示相對時間：`剛剛`（<1 分）、`N 分鐘前`、`N 小時前`、`昨天`、`N 天前`（<7 天）、其後 `MM/DD`、跨年 `YYYY/MM/DD`。hover / focus 顯示 tooltip：`2026/11/24 14:32 · 由 王小明 更新`（無修改者時省略後半）。使用 `<time datetime>`，每 60 秒自行重算。props：`at`、`by?`、`prefix?`（如「更新於」）。
@@ -130,12 +135,14 @@ Badge 的狀態版：`--radius-full`、高 22、內距 0 8px、前置 6px 圓點
 
 ### 其他小元件
 - **Checkbox**：16px、`--radius-sm`；勾選為 accent 底白勾；hover border-strong；disabled 灰。
-- **Tooltip**：`#1C2024` 底、白字、`--text-xs`、內距 4 8、`--radius-sm`，延遲 400ms，鍵盤 focus 亦顯示。
-- **Spinner**：16 / 20px，accent 色 2px 環。**Skeleton**：surface-active 底、`--radius-sm`、淡入淡出脈動 1.2s。
-- **EmptyState**：置中，40px 線條圖示（text-tertiary）、標題 `--text-base` 500、說明 `--text-sm` text-secondary、可選一個主要按鈕；上下留白 48px。
-- **ErrorState**：同版型，圖示用 danger 色，文案「載入失敗」+ 錯誤訊息 + 「重試」secondary 按鈕。
+- **Tooltip**：`#1C2024` 底、白字、`--text-xs` 500、內距 5 8、`--radius-md`、`--shadow-sm`，延遲 400ms，鍵盤 focus 亦顯示。
+- **Spinner**：16 / 20px，accent 色 2px 環。**Skeleton**：surface-active 底、`--radius-sm`、一道由左到右的微光 1.4s（`prefers-reduced-motion` 時靜止）。
+- **EmptyState**：置中，24px 線條圖示放在 48px 的圓角方塊裡（surface 底、border、`--shadow-xs`）、標題 `--text-base` 600、說明 `--text-sm` text-secondary（各行等長換行）、可選一個主要按鈕；上下留白 48px。
+- **ErrorState**：同版型，圖示方塊改為 danger-soft 底、danger-text 圖示，文案「載入失敗」+ 錯誤訊息 + 「重試」secondary 按鈕。
 - **Placeholder 頁**（各 feature 未實作時）：EmptyState，標題為頁面名稱，說明「此功能開發中」。
-- **Kbd**：`--font-mono` `--text-xs`、bg 底、border、`--radius-sm`、內距 0 4px。
+- **Kbd**：鍵帽外觀——`--font-sans` 11px 500、surface 底、border、底緣加厚一線、`--radius-sm`、內距 0 4px、最小寬 18px。
+- **行內 `<code>`**（沒有自己 class 的）：`--font-mono`、0.92em、淡底圓角，用於說明文字裡的指令與檔名。
+- **捲軸**：全站 10px 寬、圓角、透明軌道，滑塊平時 `--color-scrollbar`、滑過 `--color-scrollbar-hover`。
 
 ## 4. AppShell 版面
 
@@ -160,8 +167,9 @@ Badge 的狀態版：`--radius-full`、高 22、內距 0 8px、前置 6px 圓點
 ```
 
 ### 4.1 Sidebar
-- 底 `--color-bg`，右緣 1px border；固定不隨內容捲動。頂部品牌列高同 Header：16px 強調色標誌 + 「TasksSheets」`--text-base` 600。
-- 導覽項：高 32、內距 0 10px、左右外距 8px、`--radius-md`、圖示 16px + 文字 `--text-sm` 500 text-secondary，間距 10px。
+- 底 `--color-bg`，右緣 1px border；固定不隨內容捲動。頂部品牌列高同 Header：20px 強調色標誌 + 「TasksSheets」`--text-base` 600。
+- 導覽項：高 32、內距 0 10px、左右外距 8px、`--radius-md`、圖示 16px（text-tertiary，比文字淡一階）+ 文字 `--text-sm` 500 text-secondary，間距 10px。
+- 任務子項左側有一條 1px 導引線，目前頁那一段改為 2px 強調色；分隔線下方的管理頁面有 11px 的區段小標「管理」（收合時隱藏）。
 
 | 入口 | 路由 | 圖示語意 | 備註 |
 |---|---|---|---|
@@ -215,7 +223,7 @@ Badge 的狀態版：`--radius-full`、高 22、內距 0 8px、前置 6px 圓點
             │  [__________________ 👁]       │
             │  [        登入         ]       │  ← primary lg，滿寬
             └────────────────────────────────┘
-               卡片寬 380、內距 32、radius-lg、border、shadow-xs
+               卡片寬 380、內距 32、radius-xl、border、shadow-sm
 ```
 
 - 輸入框用 `lg`(40)。進頁自動 focus 帳號欄；Enter 送出；`autocomplete="username"` / `"current-password"`。
