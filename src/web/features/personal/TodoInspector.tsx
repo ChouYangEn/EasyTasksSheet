@@ -6,7 +6,18 @@ import {
   type PersonalStatus,
 } from '../../../shared/personal.ts';
 import { isEditableTarget } from '../../lib/shortcuts.ts';
-import { Button, Dialog, EmptyState, Input, Select, Skeleton, Textarea, UpdatedAt } from '../../ui/index.ts';
+import {
+  Button,
+  DateInput,
+  Dialog,
+  DueDate,
+  EmptyState,
+  Input,
+  Select,
+  Skeleton,
+  Textarea,
+  UpdatedAt,
+} from '../../ui/index.ts';
 import type { TodoPatch } from './api.ts';
 import { TodoStatusBadge } from './TodoStatus.tsx';
 
@@ -346,14 +357,21 @@ function InspectorBody({
         <div className="pl-insp-field">
           <span className="pl-insp-label">到期日</span>
           {readOnly ? (
-            <span>{item.dueDate ?? '—'}</span>
+            item.dueDate ? (
+              <DueDate
+                date={item.dueDate}
+                done={item.status === 'done' || item.status === 'cancelled'}
+                format="long"
+              />
+            ) : (
+              <span>—</span>
+            )
           ) : (
             <span className="pl-insp-date">
-              <Input
-                type="date"
+              <DateInput
                 aria-label="到期日"
                 value={item.dueDate ?? ''}
-                onChange={(e) => onSave({ dueDate: e.target.value || null })}
+                onChange={(v) => onSave({ dueDate: v || null })}
               />
               {item.dueDate && (
                 <Button

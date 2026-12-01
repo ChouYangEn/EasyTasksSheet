@@ -10,7 +10,7 @@ import {
 import type { SelectOption as PropOption } from '../../../shared/properties.ts';
 import { TASK_PRIORITIES, type Task } from '../../../shared/tasks.ts';
 import { statusStyle, statusTone } from '../../lib/colors.ts';
-import { isOverdue } from '../../lib/format.ts';
+import { formatLongDate } from '../../lib/dates.ts';
 import {
   useProjects,
   useStatuses,
@@ -21,7 +21,17 @@ import {
   useProjectsById,
 } from '../../lib/hooks.ts';
 import { useCan } from '../../lib/permissions.ts';
-import { Avatar, Badge, Button, Checkbox, ColorDot, Icon, StatusBadge, UpdatedAt } from '../../ui/index.ts';
+import {
+  Avatar,
+  Badge,
+  Checkbox,
+  ColorDot,
+  DatePanel,
+  DueDate,
+  Icon,
+  StatusBadge,
+  UpdatedAt,
+} from '../../ui/index.ts';
 import { openAdminDialog } from './adminUi.ts';
 import {
   checkDateRange,
@@ -112,13 +122,19 @@ export function FieldDisplay({
     case 'dueDate':
     case 'date': {
       if (!v) return <Dash />;
-      const done = statuses.get(task.statusId)?.category === 'done';
-      const overdue = col.kind === 'dueDate' && !done && isOverdue(v as string);
-      const text = mode === 'drawer' ? (v as string).replaceAll('-', '/') : formatShortDate(v as string);
+      const format = mode === 'drawer' ? 'long' : 'short';
+      // 到期日：逾期 / 今天到期以共用的 DueDate 上色（已完成不標）；其他日期只顯示
+      if (col.kind === 'dueDate')
+        return (
+          <DueDate
+            date={v as string}
+            done={statuses.get(task.statusId)?.category === 'done'}
+            format={format}
+          />
+        );
       return (
-        <span className={`tabular-nums${overdue ? ' tl-overdue' : ''}`}>
-          {text}
-          {overdue && mode === 'drawer' ? '（已逾期）' : ''}
+        <span className="tabular-nums">
+          {format === 'long' ? formatLongDate(v as string) : formatShortDate(v as string)}
         </span>
       );
     }
@@ -383,9 +399,6 @@ function DateEditor({
   api: EditorApi;
 }) {
   const original = (getValue(task, col) as string | null) ?? '';
-  const [value, setValue] = useState(original);
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => ref.current?.focus(), []);
 
   const commit = (next: string | null) => {
     if (next) {
@@ -400,30 +413,21 @@ function DateEditor({
     api.submit(next);
   };
 
+  // 開始日 / 到期日互相參照：月曆標出區間，另一端以外的日期不可點（打字仍會檢查並顯示錯誤）
+  const isStart = col.kind === 'startDate';
+  const isDue = col.kind === 'dueDate';
   return (
     <Popover anchor={anchor} onClose={(r) => api.cancel(r === 'escape')} label={col.label}>
       <div className="tl-date-pop">
-        <input
-          ref={ref}
-          type="date"
-          className="ui-input"
-          aria-label={col.label}
-          value={value}
-          onChange={(e) => {
-            const v = e.target.value;
-            setValue(v);
-            if (/^\d{4}-\d{2}-\d{2}$/.test(v) && Number(v.slice(0, 4)) >= 1900) commit(v);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              commit(value || null);
-            }
-          }}
+        <DatePanel
+          value={original}
+          inputLabel={col.label}
+          min={isDue ? (task.startDate ?? undefined) : undefined}
+          max={isStart ? (task.dueDate ?? undefined) : undefined}
+          rangeStart={isDue ? (task.startDate ?? undefined) : isStart ? original || undefined : undefined}
+          rangeEnd={isStart ? (task.dueDate ?? undefined) : isDue ? original || undefined : undefined}
+          onCommit={(v) => commit(v || null)}
         />
-        <Button variant="ghost" size="sm" onClick={() => commit(null)} disabled={!original}>
-          清除
-        </Button>
       </div>
     </Popover>
   );
