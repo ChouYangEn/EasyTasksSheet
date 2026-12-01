@@ -117,6 +117,8 @@ UserItem = create_model(
     isActive=(bool, True),
     # 是否列入總覽統計：只用於「匯入新建立」的成員（既有帳號不覆寫）；舊匯出檔沒有此欄位時依角色預設（user → 列入）
     inOverview=(Optional[bool], None),
+    #: 通知用 email（0022）：匯入時只補到「新建立」或「尚未填 email」的成員，不覆寫既有值；舊匯出檔沒有此欄位
+    email=(Optional[Annotated[str, StringConstraints(max_length=254)]], None),
     createdAt=(Optional[_Int], None),
     updatedAt=(Optional[_Int], None),
 )
@@ -369,7 +371,7 @@ def export_document(db: Database, now: int) -> dict[str, Any]:
     with db.tx() as conn:
         idx = _index(conn)
         users = conn.execute(
-            "SELECT username, display_name, role, is_active, in_overview, created_at, updated_at FROM users ORDER BY id"
+            "SELECT username, display_name, role, is_active, in_overview, email, created_at, updated_at FROM users ORDER BY id"
         ).fetchall()
         doc: dict[str, Any] = {
             "format": FORMAT,
@@ -382,6 +384,7 @@ def export_document(db: Database, now: int) -> dict[str, Any]:
                     "role": u["role"],
                     "isActive": bool(u["is_active"]),
                     "inOverview": bool(u["in_overview"]),
+                    "email": u["email"],
                     "createdAt": u["created_at"],
                     "updatedAt": u["updated_at"],
                 }
@@ -894,6 +897,26 @@ def _create_missing_users(w: _Writer, missing: list[dict[str, Any]]) -> list[dic
     return created
 
 
+def _fill_user_emails(w: _Writer) -> None:
+    """成員 email 只補空值（不覆寫中央已填的 email）；格式不對的略過"""
+    from .notify import normalize_email
+
+    for u in w.doc.get("users", []):
+        try:
+            email = normalize_email(u.get("email"))
+        except ValueError:
+            continue
+        if not email:
+            continue
+        cur = w.conn.execute(
+            "UPDATE users SET email = ? WHERE username = ? AND (email IS NULL OR email = '')", (email, u["username"])
+        )
+        if cur.rowcount:
+            uid = w.user_id.get(u["username"])
+            if uid is not None:
+                record_change(w.conn, "user", uid, "update", w.actor, w.now)
+
+
 def check_options(opts: ApplyOptions) -> None:
     if opts.mode == "replace" and (opts.confirm or "").strip() != REPLACE_CONFIRM:
         raise TransferError(f"取代模式需輸入確認字樣「{REPLACE_CONFIRM}」")
@@ -995,6 +1018,7 @@ def _apply_in_tx(
     plan = plan_import(conn, doc)
     w = _Writer(conn, doc, actor_id, now)
     created_users = _create_missing_users(w, plan.missing_users) if opts.missing_users == "create" else []
+    _fill_user_emails(w)
 
     for p in plan.items:
         s = stats[p.spec.key]

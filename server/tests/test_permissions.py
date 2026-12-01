@@ -86,6 +86,8 @@ PROBES = {
             "actions": [{"type": "add_comment", "target": "trigger", "body": "權限測試"}],
         },
     ),
+    # 通知與串聯（docs/design/notifications.md）：只限 root
+    "integrations.manage": lambda _api: ("GET", "/api/admin/integrations", None),
 }
 
 
@@ -145,6 +147,7 @@ def test_matrix_shape():
         "data.import_replace",
         "roles.assign_root",
         "permissions.configure",
+        "integrations.manage",
     }
     assert capabilities_of(None) == [] and capabilities_of({"role": "admin"}) == []
     assert not can(None, "tasks.edit")

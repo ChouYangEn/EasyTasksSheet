@@ -45,6 +45,11 @@ export default defineConfig({
       WORKTREE_REPORT_TOKEN: 'e2e-report-token',
       WORKTREE_SCAN_ROOTS: 'data/e2e-scan',
       TASKS_SHEETS_HOME: 'data/e2e-home',
+      // 通知串聯（notifications spec）：webhook 指向測試自己開的本機接收端（僅限 E2E；正式環境維持 false）、
+      // 合併等待縮短為 1 秒、金鑰固定（不在 data/ 產生 notify.key）
+      NOTIFY_WEBHOOK_ALLOW_PRIVATE: 'true',
+      NOTIFY_COALESCE_SECONDS: '1',
+      NOTIFY_SECRET_KEY: 'e2e-notify-secret-key',
     },
   },
 });

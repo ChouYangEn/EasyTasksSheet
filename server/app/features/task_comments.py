@@ -18,7 +18,7 @@ from typing import Annotated, Any, Iterable
 from fastapi import APIRouter, Request
 from pydantic import StringConstraints
 
-from .. import audit_events
+from .. import audit_events, notify_events
 from ..changes import record_change
 from ..context import get_ctx
 from ..errors import bad_request, conflict, not_found, too_many_requests
@@ -300,6 +300,8 @@ async def create_comment(request: Request, id: str):
         record_change(conn, "task_comment", cid, "create", uid, t)
         row = conn.execute("SELECT * FROM task_comments WHERE id = ?", (cid,)).fetchone()
         audit_events.comment_created(conn, ctx.user, row, t)
+        # 通知（docs/design/notifications.md）：只寫發送佇列，失敗不影響留言
+        notify_events.comment_created(conn, row, None, t)
     return comment_to_dict(row)
 
 
@@ -328,6 +330,7 @@ async def update_comment(request: Request, id: str, cid: str):
             before = row
             row = conn.execute("SELECT * FROM task_comments WHERE id = ?", (comment_id,)).fetchone()
             audit_events.comment_edited(conn, ctx.user, before, row, t)
+            notify_events.comment_edited(conn, before, row, t)
         row = conn.execute("SELECT * FROM task_comments WHERE id = ?", (comment_id,)).fetchone()
     return comment_to_dict(row)
 

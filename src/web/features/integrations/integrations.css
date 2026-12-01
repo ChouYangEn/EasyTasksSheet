@@ -1,0 +1,334 @@
+/* 通知串聯（docs/design/notifications.md）：個人設定的通知卡片與「通知與串聯」頁。只用 tokens.css 的變數。 */
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* ── 個人設定：通知卡片 ── */
+  .ntf-fieldset {
+    border: none;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .ntf-fieldset:disabled {
+    opacity: 0.6;
+  }
+  .ntf-modes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .ntf-mode {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: var(--space-2);
+    row-gap: 2px;
+    align-content: start;
+    align-items: start;
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    cursor: pointer;
+  }
+  .ntf-mode[data-checked='true'] {
+    border-color: var(--color-accent);
+    background: var(--color-accent-soft);
+  }
+  .ntf-mode input {
+    margin: 3px 0 0;
+    accent-color: var(--color-accent);
+  }
+  .ntf-mode-label {
+    font-size: var(--text-sm);
+    font-weight: var(--font-medium);
+  }
+  .ntf-mode-hint {
+    grid-column: 2;
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+  }
+  .ntf-events {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+  }
+  .ntf-muted {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--color-text-tertiary);
+  }
+
+  /* ── 通知與串聯頁 ── */
+  .itg-page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    max-width: 1080px;
+    min-width: 0;
+  }
+  .itg-intro {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+  .itg-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+  .itg-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+  }
+  .itg-head h2 {
+    margin: 0;
+    font-size: var(--text-base);
+    font-weight: var(--font-semibold);
+  }
+  .itg-head p {
+    margin: 4px 0 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+  .itg-card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xs);
+    padding: var(--space-5);
+    min-width: 0;
+  }
+  .itg-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  .itg-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr);
+    gap: var(--space-3);
+  }
+  .itg-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  .itg-form .ui-input-wrap,
+  .itg-form .ui-input {
+    width: 100%;
+  }
+  .itg-presets {
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+  .itg-hint {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+  .itg-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+  .itg-test-block {
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border);
+  }
+  .itg-log-loading {
+    padding: var(--space-4);
+  }
+  .itg-test {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+  .itg-test .ui-field {
+    flex: 1 1 260px;
+  }
+  .itg-status {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+  .itg-usage {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  .itg-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xs);
+  }
+  .itg-stat-label {
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+  }
+  .itg-stat-value {
+    font-size: var(--text-lg);
+    font-weight: var(--font-semibold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 頻道清單 */
+  .itg-channels {
+    display: flex;
+    flex-direction: column;
+  }
+  .itg-channel {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--color-border);
+    min-width: 0;
+  }
+  .itg-channel:first-child {
+    border-top: none;
+    padding-top: 0;
+  }
+  .itg-channel:last-child {
+    padding-bottom: 0;
+  }
+  .itg-channel-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .itg-channel-name {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: var(--font-medium);
+    flex-wrap: wrap;
+  }
+  .itg-channel-meta {
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+    overflow-wrap: anywhere;
+  }
+  .itg-channel-error {
+    font-size: var(--text-xs);
+    color: var(--color-danger-text);
+    overflow-wrap: anywhere;
+  }
+  .itg-channel-actions {
+    display: flex;
+    gap: var(--space-1);
+    flex: none;
+  }
+  .itg-howto {
+    margin: 0;
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+  .itg-secret-row {
+    display: flex;
+    gap: var(--space-2);
+    align-items: flex-end;
+  }
+  .itg-secret-row .ui-field {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  /* 發送紀錄 */
+  .itg-log-wrap {
+    overflow-x: auto;
+    padding: 0;
+  }
+  .itg-log {
+    width: 100%;
+    min-width: 760px;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
+  .itg-log th {
+    text-align: left;
+    font-weight: var(--font-medium);
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+    white-space: nowrap;
+  }
+  .itg-log td {
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+    vertical-align: top;
+  }
+  .itg-log tr:last-child td {
+    border-bottom: none;
+  }
+  .itg-log-time {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-secondary);
+  }
+  .itg-log-what {
+    min-width: 220px;
+  }
+  .itg-log-nowrap {
+    white-space: nowrap;
+  }
+  .itg-log-line {
+    display: block;
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+  }
+  .itg-log-error {
+    display: block;
+    font-size: var(--text-xs);
+    color: var(--color-danger-text);
+  }
+  .itg-filter {
+    display: flex;
+    gap: var(--space-1);
+    flex-wrap: wrap;
+  }
+
+  @media (max-width: 1023px) {
+    .itg-card {
+      padding: var(--space-4);
+    }
+    .itg-usage {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 767px) {
+    .ntf-modes,
+    .itg-grid,
+    .itg-grid-2 {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .itg-channel {
+      flex-wrap: wrap;
+    }
+  }
+}

@@ -159,6 +159,7 @@ export const ENTITY_LABELS: Record<AuditEntityType, string> = {
   checklist: '待辦清單',
   comment: '留言',
   automation: '自動化規則',
+  integration: '通知與串聯',
 };
 
 export const ACTION_LABELS: Record<AuditAction, string> = {

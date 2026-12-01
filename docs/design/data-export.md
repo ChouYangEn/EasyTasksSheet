@@ -39,7 +39,7 @@
 
 - 格式版本 `schemaVersion` = 2（加入待辦清單、關聯、依賴、討論區、描述鎖定欄位、成員 inOverview、個人清單 doneAt）。
   匯入同時接受 1 與 2：版本 1 的舊檔缺少的鍵 / 欄位以預設值匯入；比系統新的版本會被拒絕並提示「請先更新系統」。
-- 匯出：users（不含密碼雜湊；含 inOverview）、statuses、projects、propertyDefs、tasks（含軟刪除，帶 deletedAt；含描述鎖定
+- 匯出：users（不含密碼雜湊；含 inOverview、email）、statuses、projects、propertyDefs、tasks（含軟刪除，帶 deletedAt；含描述鎖定
   descriptionLocked / lockedByUsername / lockedAt）、taskChecklistItems（任務待辦清單，以任務 uid 關聯）、feedbackItems、
   personalItems、manualIssues、worktreeRecords、engGithubLinks、taskRelations（相關任務，以兩端任務 uid 表示）、
   taskDependencies（任務依賴，以兩端任務 uid 表示；成環者匯入時略過並列出原因，見 delay-link.md）、
@@ -48,6 +48,8 @@
   不含 sessions、login_attempts、changes 與快取 / 快照表。
 - **自動化規則與執行紀錄不匯出**（[automations.md](automations.md) §14）：取代全部匯入時清除所有規則；合併匯入不動規則；
   匯入寫入的資料不會觸發自動化。自動化的系統訊息隨留言匯出（`taskComments[].systemLabel`，舊檔缺此欄視為一般留言）。
+- **通知（[notifications.md](notifications.md) §10）**：users 帶 `email`（0022，舊檔沒有此欄位）；匯入時只補到新建立或尚未填 email 的成員，
+  不覆寫既有值。通知偏好、寄信設定、聊天頻道、發送佇列不匯出（機密不跟著匯出檔走）；匯入寫入的資料不發通知。
 - 成員 inOverview 只套用到匯入時**新建立**的帳號（缺漏依角色預設），既有帳號不覆寫。描述鎖定旗標由匯入帶入
   （匯入需 manager 權限，屬有權限者執行）；sync-push 則不得改變鎖定，見 [sync.md](../sync.md)。
 - sync-push（多台電腦同步）只涵蓋 SPECS 內的類別（含 taskChecklistItems），不含 taskRelations、taskDependencies、taskComments。

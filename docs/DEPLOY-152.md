@@ -110,6 +110,23 @@ net start easytasks
 
 （全新的 152 不需要 `--replace --yes`；密語會在執行時詢問，不會顯示在畫面上。）
 
+## 開啟 Email / 聊天頻道通知（第一次，[design/notifications.md](design/notifications.md)）
+
+1. **先在 152 確認對外連線**（PowerShell）：
+   ```powershell
+   Test-NetConnection smtp.gmail.com -Port 587     # 要看到 TcpTestSucceeded : True
+   Test-NetConnection smtp.gmail.com -Port 465     # 587 不通時改用 465（SSL）
+   Test-NetConnection discord.com -Port 443        # 要用的聊天工具：hooks.slack.com、chat.googleapis.com …
+   ```
+   587、465 都不通時要請網管放行，或改用臺大的 `mail.ntu.edu.tw:587` / `smtps.ntu.edu.tw:465`（同樣先測）。
+2. 跑 `C:\EasyTasksSheet\deploy\windows\update_easytasks.bat`，要跑到 `[OK] Update done`。migration `0022_notifications` 會自動套用；**沒有新的 Python 套件，也沒有必填的 `.env` 變數**（全部有預設值，見 `env.152.example` 的「通知串聯」段）。
+3. 用校內電腦確認線上的 js 檔名已更換（下表「確認線上是哪一版」）。
+4. root 登入 → 側欄「通知與串聯」→ 寄信設定按「Gmail」→ 填專用 Gmail 地址與 16 碼應用程式密碼 → 儲存 →「寄測試信」到自己的信箱。
+5. 請成員到「個人設定 → Email 通知」填 Email（或管理者在成員管理代填）；要貼頻道就在同一頁「新增頻道」並按「發測試訊息」。
+6. 第一次啟動會在資料庫旁產生 `C:\EasyTasksSheet\data\notify.key`（加密 SMTP 密碼與 webhook 網址用）。**它不在備份裡**：換機器或從備份還原到別台後，要在「通知與串聯」重新輸入密碼與網址（或兩台設同一個 `NOTIFY_SECRET_KEY`）。
+
+通知寄不出去時：先看「通知與串聯 → 發送紀錄」的錯誤訊息；「已暫停」表示認證錯誤或網址失效，改好後按「寄測試信」/「發測試訊息」成功就會恢復。
+
 ## 日常
 
 > **更新一定要跑 `update_easytasks.bat`。只做 `git pull` 加 `net stop`／`net start easytasks` 不會生效。**

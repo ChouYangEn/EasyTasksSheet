@@ -51,6 +51,8 @@ ENTITY_TYPES = (
     "comment",
     # 自動化規則的建立 / 修改 / 刪除（不可還原；docs/design/automations.md）
     "automation",
+    # 通知與串聯的設定（寄信設定、頻道；不記機密內容，不可還原；docs/design/notifications.md）
+    "integration",
 )
 ACTIONS = ("create", "update", "delete", "restore", "reorder", "reset_password", "unlock", "apply")
 
@@ -103,6 +105,7 @@ ENTITY_FIELDS: dict[str, dict[str, str]] = {
         "role": "role",
         "isActive": "is_active",
         "inOverview": "in_overview",
+        "email": "email",
     },
 }
 _BOOL_FIELDS = {"isArchived", "isActive", "descriptionLocked", "inOverview"}
@@ -143,7 +146,7 @@ FIELD_LABELS: dict[str, dict[str, str]] = {
     "project": {"name": "名稱", "color": "顏色", "isArchived": "封存", "sortOrder": "順序"},
     "status": {"name": "名稱", "color": "顏色", "category": "類別", "sortOrder": "順序"},
     "property": {"name": "名稱", "type": "型別", "projectId": "適用專案", "options": "選項", "sortOrder": "順序"},
-    "user": {"username": "帳號", "displayName": "顯示名稱", "role": "角色", "isActive": "帳號狀態", "inOverview": "列入總覽統計"},
+    "user": {"username": "帳號", "displayName": "顯示名稱", "role": "角色", "isActive": "帳號狀態", "inOverview": "列入總覽統計", "email": "Email"},
     "relation": {"taskAId": "任務", "taskBId": "相關任務", "type": "類型"},
     "dependency": {"blockerTaskId": "前置任務", "blockedTaskId": "等待中的任務", "lagDays": "間隔天數", "note": "備註"},
     "checklist": {"items": "項目", "completed": "完成", "reopened": "取消完成", "count": "項數"},

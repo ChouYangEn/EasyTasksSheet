@@ -1,6 +1,8 @@
 import type { ComponentType } from 'react';
 import {
   AddCommentEditor,
+  NotifyUsersEditor,
+  PostToChannelEditor,
   SetAssigneeEditor,
   SetStatusEditor,
   type ActionEditorProps,
@@ -11,4 +13,6 @@ export const ACTION_EDITORS: Record<string, ComponentType<ActionEditorProps>> = 
   set_status: SetStatusEditor,
   set_assignee: SetAssigneeEditor,
   add_comment: AddCommentEditor,
+  notify_users: NotifyUsersEditor,
+  post_to_channel: PostToChannelEditor,
 };

@@ -1,6 +1,12 @@
 import type { AutomationAction } from '../../../shared/automations.ts';
+import {
+  CHANNEL_KIND_LABELS,
+  NOTIFY_TARGET_LABELS,
+  NOTIFY_TARGET_TOKENS,
+} from '../../../shared/notifications.ts';
 import { useStatuses, useUsers } from '../../lib/hooks.ts';
-import { Field, Select, Textarea } from '../../ui/index.ts';
+import { Field, MultiSelect, Select, Textarea } from '../../ui/index.ts';
+import { useChannelNames } from '../integrations/api.ts';
 
 /*
  * 各動作類型的表單欄位（docs/design/automations.md「擴充動作」）。
@@ -62,5 +68,90 @@ export function AddCommentEditor({ action, onChange }: ActionEditorProps) {
         onChange={(e) => onChange({ ...action, body: e.target.value })}
       />
     </Field>
+  );
+}
+
+// ── 通知類動作（docs/design/notifications.md）──────────────
+
+const MESSAGE_HINT =
+  '選填；可用 {task}、{status}、{actor}。留空時寫入觸發的事件（例如「『B』的狀態：進行中 → 完成」）';
+
+/** 「通知成員（Email）」：收件對象（關係、角色、指定成員）＋ 自訂訊息 */
+export function NotifyUsersEditor({ action, onChange }: ActionEditorProps) {
+  const users = (useUsers().data ?? []).filter((u) => u.isActive);
+  const value = Array.isArray(action.to) ? action.to.filter((x): x is string => typeof x === 'string') : [];
+  const options = [
+    ...NOTIFY_TARGET_TOKENS.map((t) => ({ value: t as string, label: NOTIFY_TARGET_LABELS[t]! })),
+    ...(['role:manager', 'role:root', 'role:user'] as const).map((t) => ({
+      value: t as string,
+      label: NOTIFY_TARGET_LABELS[t]!,
+    })),
+    ...users.map((u) => ({ value: `user:${u.id}`, label: u.displayName })),
+  ];
+  return (
+    <>
+      <div className="ui-field auto-picker-field">
+        <span className="ui-label">通知誰</span>
+        <MultiSelect<string>
+          label="收件對象"
+          aria-label="通知誰"
+          value={value}
+          options={options}
+          onChange={(v) => onChange({ ...action, to: v })}
+        />
+        <span className="ui-hint">依每個人的通知偏好寄出；沒填 Email、已關閉通知或停用的人不會收到。</span>
+      </div>
+      <Field label="訊息" hint={MESSAGE_HINT}>
+        <Textarea
+          aria-label="通知訊息"
+          rows={2}
+          maxLength={500}
+          value={typeof action.message === 'string' ? action.message : ''}
+          placeholder="例如：{task} 已完成，請接手審查"
+          onChange={(e) => onChange({ ...action, message: e.target.value })}
+        />
+      </Field>
+    </>
+  );
+}
+
+/** 「貼到頻道」：頻道（超級管理員在「通知與串聯」新增）＋ 自訂訊息 */
+export function PostToChannelEditor({ action, onChange }: ActionEditorProps) {
+  const channels = useChannelNames().data ?? [];
+  const current = typeof action.channelId === 'number' ? action.channelId : null;
+  return (
+    <>
+      <Field
+        label="頻道"
+        hint={
+          channels.length === 0
+            ? '還沒有頻道：請超級管理員到「通知與串聯」新增 Discord / Slack 等頻道'
+            : undefined
+        }
+      >
+        <Select<number>
+          aria-label="貼到哪個頻道"
+          value={current}
+          placeholder="選擇頻道"
+          options={channels
+            .filter((c) => c.enabled || c.id === current)
+            .map((c) => ({
+              value: c.id,
+              label: `${c.name}（${CHANNEL_KIND_LABELS[c.kind]}）${c.enabled ? '' : ' · 已停用'}`,
+            }))}
+          onChange={(v) => onChange({ ...action, channelId: v })}
+        />
+      </Field>
+      <Field label="訊息" hint={MESSAGE_HINT}>
+        <Textarea
+          aria-label="頻道訊息"
+          rows={2}
+          maxLength={500}
+          value={typeof action.message === 'string' ? action.message : ''}
+          placeholder="例如：{task} 已完成"
+          onChange={(e) => onChange({ ...action, message: e.target.value })}
+        />
+      </Field>
+    </>
   );
 }

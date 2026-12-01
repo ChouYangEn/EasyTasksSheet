@@ -79,6 +79,19 @@ class Config:
     LINK_PREVIEW_ENABLED: bool = True
     LINK_PREVIEW_ALLOW_PRIVATE: bool = False
 
+    #: 通知串聯（docs/design/notifications.md）：總開關。false 時不寫發送佇列、不啟動背景發送迴圈
+    NOTIFY_ENABLED: bool = True
+    #: 全站每天最多寄幾封 email（Gmail 個人帳號上限約 500）；超過的改併入隔天的每日摘要
+    NOTIFY_DAILY_CAP: int = 300
+    #: 同一任務多次變動的合併等待秒數（即時模式）；0 = 不等待（測試用）
+    NOTIFY_COALESCE_SECONDS: int = 120
+    #: 是否允許頻道 webhook 連到內網位址與 http（自架 n8n、測試用；有 SSRF 風險，預設關）
+    NOTIFY_WEBHOOK_ALLOW_PRIVATE: bool = False
+    #: 選用：加密 SMTP 密碼與 webhook 網址的金鑰（任意長隨機字串）；未設定時使用資料庫旁的 notify.key（自動產生）
+    NOTIFY_SECRET_KEY: str | None = None
+    #: 通知裡任務連結的前綴（例如 https://140.112.180.152/easytasks）；空 = APP_ORIGIN + BASE_PATH，兩者都沒有就不放連結
+    PUBLIC_BASE_URL: str | None = None
+
     @property
     def is_production(self) -> bool:
         return self.NODE_ENV == "production"
@@ -95,8 +108,17 @@ _INT = {
     "LOGIN_MAX_FAILS_PER_IP",
     "GIT_TIMEOUT_MS",
     "ATTACHMENT_MAX_PER_ITEM",
+    "NOTIFY_DAILY_CAP",
+    "NOTIFY_COALESCE_SECONDS",
 }
-_BOOL = {"COOKIE_SECURE", "TRUSTED_PROXY", "LINK_PREVIEW_ENABLED", "LINK_PREVIEW_ALLOW_PRIVATE"}
+_BOOL = {
+    "COOKIE_SECURE",
+    "TRUSTED_PROXY",
+    "LINK_PREVIEW_ENABLED",
+    "LINK_PREVIEW_ALLOW_PRIVATE",
+    "NOTIFY_ENABLED",
+    "NOTIFY_WEBHOOK_ALLOW_PRIVATE",
+}
 _POSITIVE_FLOAT = {
     "ATTACHMENT_MAX_MB",
     "ATTACHMENT_VIDEO_MAX_MB",
@@ -112,7 +134,15 @@ _POSITIVE_FLOAT = {
     "GITHUB_SYNC_MINUTES",
     "WORKTREE_STALE_DAYS",
 }
-_POSITIVE_INT = {"LOGIN_MAX_FAILS_PER_USER", "LOGIN_MAX_FAILS_PER_IP", "GIT_TIMEOUT_MS", "ATTACHMENT_MAX_PER_ITEM"}
+_POSITIVE_INT = {
+    "LOGIN_MAX_FAILS_PER_USER",
+    "LOGIN_MAX_FAILS_PER_IP",
+    "GIT_TIMEOUT_MS",
+    "ATTACHMENT_MAX_PER_ITEM",
+    "NOTIFY_DAILY_CAP",
+}
+#: 可為 0、不可為負的整數
+_NON_NEGATIVE_INT = {"NOTIFY_COALESCE_SECONDS"}
 
 
 _BASE_PATH_RE = re.compile(r"^(/[A-Za-z0-9._~-]+)+$")
@@ -151,6 +181,8 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
             elif name in _INT:
                 v = int(raw)
                 if name in _POSITIVE_INT and v <= 0:
+                    raise ValueError(raw)
+                if name in _NON_NEGATIVE_INT and v < 0:
                     raise ValueError(raw)
                 values[name] = v
             elif name in _POSITIVE_FLOAT:

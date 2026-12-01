@@ -192,3 +192,23 @@ fable 三方審查與修正：
 驗收數字（實測，已併入 `main` 的日期選擇器、UI 精修與團隊排程後重跑）：`npm run check` 全過（lint、typecheck、vitest 520 / 45 檔、pytest 827（新增 `test_automations.py` 20 個）、build）；`E2E_PORT=4011 npx playwright test` 108/108（retries 0、無 skip；新增 `automations.spec.ts`，設 `SHOTS_DIR` 可輸出 1440 / 768 截圖）。
 
 已知限制 / 後續：沒有「到期日到達 / 逾期」觸發（需背景排程，設計文件 §13 有擴充方式）；復原（Ctrl+Z）不回溯自動化的改動；狀態「改移並刪除」、稽核還原、匯入、同步不觸發規則。
+
+## 通知串聯第一期（2026-12-01，分支 `claude/notifications`）
+
+使用者需求：串聯 Email 與聊天頻道；不做每人 OAuth，管理員設定一次就能用。研究報告全文 [docs/research/integrations.md](docs/research/integrations.md)，規格與設定教學 [docs/design/notifications.md](docs/design/notifications.md)。使用者尚未決定的事項（寄信帳號、聊天工具、附不附留言內文、即時或摘要）全部做成後台可改的預設。
+
+做了什麼：
+1. **Email**：通用 SMTP（`smtplib`，587 STARTTLS / 465 SSL / 本機不加密），「通知與串聯」頁填寫並「寄測試信」；預設值按鈕 Gmail（專用帳號 + 16 碼應用程式密碼）/ 臺大 NTU Mail / 自訂。
+2. **聊天頻道**：Discord、Slack、Teams Workflows、Google Chat、通用 JSON（Standard Webhooks HMAC 簽章），「發測試訊息」。
+3. **成員 Email 與偏好**：個人設定「Email 通知」卡片（即時 / 每日摘要 / 關閉、逐項事件、摘要時間、寄測試信給我）；成員管理可代填；全員可見的成員清單不含 email。
+4. **內建事件**：被指派、被 @、相關任務有新留言、任務完成（預設關）、每日摘要的到期 / 逾期。掛在自動化引擎的事件匯流（新增 `add_task_listener` / `add_comment_listener`，不另做第二套）；匯入、sync-push、稽核還原、搬家包還原不通知。
+5. **佇列與背景迴圈**：先寫 outbox（同 transaction）再由常駐迴圈送出（lifespan，不持有 DB 鎖時連網）；同任務 2 分鐘內合併成一封；重試 1 / 5 / 30 / 120 分；429 依 Retry-After；認證失敗暫停到重新測試成功；連續失敗 5 次暫停 1 小時；每人每小時 20 封、全站每天 300 封，超過轉每日摘要；超過 24 小時未寄出的略過；發送紀錄與重送。
+6. **自動化動作**：「通知成員（Email）」`notify_users`、「貼到頻道」`post_to_channel`（只寫 outbox，`ctx.after_commit` 叫醒迴圈；頻道停用時整條規則撤回）。
+7. **安全**：機密（SMTP 密碼、webhook 網址、簽章密鑰）AES-256-GCM 加密存 DB，金鑰 `data/notify.key` 或 `NOTIFY_SECRET_KEY`，不在備份 / 搬家包內，換機器顯示「需要重新輸入」；API 不回傳機密。webhook：`link_preview.check_url` + 釘 IP + 不跟隨轉址 + 拒絕 `APP_ORIGIN` 同主機；信件標頭去換行、聊天訊息不觸發全頻道提及。新 capability `integrations.manage`（受保護，只有 root）。
+8. migration `0022_notifications`（`users.email`、`notification_prefs`、`notify_channels`、`notify_outbox`、`notify_settings`）；新環境變數 `NOTIFY_ENABLED`、`NOTIFY_DAILY_CAP`、`NOTIFY_COALESCE_SECONDS`、`NOTIFY_WEBHOOK_ALLOW_PRIVATE`、`NOTIFY_SECRET_KEY`、`PUBLIC_BASE_URL`（全部有預設值，**沒有新增 Python / npm 套件**）。JSON 匯出帶成員 email（匯入只補空值），其餘通知設定不匯出、不同步。
+
+測試：pytest 新增 `test_notifications.py`（43 個，全部用假發送器 / 假 SMTP 物件 / 假 HTTP，不連外）；vitest 新增 `integrations/model.test.ts`；E2E 新增 `notifications.spec.ts`（2 個：測試內開本機假 SMTP 伺服器與 webhook 接收端，走完「設定 SMTP → 寄測試信 → 成員填 Email → 指派 → 真的寄出 → 發送紀錄」與「新增頻道 → 測試訊息驗簽章 → 建立『完成時貼到頻道』規則 → 收到內容」）。
+
+驗收數字（實測）：`npm run check` 全過（lint、typecheck、vitest 533 / 46 檔、pytest 873、build）；`E2E_PORT=4015 npx playwright test` 110/110（retries 0、無 skip；設 `SHOTS_DIR` 可輸出通知與串聯頁、個人設定通知卡片的 1440 / 768 截圖）。
+
+已知限制 / 待決策：152 本機的對外 SMTP / HTTPS 尚未實測（上線前跑 `Test-NetConnection smtp.gmail.com -Port 587`，DEPLOY-152.md 有步驟）；各家聊天工具只以通用 JSON 與本機接收端驗證，真實 Discord / Slack / Teams / Google Chat 未實測；Telegram、ntfy、關注者、退訂連結屬第二期。

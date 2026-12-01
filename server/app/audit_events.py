@@ -383,7 +383,7 @@ def property_deleted(conn: sqlite3.Connection, actor: Any, row: Any, ts: int) ->
 
 # ── 成員 ─────────────────────────────────────────────────
 
-_USER_FIELDS = ("displayName", "role", "isActive", "inOverview")
+_USER_FIELDS = ("displayName", "role", "isActive", "inOverview", "email")
 
 
 def user_created(conn: sqlite3.Connection, actor: Any, row: Any, ts: int) -> int | None:
@@ -467,8 +467,8 @@ def user_unlocked(conn: sqlite3.Connection, actor: Any, row: Any, ts: int) -> in
 
 
 def profile_updated(conn: sqlite3.Connection, actor: Any, before_row: Any, after_row: Any, ts: int) -> int | None:
-    """個人設定：帳號 / 顯示名稱（不保存密碼）"""
-    b, a = diff_fields(snapshot("user", before_row), snapshot("user", after_row), ("username", "displayName"))
+    """個人設定：帳號 / 顯示名稱 / Email（不保存密碼）"""
+    b, a = diff_fields(snapshot("user", before_row), snapshot("user", after_row), ("username", "displayName", "email"))
     if not b:
         return None
     parts = []
@@ -476,6 +476,8 @@ def profile_updated(conn: sqlite3.Connection, actor: Any, before_row: Any, after
         parts.append(f"顯示名稱從{quote(b['displayName'])}改為{quote(a['displayName'])}")
     if "username" in b:
         parts.append(f"帳號從 {b['username']} 改為 {a['username']}")
+    if "email" in b:
+        parts.append(f"Email 改為 {a['email']}" if a["email"] else "Email 清除")
     return record_audit(
         conn,
         actor=actor,

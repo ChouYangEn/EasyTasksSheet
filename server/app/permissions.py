@@ -71,11 +71,12 @@ CAPABILITIES: dict[str, Role] = {
     "data.import_replace": "root",  # 匯入「取代全部」模式
     "roles.assign_root": "root",  # 指派 / 撤銷 root，以及管理 root 帳號（停用、重設密碼、編輯）
     "permissions.configure": "root",  # 權限設定（調整各角色的權限）
+    "integrations.manage": "root",  # 通知與串聯：寄信（SMTP）與頻道 webhook 設定、發送紀錄（能讓伺服器對外連線）
 }
 
 #: 受保護權限：只允許 root，不可在權限設定中授予 manager / user
 PROTECTED_CAPABILITIES: frozenset[str] = frozenset(
-    {"roles.assign_root", "data.backup_db", "data.import_replace", "permissions.configure"}
+    {"roles.assign_root", "data.backup_db", "data.import_replace", "permissions.configure", "integrations.manage"}
 )
 
 #: 權限設定頁的分組（依序顯示）
@@ -126,6 +127,11 @@ CAPABILITY_INFO: dict[str, tuple[str, str, str]] = {
     "audit.revert": ("還原改動", "從稽核紀錄把一次改動還原（仍需該項目原本的管理權限）", "audit"),
     "audit.view_task_history": ("任務活動歷史", "在任務詳情查看這個任務的修改歷史", "audit"),
     "permissions.configure": ("權限設定", "調整各角色可執行的操作", "system"),
+    "integrations.manage": (
+        "通知與串聯",
+        "設定寄信（SMTP）與聊天頻道 webhook、查看發送紀錄；能決定伺服器對外連到哪裡，只限超級管理員",
+        "system",
+    ),
 }
 
 FORBIDDEN_MESSAGE = "沒有權限執行此操作"

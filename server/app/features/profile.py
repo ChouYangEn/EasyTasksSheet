@@ -39,6 +39,8 @@ def _profile(ctx: Ctx, user: sqlite3.Row) -> dict[str, Any]:
         "username": user["username"],
         "displayName": user["display_name"],
         "role": user["role"],
+        # 通知用 email：在「個人設定 → 通知」修改（/api/notifications/prefs）
+        "email": user["email"],
         "createdAt": user["created_at"],
         "lastLoginAt": last,
     }

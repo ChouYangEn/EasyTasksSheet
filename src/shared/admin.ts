@@ -31,6 +31,8 @@ export const adminUserCreateInput = z.object({
   role: userRole.default('user'),
   /** 省略時：root 不列入、其餘列入 */
   inOverview: z.boolean().optional(),
+  /** 通知用 email（選填；docs/design/notifications.md） */
+  email: z.string().max(254).nullable().optional(),
 });
 export type AdminUserCreateInput = z.input<typeof adminUserCreateInput>;
 
@@ -41,6 +43,8 @@ export const adminUserUpdateInput = z
     role: userRole.optional(),
     isActive: z.boolean().optional(),
     inOverview: z.boolean().optional(),
+    /** 空字串或 null = 清除 */
+    email: z.string().max(254).nullable().optional(),
   })
   .strict();
 export type AdminUserUpdateInput = z.infer<typeof adminUserUpdateInput>;
@@ -48,6 +52,8 @@ export type AdminUserUpdateInput = z.infer<typeof adminUserUpdateInput>;
 /** 管理頁的成員資料：公開資料 + 登入鎖定到期時間（未鎖定為 null） */
 export const adminUser = publicUser.extend({
   lockedUntil: z.number().int().nullable(),
+  /** 通知用 email（只有成員管理看得到；全員可見的 publicUser 不含） */
+  email: z.string().nullable().optional(),
 });
 export type AdminUser = z.infer<typeof adminUser>;
 

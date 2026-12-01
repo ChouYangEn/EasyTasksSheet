@@ -39,7 +39,8 @@ prune_on_startup(db)  # 稽核紀錄保留期限（AUDIT_RETENTION_DAYS）；之
 prune_changes_on_startup(db)  # 變更流水保留期限（CHANGES_RETENTION_DAYS）；之後寫入時每日檢查一次
 ensure_admin(db, config.ADMIN_USERNAME, config.ADMIN_PASSWORD, log=lambda m: print(m, flush=True))
 
-app = create_app(db, static_dir=config.STATIC_DIR if serve_frontend else None, base_path=config.BASE_PATH)
+# background=True：啟動常駐的通知發送迴圈（docs/design/notifications.md）
+app = create_app(db, static_dir=config.STATIC_DIR if serve_frontend else None, base_path=config.BASE_PATH, background=True)
 print(f"[server] FastAPI 已就緒（{config.NODE_ENV}，DB: {config.DATABASE_PATH}，BASE_PATH: {config.BASE_PATH or '/'}）", flush=True)
 
 

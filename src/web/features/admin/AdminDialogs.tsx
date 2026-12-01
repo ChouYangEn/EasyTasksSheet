@@ -11,6 +11,7 @@ import { ApiError } from '../../lib/api.ts';
 import { useCan } from '../../lib/permissions.ts';
 import { Alert, Button, Checkbox, Dialog, Field, Input, Select, type SelectOption } from '../../ui/index.ts';
 import { useCreateAdminUser, useResetPassword, useUpdateAdminUser } from './api.ts';
+import { normalizeEmail, validateEmailAddress } from '../integrations/model.ts';
 import { failText, ROLE_LABELS, roleChoices, type Notify } from './model.ts';
 
 /** 三層角色下拉：manager 不能指派 root；最後一位 root 不能降級 */
@@ -120,6 +121,7 @@ export function CreateUserDialog({ onClose }: { onClose: () => void }) {
   const canAssignRoot = useCan('roles.assign_root');
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [email, setEmail] = useState('');
   const [role, setRole] = useState<UserRole>('user');
   // 預設依角色：root 不列入，其餘列入；使用者手動改過後不再隨角色變動
   const [inOverviewPick, setInOverviewPick] = useState<boolean>();
@@ -128,7 +130,8 @@ export function CreateUserDialog({ onClose }: { onClose: () => void }) {
   const [formError, setFormError] = useState<string>();
   const [result, setResult] = useState<{ name: string; password: string } | null>(null);
 
-  const canSubmit = username.trim() !== '' && displayName.trim() !== '' && !create.isPending;
+  const emailError = validateEmailAddress(email);
+  const canSubmit = username.trim() !== '' && displayName.trim() !== '' && !emailError && !create.isPending;
 
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
@@ -141,7 +144,13 @@ export function CreateUserDialog({ onClose }: { onClose: () => void }) {
     setUsernameError(undefined);
     setFormError(undefined);
     create.mutate(
-      { username: parsed.data, displayName: displayName.trim(), role, inOverview },
+      {
+        username: parsed.data,
+        displayName: displayName.trim(),
+        role,
+        inOverview,
+        ...(normalizeEmail(email) ? { email: normalizeEmail(email) } : {}),
+      },
       {
         onSuccess: (res) => setResult({ name: res.user.displayName, password: res.tempPassword }),
         onError: (err) => {
@@ -213,6 +222,9 @@ export function CreateUserDialog({ onClose }: { onClose: () => void }) {
         <Field label="顯示名稱" hint="顯示在任務與頭像上">
           <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
         </Field>
+        <Field label="Email（選填）" hint="寄通知用；成員也可以自己在個人設定填寫" error={emailError}>
+          <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} spellCheck={false} />
+        </Field>
         <Field label="角色" hint={canAssignRoot ? undefined : ROLE_HINT_MANAGER}>
           <Select<UserRole> value={role} onChange={setRole} options={roleOptions(canAssignRoot, false)} />
         </Field>
@@ -243,24 +255,27 @@ export function EditUserDialog({
   const [displayName, setDisplayName] = useState(user.displayName);
   const [role, setRole] = useState<UserRole>(user.role);
   const [inOverview, setInOverview] = useState(user.inOverview);
+  const [email, setEmail] = useState(user.email ?? '');
   const [confirming, setConfirming] = useState(false);
   const [formError, setFormError] = useState<string>();
   const canAssignRoot = useCan('roles.assign_root');
   const lockRoot = isLastActiveRoot(user, all);
 
-  const patch: { displayName?: string; role?: UserRole; inOverview?: boolean } = {};
+  const patch: { displayName?: string; role?: UserRole; inOverview?: boolean; email?: string | null } = {};
   if (displayName.trim() !== user.displayName) patch.displayName = displayName.trim();
   if (role !== user.role) patch.role = role;
   if (inOverview !== user.inOverview) patch.inOverview = inOverview;
+  if (normalizeEmail(email) !== (user.email ?? null)) patch.email = normalizeEmail(email);
   const dirty = Object.keys(patch).length > 0;
   const nameError = displayName.trim() ? undefined : '請輸入顯示名稱';
+  const emailError = validateEmailAddress(email);
   // 自己降為 user 即失去成員管理權限
   const selfDemote = user.id === meId && patch.role === 'user';
   const roleHint = lockRoot ? LAST_ROOT_MESSAGE : canAssignRoot ? undefined : ROLE_HINT_MANAGER;
 
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
-    if (!dirty || nameError || update.isPending) return;
+    if (!dirty || nameError || emailError || update.isPending) return;
     if (selfDemote && !confirming) {
       setConfirming(true);
       return;
@@ -293,7 +308,7 @@ export function EditUserDialog({
             type="submit"
             form="adm-edit-form"
             variant={confirming ? 'danger' : 'primary'}
-            disabled={!dirty || !!nameError}
+            disabled={!dirty || !!nameError || !!emailError}
             loading={update.isPending}
           >
             {confirming ? '確定降級' : '儲存'}
@@ -308,6 +323,9 @@ export function EditUserDialog({
         </Field>
         <Field label="顯示名稱" error={nameError}>
           <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+        </Field>
+        <Field label="Email" hint="寄通知用；留空 = 不寄" error={emailError}>
+          <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} spellCheck={false} />
         </Field>
         <Field label="角色" hint={roleHint}>
           <Select<UserRole>

@@ -28,6 +28,7 @@ def test_get_profile():
         "id": user["id"],
         "username": user["username"],
         "displayName": user["display_name"],
+        "email": None,
         "role": "user",
         "createdAt": 1,
         "lastLoginAt": clock.now(),

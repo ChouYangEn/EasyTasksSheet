@@ -26,6 +26,7 @@ TasksSheets 是給實驗室內部用的多人任務 / 專案管理網站。本�
 
 - **更新 152 一定要跑 `deploy\windows\update_easytasks.bat`。**只 `git pull` 加重啟服務不會換掉前端（前端是建置產物 `dist\web`）。2026-12-01 就因此以為修正沒生效。
 - **分支：**修正直接 commit 到 `main` 再 push，152 從 `main` 拉。遠端只剩 `claude/pensive-ritchie-la0hex`（2.0 改版，尚未合併，見[第 12 節](#12-待使用者決策)第 8 項）；`claude/bold-gates-83jv6n` 內容已全部在 `main`，2026-12-01 刪除。
+- **通知串聯上線前**先在 152 跑 `Test-NetConnection smtp.gmail.com -Port 587`（見 [DEPLOY-152.md](DEPLOY-152.md)「開啟 Email / 聊天頻道通知」）；寄信帳號、要用哪個聊天工具、要不要附留言內文仍待使用者決定（[第 12 節](#12-待使用者決策)第 9 項）。
 
 後端為 Python（FastAPI + uvicorn + SQLite），前端為 React + Vite。測試數量以 `npm run check` 實跑結果為準（見[第 10 節](#10-測試如何跑)）。
 
@@ -39,13 +40,14 @@ TasksSheets 是給實驗室內部用的多人任務 / 專案管理網站。本�
 | 甘特圖拖曳排程 `/tasks/gantt`         | 未排程任務拖到時間軸即排程（預設天數依預估工時、拖到別人的列同時改指派、鍵盤拖曳、可復原；純前端，沿用 `PATCH /api/tasks/:id`；規格見 [design/gantt-overview.md §A7](design/gantt-overview.md)） |
 | 問題回饋 `/feedback`                  | 回饋 / 問題清單與月曆排程（拖曳排程）                                                                                |
 | 個人清單 `/me`                        | 我的任務、釘選、自由待辦（含延後 / 取消等小狀態）；「產生匯報報告」依日期區間彙整完成事項（`personal_report.py`、`personal_items.done_at` 0020，規格見 [design/personal.md §10](design/personal.md)） |
-| 個人設定 `/settings`                  | 改顯示名稱、帳號、密碼（改密碼後其他裝置登出）                                                                       |
+| 個人設定 `/settings`                  | 改顯示名稱、帳號、密碼（改密碼後其他裝置登出）；「Email 通知」：Email、即時 / 每日摘要 / 關閉、逐項事件、寄測試信（[design/notifications.md](design/notifications.md)） |
 | 工程追蹤 `/eng`                       | 問題（含附件圖片 / 影片 / 檔案、連結預覽、選配 GitHub 連動）、工作樹（worktree）紀錄、自訂狀態、掃描本機專案、貼上 `git worktree list` 快速登記、回收區；工作樹分頁「每人一份」（`?user=<id|all>` 檢視切換，唯讀他人，負責人預設自己，見 [design/eng-tracking.md §15](design/eng-tracking.md)） |
 | 成員管理 `/admin/users`               | 新增 / 停用 / 重設密碼 / 角色 / 解鎖（`members.manage`）                                                             |
 | 資料管理 `/admin/data`                | JSON 匯出 / 匯入（預覽、衝突策略）、完整 .db 備份下載（root）                                                        |
 | 資料同步 `/admin/data/sync`           | 多台電腦 sync-push 的來源金鑰與待確認衝突                                                                            |
 | 權限設定 `/admin/permissions`         | root 調整管理者 / 成員各項權限，即時生效                                                                             |
 | 自動化 `/automations`                 | 「某件事發生時自動做另一件事」：觸發（狀態改變 / 被指派 / 建立任務）→ 條件 → 動作（改狀態、改負責人、討論區系統訊息）。單一任務規則在詳情「自動化」區（一鍵「當其他任務完成時，自動完成本任務」）；全域規則需 `automations.manage`；循環保護、執行紀錄、自動化標示（[design/automations.md](design/automations.md)，0021） |
+| 通知與串聯 `/admin/integrations`      | Email 通知（通用 SMTP，範例為專用 Gmail + 應用程式密碼）與聊天頻道 webhook（Discord、Slack、Teams Workflows、Google Chat、通用 JSON 簽章）：寄信設定與測試信、頻道與測試訊息、附上留言內文開關、今日用量、發送紀錄與重送；`integrations.manage`（受保護，只有 root）。被指派、被 @、相關任務有新留言時寄信（同任務 2 分鐘內合併、每人每小時 20 封 / 全站每天 300 封，超過轉每日摘要）；自動化動作「通知成員」「貼到頻道」；機密 AES-GCM 加密存 DB、webhook 有 SSRF 防護（[design/notifications.md](design/notifications.md)，0022） |
 | 稽核紀錄 `/admin/audit`               | 重要改動的前後內容與一鍵還原（`audit.view` / `audit.revert`，含衝突保護）；任務詳情底部「活動歷史」（[audit-log.md](design/audit-log.md)） |
 | 全站                                  | 即時同步（SSE）、在線感知（頂欄雲朵頭像）、登入逾時與鎖定                                                            |
 | 全站外觀                              | 設計 token 與共用元件集中在 `src/web/styles`、`src/web/ui`；英數用隨站附帶的 Inter、中文用系統字型；2026-12 做過一輪視覺精修（[design/ui-polish.md](design/ui-polish.md)）。新頁面的卡片、輔助文字、捲軸等請照該文件第 8 節 |
@@ -63,7 +65,7 @@ server/
   cli.py                 管理指令：user-add / backup / restore / export / import / sync-push / scan-worktrees / attachments-prune
   sync_client.py         sync-push 本機端
   e2e_setup.py           E2E 前建立專用 DB 與固定帳號
-  migrations/            0000_init.sql … 0021_automations.sql（共 22 個，下一個編號 0022），啟動時自動套用
+  migrations/            0000_init.sql … 0022_notifications.sql（共 23 個，下一個編號 0023），啟動時自動套用
   app/
     main.py / app.py     組裝 app、掛全部 router、middleware（CSRF、登入、寫入權限守門）
     config.py            唯一的環境變數來源（預設值、驗證）
@@ -111,9 +113,10 @@ docs/                    規格與說明；docs/design/ 為各頁面介面規格
 | 稽核與還原    | `audit_log.py` + `audit.py` + `audit_revert.py` + `audit_events.py`（0018） | `audit/`      |
 | 自動化規則    | `automations.py`（API）+ `server/app/automations.py`（引擎、動作註冊表）（0021） | `automations/`（頁面、詳情區、編輯對話框、`actions.ts` 註冊表） |
 | 匯報報告      | `personal_report.py`（`personal_items.done_at`，0020） | `personal/`    |
+| 通知串聯      | `notifications.py`（API）+ `server/app/notify*.py`（核心、事件、動作、組信、發送、加密、背景迴圈）（0022） | `integrations/`（通知與串聯頁、個人設定的通知卡片）、`automations/`（兩個通知動作） |
 | 復原 / 重做   | （純前端，記憶體堆疊）                     | `undo/`                       |
 
-`automations.py`（引擎）、`audit.py`、`audit_revert.py`、`audit_events.py`、`dependency_calc.py`、`personal_report.py`、`timeutil.py`、`data_transfer_specs.py`、`task_focus.py`、`insights_compute.py` 位於 `server/app/`（非 `features/`）。
+`automations.py`（引擎）、`notify.py` / `notify_events.py` / `notify_actions.py` / `notify_render.py` / `notify_send.py` / `notify_secrets.py` / `notify_dispatch.py`（通知）、`audit.py`、`audit_revert.py`、`audit_events.py`、`dependency_calc.py`、`personal_report.py`、`timeutil.py`、`data_transfer_specs.py`、`task_focus.py`、`insights_compute.py` 位於 `server/app/`（非 `features/`）。
 
 資料庫以純 SQL migration 管理（沒有 ORM），參數化查詢。每次寫入同一個 transaction 記一筆 `changes` 流水，SSE hub 每 250 ms 查新流水推給所有連線。
 
@@ -152,6 +155,9 @@ npm run dev                                 # 後端 :3000（自動重載）+ Vi
 | `WORKTREE_REPORT_TOKEN` / `WORKTREE_SCAN_ROOTS` | 選用：各人電腦回報 worktree、網頁掃描本機專案；空 = 停用           |
 | `GITHUB_TOKEN`                        | 選用：GitHub 連動；空 = 完全不連網                                           |
 | `LINK_PREVIEW_ALLOW_PRIVATE`          | 維持 `false`（SSRF 風險）                                                    |
+| `NOTIFY_ENABLED` / `NOTIFY_DAILY_CAP` / `NOTIFY_COALESCE_SECONDS` | 通知總開關（預設開）、全站每天 Email 上限 300、合併等待 120 秒。寄信與頻道在網頁設定，不放 `.env` |
+| `NOTIFY_WEBHOOK_ALLOW_PRIVATE`        | 維持 `false`（webhook 的 SSRF 防護；E2E 為 `true`）                          |
+| `NOTIFY_SECRET_KEY` / `PUBLIC_BASE_URL` | 選用：機密加密金鑰（空 = 資料庫旁的 `notify.key`，**不在備份內**）、通知連結前綴（空 = `APP_ORIGIN + BASE_PATH`） |
 
 ## 5. 帳號與權限
 
@@ -160,7 +166,7 @@ npm run dev                                 # 後端 :3000（自動重載）+ Vi
 - **三層角色**：`root`（超級管理員）> `manager`（管理者）> `user`（成員）。root 恆有全部權限且不可被覆寫；至少保留一位啟用中的 root。
 - **總覽統計開關**：`users.in_overview`（migration 0019；root 預設 0、其餘 1），成員管理可切換；關閉者不出現在總覽成員卡與近三週統計，任務不受影響（見 design/gantt-overview.md §B）。
 - **權限設定頁**：root 可在 `/admin/permissions` 勾選 / 取消 manager 與 user 的每項權限（capability），儲存後即時生效（只存與預設不同的格子，`role_permissions` 表）。
-- **受保護權限**（只限 root，無法授予）：`data.backup_db`（完整 .db 下載）、`data.import_replace`（匯入取代全部）、`roles.assign_root`、`permissions.configure`。
+- **受保護權限**（只限 root，無法授予）：`data.backup_db`（完整 .db 下載）、`data.import_replace`（匯入取代全部）、`roles.assign_root`、`permissions.configure`、`integrations.manage`（通知與串聯：能決定 server 對外連到哪裡）。
 - **後端強制、前端只顯示**：所有判斷在後端 `require(capability)` 與寫入守門 middleware；前端以 `useCan()` 顯示 / 隱藏，不以角色字串判斷。CLI 屬伺服器本機操作，不受權限限制。
 - 完整矩陣與端點對照：[permissions.md](permissions.md)。
 
@@ -199,6 +205,7 @@ npm run dev                                 # 後端 :3000（自動重載）+ Vi
 - **`TRUSTED_PROXY`**：有反向代理必須 `true`（取 `X-Forwarded-For` 最右段，防偽造）；直連 uvicorn 必須 `false`，否則攻擊者可偽造 IP 繞過登入限制。
 - **`HOST`**：預設 `127.0.0.1`。設 `0.0.0.0` 會讓區網直連（沒有 HTTPS）；正式環境請放在反向代理後面。
 - **cookie / HTTPS**：正式模式 cookie 帶 `Secure`；`COOKIE_SECURE=false` 只限無 HTTPS 的臨時測試。
+- **通知串聯**：SMTP 密碼、webhook 網址、簽章密鑰以 AES-256-GCM 加密存資料庫，API 不回傳；金鑰 `data/notify.key`（或 `NOTIFY_SECRET_KEY`）不在備份與搬家包內，換機器要重新輸入。webhook 只接受 https、每個解析 IP 都須公開、釘 IP、不跟隨轉址、拒絕指向本系統主機（[design/notifications.md](design/notifications.md) §7）。通知內容會經過 Google / Discord 等校外服務，預設不附留言內文。
 - **SSRF 防護**：連結預覽只抓 http/https，拒絕本機與內網位址（含雲端 metadata 位址、各種 IP 寫法）、每次轉址重新檢查、不帶 cookie；`LINK_PREVIEW_ALLOW_PRIVATE=true` 會關掉防護，只限測試。不想連網就 `LINK_PREVIEW_ENABLED=false`。
 - **附件**：以檔案內容驗證類型（改副檔名無效）、不接受 SVG、有單檔與每筆數量上限；檔名為隨機 id，不使用上傳檔名存檔。
 - **敏感檔**：完整 `.db` 備份含密碼雜湊與 session，只走可信通道、用完刪除。`.env` 已 gitignore，勿提交。
@@ -251,8 +258,8 @@ npx prettier --check .
 11. 在線感知：多分頁以最後回報為準；重啟後即時狀態全部視為離線。
 12. 匯入「取代全部」後可能留下沒有對應問題的附件檔，用 `python -m server.cli attachments-prune` 清除。
 13. 稽核紀錄（feat/audit-log，[audit-log.md](design/audit-log.md)）：留言、描述鎖定、待辦清單、相關任務、依賴已接入（範圍見 audit-log.md「記錄範圍」）；匯入與同步只記一筆摘要、不可逐筆還原，同步衝突的手動處理不記錄；個人待辦、問題回饋、工程追蹤不記錄；專案與成員的「建立」、狀態「改移並刪除」不可還原；保留 `AUDIT_RETENTION_DAYS`（預設 365）天後自動刪除。即時更新沿用各資料本身的變更流水（不另寫 `audit` 流水）。
-13a. 自動化規則（[design/automations.md](design/automations.md)）：只有任務 API 的建立 / 修改會觸發（匯入、sync-push、稽核還原、狀態改移不觸發）；復原（Ctrl+Z）不會回溯自動化做的改動；規則不隨 JSON 匯出 / sync-push，取代全部匯入會清除規則；尚無「到期日到達」觸發與 Email / webhook 動作（擴充方式見設計文件 §12、§13）。
-14. 任務討論區：留言**不透過 sync-push 同步**；JSON 匯出 / 匯入有帶留言（`taskComments`），但**不含各人的已讀位置**（匯入後未讀徽章重新計算）；沒有獨立通知系統，@提及只反映在清單 / 看板的未讀徽章；「與我有關」篩選只看已載入的討論串；軟刪除的訊息內容仍留在資料庫與匯出檔；資料管理頁尚未顯示留言的匯入統計（API 回應有 `taskComments`）。描述鎖定只在詳情抽屜切換（快速新增未提供「建立後鎖定」）。見 [design/task-discussion.md](design/task-discussion.md) §9。
+13a. 自動化規則（[design/automations.md](design/automations.md)）：只有任務 API 的建立 / 修改會觸發（匯入、sync-push、稽核還原、狀態改移不觸發）；復原（Ctrl+Z）不會回溯自動化做的改動；規則不隨 JSON 匯出 / sync-push，取代全部匯入會清除規則；尚無「到期日到達」觸發（擴充方式見設計文件 §13）；Email / webhook 動作已加上（「通知成員」「貼到頻道」，見 [design/notifications.md](design/notifications.md)）。
+14. 任務討論區：留言**不透過 sync-push 同步**；JSON 匯出 / 匯入有帶留言（`taskComments`），但**不含各人的已讀位置**（匯入後未讀徽章重新計算）；@提及除了未讀徽章，成員填了 Email 時也會寄信（[design/notifications.md](design/notifications.md)；手機推播 / Telegram 等屬第二期）；「與我有關」篩選只看已載入的討論串；軟刪除的訊息內容仍留在資料庫與匯出檔；資料管理頁尚未顯示留言的匯入統計（API 回應有 `taskComments`）。描述鎖定只在詳情抽屜切換（快速新增未提供「建立後鎖定」）。見 [design/task-discussion.md](design/task-discussion.md) §9。
 
 **UI 小瑕疵（依 PROGRESS，未重驗）**
 
@@ -283,6 +290,12 @@ npx prettier --check .
    2. **子路徑 bug 一樣在 2.0 裡**（從舊 TS 機械轉換過來）：`web/static/js/lib/openTask.js`、`features/tasks/drawerNav.js` 的 `url.pathname + url.search` 要改成 `stripBase(url.pathname) + url.search`；`lib/base.js` 加 `toRoutePath()`，`lib/navigation.js` 的 `navigateTo` 先過 `toRoutePath()`（與 `main` 的 `15af578` 相同）。
    3. **152 的更新流程會改**：2.0 的 `update_easytasks.bat` 不再建置前端。合併後要先在 152 以外的 Windows 機器跑過 `update` 與子路徑實測，並更新 DEPLOY-152.md 與 152 交接書。
 
+9. **通知串聯（[design/notifications.md](design/notifications.md)）**：目前做成後台可改的預設，待確認：
+   1. 寄信帳號：新開專用 Gmail（建議，用應用程式密碼）或臺大信箱。
+   2. 實驗室平常用哪個聊天工具（Discord / Slack / Teams / Google Chat），決定先驗證哪一家的 webhook（目前只以本機假接收端與通用 JSON 驗證過）。
+   3. 信與頻道訊息要不要附留言內文（預設不附，內容會經過校外服務）。
+   4. 預設即時寄還是每天早上一封摘要（目前每人預設即時，同任務 2 分鐘內合併；`due` 每日那一封預設開）。
+
 「本週完成」已改為 `completed_at` 精確算法，不再是待決策。
 
 ## 13. 如何擴充
@@ -291,7 +304,7 @@ npx prettier --check .
 
 1. **後端 router**：在 `server/app/features/<name>.py` 建 `APIRouter`，於 `server/app/app.py` 以 `app.include_router(<name>.router, prefix="/api/<name>")` 掛上；請求內容用 pydantic 驗證（`schemas.py` 或該檔內），錯誤用 `errors.py` 的 `HttpError`。需登入的路由預設就受 `api_guard` 保護；免登入的要加進 `PUBLIC_PATHS`（慎用）。
 2. **寫入要記變更流水**：在 transaction 內呼叫 `record_change(conn, entity_type, id, action, actor, t)`，SSE 才會推給其他使用者；前端 `src/web/lib/sync.ts` 的 `ENTITY_QUERY_KEYS` 依 `entity_type` 重抓對應查詢（新的 entity_type 要在此登記）。
-3. **migration 編號**：在 `server/migrations/` 新增下一個編號（目前為 `0022_<說明>.sql`）（四位數字連號，**已合併的 migration 不要修改**）。純 SQL，語句可用 `--> statement-breakpoint` 分隔；啟動時自動套用。需要的 trigger / uid 欄位參考 `0005_uid.sql`。
+3. **migration 編號**：在 `server/migrations/` 新增下一個編號（目前為 `0023_<說明>.sql`）（四位數字連號，**已合併的 migration 不要修改**）。純 SQL，語句可用 `--> statement-breakpoint` 分隔；啟動時自動套用。需要的 trigger / uid 欄位參考 `0005_uid.sql`。
 4. **權限 capability 登錄**：在 `server/app/permissions.py` 的 `CAPABILITIES` 加入 `名稱: 最低角色`，在 `CAPABILITY_INFO` 補中文名稱 / 說明 / 分組；端點用 `Depends(require("名稱"))`；寫入類的一般協作路徑則加進 `WRITE_GUARDS`。受保護項目加進 `PROTECTED_CAPABILITIES`。前端名稱表 `src/shared/permissions.ts` 要同步（pytest 會比對兩邊一致）。新 capability 不需 migration，自動採預設。更新 [permissions.md](permissions.md) 的矩陣。
 5. **前端 feature 資料夾**：`src/web/features/<name>/` 放頁面元件、`api.ts`（fetch 與 TanStack Query hooks）、`model.ts`（純邏輯，附 `model.test.ts`）、`<name>.css`；在 `src/web/routes.tsx` 註冊路由、`src/shared/<name>.ts` 放 zod schema；導覽項目依 capability 以 `useCan()` 顯示。
 6. **介面規格**：先在 `docs/design/<name>.md` 寫規格（現有 19 份可參考）。
@@ -320,4 +333,6 @@ npx prettier --check .
 | [design/date-picker.md](design/date-picker.md)  | 共用日期選擇器、文字解析、到期日語意顏色     |
 | [design/admin-oversight.md](design/admin-oversight.md) | 甘特圖依賴顯示、任務「只看」條件、團隊排程（需要留意、每週負載） |
 | [research/admin-oversight.md](research/admin-oversight.md) | 管理視角研究報告全文（ClickUp / monday / Notion 等做法與口碑、第二期候選） |
+| [design/notifications.md](design/notifications.md) | 通知串聯第一期：Email（SMTP）、聊天頻道 webhook、每人偏好、自動化通知動作；含 Gmail 應用程式密碼與各聊天工具 webhook 的設定教學 |
+| [research/integrations.md](research/integrations.md) | 串聯外部服務研究報告全文（Email 服務、聊天 / 推播、LINE、iCal 的比較與 152 的網路條件） |
 | `../PROGRESS.md`、`../PLAN.md`                   | 進度與原始規劃（PLAN 內的 TS 後端為歷史紀錄） |
