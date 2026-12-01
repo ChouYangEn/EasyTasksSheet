@@ -28,6 +28,7 @@ from .features import task_checklist
 from .features import audit_log
 from .features import task_comments
 from .features import site_pack
+from .features import automations
 from .features import insights
 
 #: 不需登入的路由。/api/eng/worktrees/report 由端點自行以 WORKTREE_REPORT_TOKEN 驗證（仍受 CSRF 檢查約束）
@@ -101,6 +102,8 @@ def create_app(
     app.include_router(task_checklist.router, prefix="/api/tasks")
     app.include_router(audit_log.task_router, prefix="/api/tasks")
     app.include_router(task_comments.router, prefix="/api/tasks")
+    app.include_router(automations.task_router, prefix="/api/tasks")
+    app.include_router(automations.router, prefix="/api/automations")
     app.include_router(properties.router, prefix="/api/properties")
     app.include_router(overview.router, prefix="/api/overview")
     app.include_router(feedback.router, prefix="/api/feedback")

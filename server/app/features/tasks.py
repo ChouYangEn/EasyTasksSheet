@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from .. import audit_events
+from .. import audit_events, automations
 from ..changes import record_change
 from ..context import get_ctx
 from ..db import next_sort_order, row_to_dict, rows_to_dicts
@@ -239,7 +239,10 @@ async def create_task(request: Request):
         record_change(conn, "task", tid, "create", uid, t)
         row = conn.execute("SELECT * FROM tasks WHERE id = ?", (tid,)).fetchone()
         audit_events.task_created(conn, ctx.user, row, t)
+        # 自動化規則（docs/design/automations.md）：同一個 transaction 內執行，回應已含規則造成的改動
+        auto = automations.on_task_written(conn, None, row, uid, t)
         out = task_out(conn, tid, uid, t)
+    auto.run_after_commit(ctx.db)
     return JSONResponse(out, status_code=201)
 
 
@@ -302,7 +305,10 @@ async def update_task(request: Request, id: str):
         record_change(conn, "task", tid, "update", uid, t)
         row = conn.execute("SELECT * FROM tasks WHERE id = ?", (tid,)).fetchone()
         audit_events.task_updated(conn, ctx.user, current, row, t)
+        # 自動化規則（docs/design/automations.md）：同一個 transaction 內執行，回應已含規則造成的改動
+        auto = automations.on_task_written(conn, current, row, uid, t)
         out = task_out(conn, tid, uid, t)
+    auto.run_after_commit(ctx.db)
     return out
 
 

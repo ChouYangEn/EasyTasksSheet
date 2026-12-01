@@ -13,6 +13,8 @@ export const AUDIT_ENTITY_TYPES = [
   'dependency',
   'checklist',
   'comment',
+  // 自動化規則的建立 / 修改 / 刪除（docs/design/automations.md）
+  'automation',
 ] as const;
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
 
@@ -28,7 +30,8 @@ export const AUDIT_ACTIONS = [
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-export type AuditSource = 'web' | 'api' | 'import' | 'sync' | 'system' | 'revert';
+/** automation：自動化規則造成的改動（actorId 為 null，actorName 為「自動化「規則名稱」」） */
+export type AuditSource = 'web' | 'api' | 'import' | 'sync' | 'system' | 'revert' | 'automation';
 
 /** 有變動的單一欄位（before / after 只含有變動者） */
 export type AuditChange = {

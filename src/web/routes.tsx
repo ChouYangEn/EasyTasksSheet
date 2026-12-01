@@ -5,6 +5,7 @@ import { DelayLinkPage } from './features/delay-link/DelayLinkPage.tsx';
 import { PermissionsPage } from './features/admin/PermissionsPage.tsx';
 import { SyncPage } from './features/admin/SyncPage.tsx';
 import { AuditPage } from './features/audit/AuditPage.tsx';
+import { AutomationsPage } from './features/automations/AutomationsPage.tsx';
 import { LoginPage } from './features/auth/LoginPage.tsx';
 import { EngPage } from './features/eng/EngPage.tsx';
 import { FeedbackPage } from './features/feedback/FeedbackPage.tsx';
@@ -41,6 +42,7 @@ export const routes: RouteObject[] = [
           { path: 'me', element: <PersonalPage />, handle: h('個人清單') },
           { path: 'settings', element: <SettingsPage />, handle: h('個人設定') },
           { path: 'eng', element: <EngPage />, handle: h('工程追蹤') },
+          { path: 'automations', element: <AutomationsPage />, handle: h('自動化') },
           { path: 'insights', element: <InsightsPage />, handle: h('團隊排程') },
           { path: 'admin/users', element: <AdminUsersPage />, handle: h('成員管理') },
           { path: 'admin/data', element: <DataPage />, handle: h('資料管理') },

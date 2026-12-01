@@ -42,6 +42,7 @@
 | `sync.resolve`          | 多台電腦同步：處理待確認衝突、檢視處理紀錄                   |      |    ✓    |  ✓   |
 | `comments.moderate`     | 任務討論區：刪除他人的訊息、標記任何討論串已解決 / 重新開啟  |      |    ✓    |  ✓   |
 | `tasks.lock`            | 鎖定 / 解鎖任務描述；鎖定後只有具此權限者可修改描述（其他成員改在討論區補充） |      |    ✓    |  ✓   |
+| `automations.manage`    | 全域自動化規則（任何任務發生事件都檢查）的新增 / 修改 / 停用 / 刪除；單一任務的規則只需 `tasks.edit`（[automations.md](design/automations.md)） |      |    ✓    |  ✓   |
 | `data.backup_db` 🔒      | 完整資料庫 .db 備份下載（含密碼雜湊與 session）              |      |         |  ✓   |
 | `data.import_replace` 🔒 | 匯入「取代全部」模式                                         |      |         |  ✓   |
 | `roles.assign_root` 🔒   | 指派 / 撤銷 root；管理 root 帳號（編輯、停用、重設密碼、解鎖） |      |         |  ✓   |
@@ -102,6 +103,8 @@ root 在「權限設定」頁勾選 / 取消 manager 與 user 的各項權限，
 | 寫入 `/api/tasks*`（含 `/api/tasks/:id/checklist*` 待辦清單）  | `tasks.edit`（討論區 `/api/tasks/:id/comments*` 除外，見下） |
 | `POST / DELETE /api/tasks/:id/relations*`、`POST /api/tasks/:id/duplicate` | 沿用 `tasks.edit`（同屬寫入 `/api/tasks*`，由寫入守門 middleware 檢查）；`GET /api/tasks/:id/relations` 登入即可 |
 | `POST /api/tasks/:id/restore`                                  | `tasks.edit`（同上寫入守門）；還原軟刪除的任務（復原用），未刪除時冪等回傳、不存在 404 |
+| `GET /api/automations*`、`GET /api/tasks/:id/automations`        | 全員（登入即可） |
+| `POST / PATCH / DELETE /api/automations*`                       | `tasks.edit`（寫入守門）；規則為全域（`scope = global`）時另需 `automations.manage`（[design/automations.md](design/automations.md)） |
 | `POST / PATCH / DELETE /api/tasks/:id/dependencies*`             | `tasks.edit`（沿用上一列的寫入守門）；讀取 `GET /api/tasks/:id/dependencies`、`GET /api/tasks/delay-chains` 登入即可（[design/delay-link.md](design/delay-link.md)） |
 | `PATCH /api/tasks/:id` 或 `POST /api/tasks` 帶 `descriptionLocked` | 另需 `tasks.lock`                                     |
 | `PATCH /api/tasks/:id` 修改已鎖定任務的 `description`（內容有變） | 另需 `tasks.lock`；否則 403「描述已由管理者鎖定，請把補充寫在討論區」 |

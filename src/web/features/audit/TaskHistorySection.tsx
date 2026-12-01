@@ -105,7 +105,13 @@ function HistoryItem({
   const hasDetail = e.changes.length > 1 || e.changes.some((c) => c.long);
   return (
     <li className="aud-history-item" data-entry-id={e.id}>
-      <Avatar user={actor} size="xs" tooltip={false} />
+      {e.source === 'automation' ? (
+        <span className="auto-avatar auto-avatar--xs" aria-hidden="true">
+          <Icon name="zap" size={12} />
+        </span>
+      ) : (
+        <Avatar user={actor} size="xs" tooltip={false} />
+      )}
       <div className="aud-history-body">
         <div className="aud-history-head">
           <span className="aud-history-name">{actor.displayName}</span>
@@ -114,6 +120,7 @@ function HistoryItem({
               {formatRelative(e.ts)}
             </time>
           </Tooltip>
+          {e.source === 'automation' && <Badge tone="accent">自動化</Badge>}
           {state === 'reverted' && <Badge tone="neutral">已還原</Badge>}
         </div>
         <p className="aud-history-summary">{e.summary}</p>

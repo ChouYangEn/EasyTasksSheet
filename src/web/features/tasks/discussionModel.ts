@@ -22,6 +22,8 @@ export type TaskComment = {
   deletedBy: number | null;
   threadResolvedAt: number | null;
   threadResolvedBy: number | null;
+  /** 自動化留下的系統訊息（authorId 為 null）顯示的名稱；一般留言為 null。選填以相容舊資料 */
+  systemLabel?: string | null;
 };
 
 export type CommentThread = TaskComment & {

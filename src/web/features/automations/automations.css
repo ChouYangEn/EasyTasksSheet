@@ -1,0 +1,408 @@
+/* 自動化規則（docs/design/automations.md）：任務詳情「自動化」區、規則編輯對話框、自動化頁。只用 tokens.css 的變數。 */
+@layer theme, base, components, utilities;
+
+@layer components {
+  .auto-muted {
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    color: var(--color-text-tertiary);
+  }
+  .auto-linkbtn {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--color-accent-text);
+    cursor: pointer;
+    text-align: left;
+  }
+  .auto-linkbtn:hover {
+    text-decoration: underline;
+  }
+  .auto-linkbtn:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
+    border-radius: var(--radius-sm);
+  }
+  .auto-error {
+    font-size: var(--text-xs);
+    color: var(--color-danger-text);
+  }
+
+  /* ── 任務詳情：自動化區 ─────────────────── */
+  .auto-section-title {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .auto-quick {
+    margin-top: var(--space-2);
+  }
+  .auto-related {
+    margin-top: var(--space-3);
+  }
+  .auto-subtitle {
+    margin-bottom: var(--space-1);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    color: var(--color-text-tertiary);
+  }
+  .auto-all-link {
+    display: block;
+    width: fit-content;
+    margin-top: var(--space-2);
+    font-size: var(--text-xs);
+  }
+  .auto-quick-picker {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+  .auto-quick-help {
+    margin: 0;
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    color: var(--color-text-secondary);
+  }
+
+  /* ── 規則列 ─────────────────────────────── */
+  .auto-rules {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .auto-rule {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: var(--space-2);
+    padding: var(--space-2);
+    border-radius: var(--radius-md);
+  }
+  .auto-rule:hover {
+    background: var(--color-surface-hover);
+  }
+  .auto-rule.is-disabled .auto-rule-sentence {
+    color: var(--color-text-tertiary);
+  }
+  .auto-rule-main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .auto-rule-name {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .auto-rule-title {
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    font-weight: var(--font-medium);
+    color: var(--color-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .auto-rule-sentence {
+    margin: 0;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    color: var(--color-text-secondary);
+    overflow-wrap: anywhere;
+  }
+  .auto-rule-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    color: var(--color-text-tertiary);
+  }
+  .auto-last-run {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--color-text-tertiary);
+  }
+  .auto-rule-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  /* ── 執行紀錄 ───────────────────────────── */
+  .auto-runs {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .auto-run {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+  .auto-run:last-child {
+    border-bottom: none;
+  }
+  .auto-run-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .auto-run-rule {
+    font-size: var(--text-sm);
+    font-weight: var(--font-medium);
+    color: var(--color-text);
+  }
+  .auto-run-event {
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+  }
+  .auto-run-msg {
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    color: var(--color-text-secondary);
+    overflow-wrap: anywhere;
+  }
+  .auto-run-msg.is-failed {
+    color: var(--color-danger-text);
+  }
+
+  /* ── 任務搜尋 ───────────────────────────── */
+  .auto-picker {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  .auto-picked {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--control-sm);
+    min-width: 0;
+    padding: 0 var(--space-1) 0 var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+  .auto-picked-title {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--text-sm);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .auto-options {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 240px;
+    overflow-y: auto;
+  }
+  .auto-option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 32px;
+    padding: 4px var(--space-2);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+  .auto-option[aria-selected='true'] {
+    background: var(--color-surface-active);
+  }
+  .auto-option-empty {
+    padding: 4px var(--space-2);
+  }
+  .auto-option-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .auto-option-hint {
+    font-size: var(--text-xs);
+    color: var(--color-text-tertiary);
+    white-space: nowrap;
+  }
+  .auto-status-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-full);
+    background: var(--status-dot, var(--color-status-todo));
+  }
+
+  /* ── 編輯對話框 ─────────────────────────── */
+  .auto-editor {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  .auto-editor-block {
+    margin: 0;
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    min-width: 0;
+  }
+  .auto-editor-legend {
+    padding: 0 var(--space-1);
+    font-size: var(--text-sm);
+    font-weight: var(--font-medium);
+    color: var(--color-text);
+  }
+  .auto-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--space-3);
+    align-items: start;
+  }
+  .auto-picker-field {
+    grid-column: 1 / -1;
+  }
+  .auto-conditions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .auto-action-list {
+    list-style: none;
+    margin: 0 0 var(--space-2);
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .auto-action {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+  .auto-action:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+  .auto-action-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .auto-action-head .ui-popover-anchor {
+    flex: 1;
+    max-width: 240px;
+  }
+  .auto-action-index {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-radius: var(--radius-full);
+    background: var(--color-surface-active);
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+  }
+  .auto-preview {
+    display: flex;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-accent-soft);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    color: var(--color-accent-text);
+  }
+  .auto-preview-label {
+    flex: none;
+    font-weight: var(--font-medium);
+  }
+
+  /* ── 自動化頁 ───────────────────────────── */
+  .auto-intro {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+  .auto-page-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+  }
+  .auto-page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+  .auto-page-title {
+    margin: 0;
+    font-size: var(--text-base);
+    font-weight: var(--font-semibold);
+    color: var(--color-text);
+  }
+  .auto-page-add {
+    margin-left: auto;
+  }
+  .auto-card {
+    padding: var(--space-1);
+  }
+  .auto-empty {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+  /* 載入失敗等必讀訊息不用輔助色（docs/design/ui-polish.md §8） */
+  .auto-alert {
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+
+  /* ── 自動化標示（抽屜頁尾、討論區系統訊息、活動歷史）── */
+  .auto-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    color: var(--color-accent-text);
+  }
+  .auto-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: var(--radius-full);
+    background: var(--color-accent-soft);
+    color: var(--color-accent-text);
+  }
+  .auto-avatar--xs {
+    width: 20px;
+    height: 20px;
+  }
+}

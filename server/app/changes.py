@@ -16,6 +16,8 @@ EntityType = Literal[
     "user", "project", "status", "task", "property", "feedback", "personal", "repo", "worktree_plan", "permission",
     # 任務討論區的留言（entity_id = 留言 id；前端據此重抓討論區與任務清單的留言徽章）
     "task_comment",
+    # 自動化規則（entity_id = 規則 id；規則新增 / 修改 / 刪除與每次執行；前端重抓規則與執行紀錄）
+    "automation",
 ]
 ChangeAction = Literal["create", "update", "delete"]
 

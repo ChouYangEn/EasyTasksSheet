@@ -48,6 +48,8 @@ const paths = {
   /** 拖曳把手（六點） */
   grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01',
   pencil: 'M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5zM15 5l4 4',
+  /** 閃電（自動化） */
+  zap: 'M13 2L4 14h7l-1 8 9-12h-7z',
 } as const;
 
 export type IconName = keyof typeof paths;

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { PublicUser } from '../../../shared/users.ts';
 import { errorMessage } from '../../lib/api.ts';
 import { formatDateTime, formatRelative } from '../../lib/format.ts';
-import { Avatar, Button, Menu, Textarea, Tooltip } from '../../ui/index.ts';
+import { Avatar, Badge, Button, Icon, Menu, Textarea, Tooltip } from '../../ui/index.ts';
 import { fetchOlderReplies } from './discussionApi.ts';
 import {
   BODY_MAX,
@@ -42,6 +42,10 @@ export type PendingMessage = {
 
 const nameOf = (env: DiscussionEnv, id: number | null) =>
   (id != null ? env.usersById.get(id)?.displayName : undefined) ?? '其他成員';
+
+/** 作者名稱：自動化留下的系統訊息顯示規則名稱（docs/design/automations.md） */
+const authorOf = (env: DiscussionEnv, c: Pick<TaskComment, 'authorId' | 'systemLabel'>) =>
+  c.systemLabel ?? nameOf(env, c.authorId);
 
 /** 相對時間；hover / focus 顯示絕對時間 */
 function MsgTime({ at, edited }: { at: number; edited: number | null }) {
@@ -227,13 +231,18 @@ function Message({
         <span className="disc-avatar">
           {deleted ? (
             <span className="disc-avatar-ghost" aria-hidden="true" />
+          ) : c.systemLabel ? (
+            <span className={`auto-avatar${isRoot ? '' : ' auto-avatar--xs'}`} aria-hidden="true">
+              <Icon name="zap" size={12} />
+            </span>
           ) : (
             <Avatar userId={c.authorId} size={isRoot ? 'sm' : 'xs'} tooltip={false} />
           )}
         </span>
         <div className="disc-msg-main">
           <div className="disc-meta">
-            {!deleted && <span className="disc-author">{nameOf(env, c.authorId)}</span>}
+            {!deleted && <span className="disc-author">{authorOf(env, c)}</span>}
+            {!deleted && c.systemLabel && <Badge tone="accent">自動化</Badge>}
             {!deleted && <MsgTime at={c.createdAt} edited={c.editedAt} />}
             {!deleted && c.editedAt != null && <span className="disc-edited">已編輯</span>}
             {!editing && (tools || menuItems.length > 0) && (
@@ -255,7 +264,7 @@ function Message({
           </div>
           {replyTo && !deleted && (
             <div className="disc-replyto">
-              回覆 <span className="disc-mention">@{nameOf(env, replyTo.authorId)}</span>
+              回覆 <span className="disc-mention">@{authorOf(env, replyTo)}</span>
             </div>
           )}
           {deleted ? (
@@ -440,7 +449,7 @@ export function Thread({
       className="disc-thread"
       data-resolved={resolved || undefined}
       data-collapsed-resolved={collapsedResolved || undefined}
-      aria-label={`${nameOf(env, thread.authorId)} 的討論串${resolved ? '（已解決）' : ''}`}
+      aria-label={`${authorOf(env, thread)} 的討論串${resolved ? '（已解決）' : ''}`}
     >
       {resolved && (
         <div className="disc-resolved-bar">

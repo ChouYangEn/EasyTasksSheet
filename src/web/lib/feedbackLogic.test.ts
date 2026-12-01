@@ -134,9 +134,12 @@ describe('同步：實體 → 查詢鍵', () => {
     actorId: 2,
     createdAt: 0,
   });
-  it('任務變更會重抓任務、總覽與個人清單；去重', () => {
+  it('任務變更會重抓任務、總覽與個人清單（與自動化規則）；去重', () => {
     const keys = keysForChanges([c('task'), c('task', 2)], 1);
-    expect(keys).toEqual([['tasks'], ['overview'], ['personal'], ['audit'], ['insights']]);
+    expect(keys).toEqual([['tasks'], ['overview'], ['personal'], ['audit'], ['insights'], ['automations']]);
+  });
+  it('自動化規則：異動與執行都重抓規則與稽核', () => {
+    expect(keysForChanges([c('automation')], 1)).toEqual([['automations'], ['audit']]);
   });
   it('稽核紀錄：任務 / 成員 / 權限等變更都重抓稽核查詢，個人清單不會', () => {
     for (const t of ['task', 'project', 'status', 'property', 'user', 'permission'] as const)
