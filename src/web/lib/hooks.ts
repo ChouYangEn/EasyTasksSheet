@@ -40,12 +40,12 @@ export function useTasks(filters: TaskFilters = emptyFilters(), options: { enabl
   });
 }
 
-/** 單一任務；id 為 null 時不查詢 */
-export function useTask(id: number | null | undefined) {
+/** 單一任務；id 為 null 或 enabled = false 時不查詢 / 重抓（沿用快取） */
+export function useTask(id: number | null | undefined, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: queryKeys.tasks.detail(id ?? 0),
     queryFn: ({ signal }) => api.get<Task>(`/tasks/${id}`, { signal }),
-    enabled: id != null && id > 0,
+    enabled: enabled && id != null && id > 0,
     refetchInterval: listPollInterval,
   });
 }

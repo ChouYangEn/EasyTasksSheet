@@ -9,6 +9,7 @@ import { isEditableTarget } from '../../lib/shortcuts.ts';
 import { notifySuccess } from '../../lib/toast.ts';
 import { Button, Dialog, ErrorState, Icon, Skeleton, Tooltip } from '../../ui/index.ts';
 import { useCommentMutations, useThreads } from './discussionApi.ts';
+import { useDrawerActive } from './drawerActive.ts';
 import { DiscussionComposer, type ComposerHandle } from './DiscussionComposer.tsx';
 import {
   filterThreads,
@@ -74,7 +75,7 @@ export function DiscussionSection({ task }: { task: Task }) {
   const canModerate = useCan('comments.moderate');
   const usersQuery = useUsers();
   const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
-  const query = useThreads(taskId);
+  const query = useThreads(taskId, useDrawerActive());
   const { create, update, remove, resolve, markRead } = useCommentMutations(taskId);
 
   const [mode, setModeState] = useState<Mode>(initialMode);

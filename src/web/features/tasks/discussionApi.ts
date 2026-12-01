@@ -14,8 +14,8 @@ export const commentKeys = {
   threads: (taskId: number) => ['taskComments', taskId, 'threads'] as const,
 };
 
-/** 討論串（新→舊分頁；以 before 游標載入更早的討論） */
-export function useThreads(taskId: number) {
+/** 討論串（新→舊分頁；以 before 游標載入更早的討論）；enabled = false 時不抓取 / 重抓（沿用快取） */
+export function useThreads(taskId: number, enabled = true) {
   return useInfiniteQuery({
     queryKey: commentKeys.threads(taskId),
     queryFn: ({ pageParam, signal }) =>
@@ -25,6 +25,7 @@ export function useThreads(taskId: number) {
       ),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => (last.hasMore ? last.nextBefore : null),
+    enabled,
     refetchInterval: listPollInterval,
   });
 }

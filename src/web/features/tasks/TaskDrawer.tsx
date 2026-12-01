@@ -85,13 +85,16 @@ const TITLE: FieldCol = { key: 'title', label: '標題', kind: 'title' };
 const STATUS: FieldCol = { key: 'status', label: '狀態', kind: 'status' };
 
 function TaskDrawerPanel({ id, leaving = false }: { id: number; leaving?: boolean }) {
-  const query = useTask(id);
+  const del = useDeleteTaskOptimistic();
+  // 刪除送出起（成功後清單列離場動畫、關閉、抽屜離場期間）不再抓取 / 重抓本任務的詳情與子資源：
+  // 任務已不存在，任何重抓（SSE、視窗 focus、其他 invalidate）都只會得到 404。刪除失敗時恢復
+  const active = !leaving && !del.isPending && !del.isSuccess;
+  const query = useTask(id, { enabled: active });
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
   const [backTo] = useState(() => backTargetFor(id));
-  const del = useDeleteTaskOptimistic();
   const usersById = useUsersById();
   const properties = useProperties().data;
   // 自動化造成的變更沒有操作者（actorId = null）：最後一次更新是自動化時顯示規則名稱（docs/design/automations.md）
@@ -188,7 +191,7 @@ function TaskDrawerPanel({ id, leaving = false }: { id: number; leaving?: boolea
   else if (task) body = <TaskDetail task={task} titleId={titleId} />;
 
   return (
-    <DrawerActiveContext.Provider value={!leaving}>
+    <DrawerActiveContext.Provider value={active}>
       <div className="task-drawer-backdrop" onClick={closeTask} aria-hidden="true" />
       <aside
         className="task-drawer"

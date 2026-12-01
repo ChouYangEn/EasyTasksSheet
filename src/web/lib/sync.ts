@@ -54,13 +54,15 @@ export function keysForChanges(changes: Change[], meId: number | null): QueryKey
 
 /**
  * queryKey 是否屬於 ids 中某任務：詳情與其子資源（['tasks', 'detail', id, ...]：相關任務、依賴、待辦清單）、
- * 討論串（['taskComments', id, ...]）、任務活動歷史（['audit', 'task', id]）
+ * 討論串（['taskComments', id, ...]）、任務活動歷史（['audit', 'task', id]）、
+ * 任務詳情的自動化區（['automations', 'task', id]；features/automations/api.ts 的 automationKeys.task）
  */
 export function isTaskDetailOf(queryKey: QueryKey, ids: ReadonlySet<number>): boolean {
   const [scope, kind, id] = queryKey;
   if (scope === queryKeys.tasks.all[0] && kind === 'detail') return typeof id === 'number' && ids.has(id);
   if (scope === 'taskComments') return typeof kind === 'number' && ids.has(kind);
-  if (scope === 'audit' && kind === 'task') return typeof id === 'number' && ids.has(id);
+  if ((scope === 'audit' || scope === 'automations') && kind === 'task')
+    return typeof id === 'number' && ids.has(id);
   return false;
 }
 

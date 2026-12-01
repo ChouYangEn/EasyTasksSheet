@@ -29,6 +29,9 @@ describe('isTaskDetailOf', () => {
     expect(isTaskDetailOf([...queryKeys.tasks.detail(7), 'checklist'], ids)).toBe(true);
     expect(isTaskDetailOf(['taskComments', 7, 'threads'], ids)).toBe(true);
     expect(isTaskDetailOf(['audit', 'task', 7], ids)).toBe(true);
+    expect(isTaskDetailOf(['automations', 'task', 7], ids)).toBe(true);
+    expect(isTaskDetailOf(['automations', 'task', 8], ids)).toBe(false);
+    expect(isTaskDetailOf(['automations', 'list', 'all'], ids)).toBe(false);
     expect(isTaskDetailOf(queryKeys.tasks.detail(8), ids)).toBe(false);
     expect(isTaskDetailOf(queryKeys.tasks.lists(), ids)).toBe(false);
     expect(isTaskDetailOf(['feedback', 'detail', 7], ids)).toBe(false);
@@ -71,7 +74,7 @@ describe('createChangeApplier', () => {
     vi.unstubAllGlobals();
   });
 
-  it('任務刪除後不重抓該任務的詳情、子資源、討論與活動歷史（避免 404），直到收到還原（create）', async () => {
+  it('任務刪除後不重抓該任務的詳情、子資源、討論、活動歷史與自動化區（避免 404），直到收到還原（create）', async () => {
     const s = setup();
     const sub = [...queryKeys.tasks.detail(7), 'relations'];
     for (const k of [
@@ -79,6 +82,8 @@ describe('createChangeApplier', () => {
       sub,
       ['taskComments', 7, 'threads'],
       ['audit', 'task', 7],
+      ['automations', 'task', 7],
+      ['automations', 'list', 'all'],
       queryKeys.tasks.detail(8),
       queryKeys.tasks.lists(),
     ])
@@ -92,6 +97,8 @@ describe('createChangeApplier', () => {
     expect(s.has(queryKeys.tasks.detail(7))).toBe(false);
     expect(s.has(sub)).toBe(false);
     expect(s.has(['audit', 'task', 7])).toBe(false);
+    expect(s.has(['automations', 'task', 7])).toBe(false);
+    expect(s.has(['automations', 'list', 'all'])).toBe(true);
     expect(s.has(queryKeys.tasks.detail(8))).toBe(true);
     expect(s.has(queryKeys.tasks.lists())).toBe(true);
 
