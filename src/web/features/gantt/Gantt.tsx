@@ -415,7 +415,7 @@ export function Gantt({
     const first = scrollRef.current?.querySelector<HTMLElement>('.gantt-body > .gantt-row');
     const h = first?.offsetHeight ?? 0;
     if (h > 0 && h !== rowH) setRowH(h);
-  });
+  }, [depsOn, rowH, rows, viewW]);
 
   const syncScroll = useCallback(() => {
     const el = scrollRef.current;
@@ -927,6 +927,7 @@ export function Gantt({
             blockerEnd: worst.blockerEnd,
             planned: t.startDate ?? t.dueDate,
             shortByDays: worst.shortByDays!,
+            delayDays: depFields(t).delayDays,
           },
           today,
         ),
@@ -1340,7 +1341,9 @@ export function Gantt({
                             {showPct && geo.pctInside && <span className="gantt-bar-pct">{t.progress}%</span>}
                           </span>
                         )}
-                        {waiting && <span className="gantt-dep-waitbar" data-testid={`gantt-dep-waiting-${t.id}`} />}
+                        {waiting && (
+                          <span className="gantt-dep-waitbar" data-testid={`gantt-dep-waiting-${t.id}`} />
+                        )}
                         {!done && !geo.narrow && t.progress > 0 && (
                           <span
                             className="gantt-bar-progress"
@@ -1366,7 +1369,9 @@ export function Gantt({
                             <span className="gantt-bar-title">{t.title}</span>
                             {t.progress > 0 && <span className="gantt-bar-meta"> · {t.progress}%</span>}
                             {overdue && <span className="gantt-bar-overdue"> · 逾期 {odDays} 天</span>}
-                            {conflict && <span className="gantt-dep-note">{ganttConflictNote(df.delayDays)}</span>}
+                            {conflict && (
+                              <span className="gantt-dep-note">{ganttConflictNote(df.delayDays)}</span>
+                            )}
                           </span>
                         )}
                         {conflict && !showOutside && (

@@ -117,15 +117,22 @@ export const ganttWaitingText = (peers: DepPeer[]) => (peers.length ? `等待：
 /** 「完成後可開始：「C」」 */
 export const ganttBlocksText = (peers: DepPeer[]) => (peers.length ? `完成後可開始：${peerList(peers)}` : '');
 
-/** 「「A」預計 12/10 完成，這個任務原定 12/8 開始，差 3 天」 */
+/** 「預計延後 3 天：「A」預計 12/10 完成，這個任務原定 12/8 開始，差 3 天」 */
 export function ganttConflictText(
-  c: { blockerTitle: string | null; blockerEnd: string | null; planned: string | null; shortByDays: number },
+  c: {
+    blockerTitle: string | null;
+    blockerEnd: string | null;
+    planned: string | null;
+    shortByDays: number;
+    delayDays?: number | null;
+  },
   today?: string,
 ): string {
+  const head = c.delayDays != null && c.delayDays > 0 ? `預計延後 ${c.delayDays} 天` : '時程衝突';
   const who = c.blockerTitle ? `「${c.blockerTitle}」` : '前置任務';
   const end = c.blockerEnd ? `預計 ${shortDate(c.blockerEnd, today)} 完成` : '還沒有完成日';
   const planned = c.planned ? `，這個任務原定 ${shortDate(c.planned, today)} 開始` : '';
-  return `${who}${end}${planned}，差 ${c.shortByDays} 天`;
+  return `${head}：${who}${end}${planned}，差 ${c.shortByDays} 天`;
 }
 
 /** 長條外的衝突說明：「 · 預計延後 N 天」（沒有延後天數時「 · 時程衝突」） */

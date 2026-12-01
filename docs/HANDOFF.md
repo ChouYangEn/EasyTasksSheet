@@ -34,6 +34,8 @@ TasksSheets 是給實驗室內部用的多人任務 / 專案管理網站。本�
 | 總覽 `/`                              | 每位成員的進行中任務卡、近三週完成 / 處理件數；語氣中性、不排名（[product-principles.md](product-principles.md)）   |
 | 任務 `/tasks/list` `kanban` `gantt`   | 清單（就地編輯、快速新增、自訂欄位、拖曳列換群組 / 排序；標題旁徽章放不下時收成「+N」）、看板（拖曳改狀態與排序）、甘特圖；可直接管理狀態與專案。詳情抽屜：相關任務（`task_relations`，0013）與複製任務（`features/task_relations.py`，[design/task-list.md §13](design/task-list.md)）、待辦清單 checklist（`task_checklist_items` 0014，列表 / 看板顯示 ☑ 3/5 徽章，[design/task-list.md §16](design/task-list.md)）、下方討論區（討論串、@提及、未讀徽章）與描述鎖定（[task-discussion.md](design/task-discussion.md)） |
 | 延遲鏈 `/tasks/delay-link`          | 任務依賴（前置任務 → 等待中的任務，禁止循環）、看板琥珀色「等待中 · 預計延後 N 天」、整條依賴鏈與最長延遲路徑（[design/delay-link.md](design/delay-link.md)） |
+| 甘特圖依賴 / 任務「只看」             | 甘特圖畫依賴箭頭、等待中與時程衝突標示（琥珀色、提示寫出兩個日期與差幾天），右上「顯示依賴」開關記住選擇；任務區 FilterBar「只看」條件（網址 `focus`：時程衝突 / 關鍵前置任務 / 逾期 / 7 天內到期 / 一陣子沒更新 / 尚未排程），清單 / 看板 / 甘特圖共用；總覽「逾期 查看 →」帶 `focus=overdue`（[design/admin-oversight.md](design/admin-oversight.md)） |
+| 團隊排程 `/insights`                  | 「需要留意」六類任務（數字與「只看」筆數一致、可在清單開啟）＋每人每週負載表（件數、剩餘工時、中性色「偏滿」、點格看明細）；`insights.view`（預設全員）；不發通知、不自動改日期（[design/admin-oversight.md](design/admin-oversight.md)） |
 | 甘特圖拖曳排程 `/tasks/gantt`         | 未排程任務拖到時間軸即排程（預設天數依預估工時、拖到別人的列同時改指派、鍵盤拖曳、可復原；純前端，沿用 `PATCH /api/tasks/:id`；規格見 [design/gantt-overview.md §A7](design/gantt-overview.md)） |
 | 問題回饋 `/feedback`                  | 回饋 / 問題清單與月曆排程（拖曳排程）                                                                                |
 | 個人清單 `/me`                        | 我的任務、釘選、自由待辦（含延後 / 取消等小狀態）；「產生匯報報告」依日期區間彙整完成事項（`personal_report.py`、`personal_items.done_at` 0020，規格見 [design/personal.md §10](design/personal.md)） |
@@ -99,13 +101,14 @@ docs/                    規格與說明；docs/design/ 為各頁面介面規格
 | 在線感知      | `presence.py`                              | `presence/`                   |
 | 相關任務 / 複製任務 | `task_relations.py`（0013）          | `tasks/`（詳情抽屜）          |
 | 任務待辦清單  | `task_checklist.py`（0014）                | `tasks/`（詳情抽屜、徽章）    |
-| 依賴與延遲鏈  | `dependencies.py` + `dependency_calc.py`（0015） | `delay-link/`           |
+| 依賴與延遲鏈  | `dependencies.py` + `dependency_calc.py`（0015） | `delay-link/`、`gantt/depLines.ts`（甘特圖箭頭） |
+| 團隊排程 / 只看條件 | `insights.py` + `insights_compute.py`、`task_focus.py`（無 migration） | `insights/`、`lib/filters.ts`（`focus`） |
 | 討論區與描述鎖定 | `task_comments.py`（0016、0017）        | `tasks/`（討論區、鎖定橫幅）  |
 | 稽核與還原    | `audit_log.py` + `audit.py` + `audit_revert.py` + `audit_events.py`（0018） | `audit/`      |
 | 匯報報告      | `personal_report.py`（`personal_items.done_at`，0020） | `personal/`    |
 | 復原 / 重做   | （純前端，記憶體堆疊）                     | `undo/`                       |
 
-`audit.py`、`audit_revert.py`、`audit_events.py`、`dependency_calc.py`、`personal_report.py`、`timeutil.py`、`data_transfer_specs.py` 位於 `server/app/`（非 `features/`）。
+`audit.py`、`audit_revert.py`、`audit_events.py`、`dependency_calc.py`、`personal_report.py`、`timeutil.py`、`data_transfer_specs.py`、`task_focus.py`、`insights_compute.py` 位於 `server/app/`（非 `features/`）。
 
 資料庫以純 SQL migration 管理（沒有 ORM），參數化查詢。每次寫入同一個 transaction 記一筆 `changes` 流水，SSE hub 每 250 ms 查新流水推給所有連線。
 
@@ -254,7 +257,7 @@ npx prettier --check .
 **任務依賴（feat/delay-link，[design/delay-link.md](design/delay-link.md)）**
 
 18. 多台電腦同步（sync-push）不同步任務依賴、任務關聯與討論區留言（JSON 匯出 / 匯入有包含，依賴成環者略過並列出原因）；待辦清單會同步，描述鎖定旗標不會被同步改寫。要搬關聯 / 依賴 / 留言請用整包搬或 JSON（見 [sync.md](sync.md)、[MOVE-TO-SERVER.md](MOVE-TO-SERVER.md)）。
-19. 甘特圖尚未畫依賴箭頭；只支援 finish-to-start；延後以日曆天推算（不排除週末與假日）。
+19. 只支援 finish-to-start；延後以日曆天推算（不排除週末與假日）；同日交接（前置到期日 = 後續開始日）算時程衝突；甘特圖收合群組時不畫依賴線、不能在甘特圖上建立依賴（[design/admin-oversight.md](design/admin-oversight.md) §8）。
 
 **升級提醒**
 
@@ -307,4 +310,6 @@ npx prettier --check .
 | [design/](design)                                | 各頁面介面規格                               |
 | [design/task-discussion.md](design/task-discussion.md) | 任務討論區、捲軸設計與描述鎖定        |
 | [design/date-picker.md](design/date-picker.md)  | 共用日期選擇器、文字解析、到期日語意顏色     |
+| [design/admin-oversight.md](design/admin-oversight.md) | 甘特圖依賴顯示、任務「只看」條件、團隊排程（需要留意、每週負載） |
+| [research/admin-oversight.md](research/admin-oversight.md) | 管理視角研究報告全文（ClickUp / monday / Notion 等做法與口碑、第二期候選） |
 | `../PROGRESS.md`、`../PLAN.md`                   | 進度與原始規劃（PLAN 內的 TS 後端為歷史紀錄） |

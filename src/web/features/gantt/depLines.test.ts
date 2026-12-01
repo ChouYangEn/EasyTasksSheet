@@ -94,7 +94,13 @@ describe('甘特圖依賴提示文字', () => {
         { blockerTitle: 'A', blockerEnd: '2026-12-10', planned: '2026-12-08', shortByDays: 3 },
         '2026-12-01',
       ),
-    ).toBe('「A」預計 12/10 完成，這個任務原定 12/08 開始，差 3 天');
+    ).toBe('時程衝突：「A」預計 12/10 完成，這個任務原定 12/08 開始，差 3 天');
+    expect(
+      ganttConflictText(
+        { blockerTitle: 'A', blockerEnd: '2026-12-10', planned: '2026-12-08', shortByDays: 3, delayDays: 3 },
+        '2026-12-01',
+      ),
+    ).toBe('預計延後 3 天：「A」預計 12/10 完成，這個任務原定 12/08 開始，差 3 天');
     expect(ganttConflictNote(3)).toBe(' · 預計延後 3 天');
     expect(ganttConflictNote(null)).toBe(' · 時程衝突');
   });

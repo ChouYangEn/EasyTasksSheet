@@ -20,7 +20,13 @@ export type TaskFilters = {
 
 export const FILTER_KEYS = ['q', 'project', 'assignee', 'status', 'focus'] as const;
 
-export const emptyFilters = (): TaskFilters => ({ q: '', project: [], assignee: [], status: [], focus: null });
+export const emptyFilters = (): TaskFilters => ({
+  q: '',
+  project: [],
+  assignee: [],
+  status: [],
+  focus: null,
+});
 
 export function parseFocus(raw: string | null): TaskFocus | null {
   return (TASK_FOCUS as readonly string[]).includes(raw ?? '') ? (raw as TaskFocus) : null;

@@ -33,6 +33,7 @@ export const NAV_ENTRIES: NavEntry[] = [
   { key: 'feedback', label: '問題回饋', to: '/feedback', icon: 'chat' },
   { key: 'me', label: '個人清單', to: '/me', icon: 'user' },
   { key: 'eng', label: '工程追蹤', to: '/eng', icon: 'branch' },
+  { key: 'insights', label: '團隊排程', to: '/insights', icon: 'gantt', capability: 'insights.view' },
   { key: 'admin', label: '成員管理', to: '/admin/users', icon: 'usersCog', capability: 'members.manage' },
   {
     key: 'admin-data',

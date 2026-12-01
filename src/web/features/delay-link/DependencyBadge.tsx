@@ -2,7 +2,12 @@ import { todayString } from '../../lib/format.ts';
 import { Icon, Tooltip } from '../../ui/index.ts';
 import { depFields, type Depish } from './depFields.ts';
 import { blockedBadgeText, blockedTooltip, blocksBadgeText, blocksTooltip } from './depText.ts';
-import { setShowDependencyMarks, setShowGanttDeps, useShowDependencyMarks, useShowGanttDeps } from './prefs.ts';
+import {
+  setShowDependencyMarks,
+  setShowGanttDeps,
+  useShowDependencyMarks,
+  useShowGanttDeps,
+} from './prefs.ts';
 import './dependency.css';
 
 /*

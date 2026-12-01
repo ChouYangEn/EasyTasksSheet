@@ -81,10 +81,7 @@ export function GanttPage() {
   const depEdges = useDependencyEdges(showDeps);
   const qc = useQueryClient();
   /** 改日期成功後立即重抓依賴邊（useUpdateTask 只 invalidate 任務清單） */
-  const refreshDepEdges = useCallback(
-    () => void qc.invalidateQueries({ queryKey: depKeys.edges() }),
-    [qc],
-  );
+  const refreshDepEdges = useCallback(() => void qc.invalidateQueries({ queryKey: depKeys.edges() }), [qc]);
   const [today] = useState(() => todayString());
   const ganttRef = useRef<GanttHandle>(null);
 

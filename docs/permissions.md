@@ -27,6 +27,7 @@
 | `profile.edit`          | 自己的個人資料與密碼                                         |  ✓   |    ✓    |  ✓   |
 | `audit.view_task_history` | 任務詳情的「活動歷史」（看不到還原按鈕與全站稽核頁；docs/design/audit-log.md） |  ✓   |    ✓    |  ✓   |
 | `comments.write`        | 任務討論區：留言、回覆、編輯 / 刪除自己的訊息、標記自己發起的討論串已解決（[task-discussion.md](design/task-discussion.md)） |  ✓   |    ✓    |  ✓   |
+| `insights.view`         | 「團隊排程」頁：需要留意的任務與每人每週負載（預設全員可看，root 可收回；[admin-oversight.md](design/admin-oversight.md)） |  ✓   |    ✓    |  ✓   |
 | `audit.view`            | 後台「稽核紀錄」頁：查看所有重要改動的前後內容               |      |    ✓    |  ✓   |
 | `audit.revert`          | 從稽核紀錄還原改動（另需該項目原本的管理權限，例如還原權限設定需 `permissions.configure`） |      |    ✓    |  ✓   |
 | `members.manage`        | 成員新增 / 停用 / 啟用 / 重設密碼 / 解鎖 / 編輯；角色限 user ↔ manager |      |    ✓    |  ✓   |
@@ -90,6 +91,8 @@ root 在「權限設定」頁勾選 / 取消 manager 與 user 的各項權限，
 | `GET /api/admin/audit`、`GET /api/admin/audit/:id`             | `audit.view`（只讀；不提供修改 / 刪除稽核的 API）          |
 | `POST /api/admin/audit/:id/revert`                             | `audit.revert`，另需該項目的權限：任務 `tasks.edit`、專案 `projects.manage`、狀態 `statuses.manage`、自訂欄位 `properties.edit`、成員 `members.manage`（涉及 root 另需 `roles.assign_root`）、權限設定 `permissions.configure` |
 | `GET /api/tasks/:id/history`                                   | `audit.view_task_history`                                 |
+| `GET /api/insights`                                            | `insights.view`（只讀）                                   |
+| `GET /api/tasks/dependency-edges`、`GET /api/tasks?focus=`      | 登入即可（與其他任務讀取相同）                            |
 | `POST /api/projects`                                           | `projects.create`（預設 user 以上；root 可調整各層設定）  |
 | `PATCH /api/projects/:id`                                      | `projects.manage`                                         |
 | `POST / PATCH / DELETE /api/statuses`                          | `statuses.manage`；刪除時仍有任務（含已刪除任務）使用 → 409，且至少保留一個狀態 |
