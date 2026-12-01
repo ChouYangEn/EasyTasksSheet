@@ -155,3 +155,7 @@ fable 三方審查與修正：
 7. **個別頁面**：總覽「近三週團隊進展」小圖置中；甘特圖左欄起訖日期改用比例數字（避免標題被多截）。
 
 沒有改：版面骨架（側欄 232、頂欄 52、列高 40、抽屜 480）、字級、間距、控制項高度、class 名稱、DOM 結構、role / label / test id。唯一動到的 TSX 是 `shell/Sidebar.tsx`（加一行區段小標）。沒有新增 npm 相依。
+
+驗收數字（實測，已併入 `main` 的日期選擇器後重跑）：`npm run check` 全過（lint、typecheck、vitest 486 / 42 檔、pytest 771、build）；`E2E_PORT=4012 npx playwright test` 99/99（retries 0、無 skip）。
+
+已知限制：Windows 10 的微軟正黑體沒有 500 字重，500 與 400 看起來相同（600 正常）；層級主要靠字級與顏色，不只靠 500。這一輪沒有做深色主題（設計規格本來就只有淺色）。
