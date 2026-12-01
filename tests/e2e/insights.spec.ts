@@ -6,7 +6,7 @@ useDataHygiene();
 
 // 團隊排程（/insights；docs/design/admin-oversight.md §4.4）與任務區「只看」條件（focus，§4.3）：
 // 需要留意六類、數字與 GET /api/tasks?focus= 一致、在清單開啟、每週負載與明細、權限、即時更新。
-// 共用資料庫：數量只斷言 ≥ 1 或「與 API 相等」，不斷言絕對值。截圖：設定 SHOTS_DIR 時輸出 1280 / 768。
+// 共用資料庫：數量只斷言 ≥ 1 或「與 API 相等」，不斷言絕對值。截圖：設定 SHOTS_DIR 時輸出 1440 / 768。
 test.describe.configure({ mode: 'serial' });
 
 const stamp = Date.now();
@@ -48,7 +48,7 @@ async function readCount(page: Page, key: string) {
 
 async function shoot(page: Page, name: string) {
   if (!shots) return;
-  for (const width of [1280, 768]) {
+  for (const width of [1440, 768]) {
     await page.setViewportSize({ width, height: 900 });
     await page.mouse.move(0, 0);
     await page.waitForTimeout(200);

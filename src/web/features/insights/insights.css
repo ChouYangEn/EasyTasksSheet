@@ -35,6 +35,7 @@
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xs);
     min-width: 0;
   }
   .ins-card-head {
@@ -56,7 +57,7 @@
   }
   .ins-none {
     margin: 0;
-    color: var(--color-text-tertiary);
+    color: var(--color-text-secondary);
     font-size: var(--text-sm);
   }
   .ins-link {
@@ -182,7 +183,7 @@
   }
   .ins-item-detail {
     font-size: var(--text-xs);
-    color: var(--color-text-tertiary);
+    color: var(--color-text-secondary);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

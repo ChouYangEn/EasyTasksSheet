@@ -6,7 +6,7 @@ useDataHygiene();
 
 // 甘特圖依賴顯示（docs/design/admin-oversight.md §A）：依賴箭頭、時程衝突、等待中標示、「顯示依賴」開關（記住）、
 // 收合群組不畫線、前置完成後解除、總覽精簡甘特圖不顯示依賴。
-// 截圖：設定 SHOTS_DIR 時輸出 1280 / 768 兩種寬度。
+// 截圖：設定 SHOTS_DIR 時輸出 1440 / 768 兩種寬度。
 test.describe.configure({ mode: 'serial' });
 
 const stamp = Date.now();
@@ -43,7 +43,7 @@ const toggle = (page: Page) => page.getByRole('checkbox', { name: '顯示依賴'
 
 async function shoot(page: Page, name: string) {
   if (!shots) return;
-  for (const width of [1280, 768]) {
+  for (const width of [1440, 768]) {
     await page.setViewportSize({ width, height: 900 });
     await page.waitForTimeout(200);
     await page.screenshot({ path: `${shots}/${name}-${width}.png` });
