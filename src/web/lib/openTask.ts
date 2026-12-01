@@ -1,3 +1,4 @@
+import { stripBase } from './base.ts';
 import { navigateTo } from './navigation.ts';
 
 /**
@@ -11,11 +12,15 @@ export const TASK_PARAM = 'task';
 
 let returnFocusTo: HTMLElement | null = null;
 
-function withTask(id: number | null): string {
-  const url = new URL(window.location.href);
+/**
+ * 目前頁面加上／移除 ?task 後的「路由路徑」（交給 router.navigate，所以要去掉子路徑前綴；
+ * 否則 router 會再加一次 basename，變成 /easytasks/easytasks/... 而顯示找不到頁面）。
+ */
+export function taskRoutePath(id: number | null, href: string = window.location.href): string {
+  const url = new URL(href);
   if (id == null) url.searchParams.delete(TASK_PARAM);
   else url.searchParams.set(TASK_PARAM, String(id));
-  return url.pathname + url.search;
+  return stripBase(url.pathname) + url.search;
 }
 
 export function openTask(id: number) {
@@ -23,11 +28,11 @@ export function openTask(id: number) {
   if (active instanceof HTMLElement && active !== document.body) returnFocusTo = active;
   const current = new URL(window.location.href).searchParams.get(TASK_PARAM);
   // 已開著其他任務時以 replace 切換，避免上一頁要按很多次
-  navigateTo(withTask(id), { replace: current != null });
+  navigateTo(taskRoutePath(id), { replace: current != null });
 }
 
 export function closeTask() {
-  navigateTo(withTask(null), { replace: true });
+  navigateTo(taskRoutePath(null), { replace: true });
   const el = returnFocusTo;
   returnFocusTo = null;
   if (el?.isConnected) requestAnimationFrame(() => el.focus());
