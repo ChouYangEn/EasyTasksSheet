@@ -21,7 +21,8 @@ from .. import audit_events
 from ..changes import record_change
 from ..context import Ctx
 from ..db import Database
-from ..errors import HttpError, conflict, not_found
+from ..errors import HttpError, bad_request, conflict, not_found
+from ..notify import normalize_email
 from ..permissions import check, require
 from ..security import hash_password, login_blocked_for
 from ..settings import AuthSettings
@@ -60,6 +61,8 @@ class AdminUserCreateInput(BaseModel):
     displayName: DisplayName
     role: Role = "user"
     inOverview: bool | None = None  # 未指定：root 預設 false，其餘 true
+    #: 通知用 email（選填；管理者可代填，docs/design/notifications.md）
+    email: Annotated[str, StringConstraints(max_length=254)] | None = None
 
 
 class AdminUserUpdateInput(BaseModel):
@@ -70,6 +73,8 @@ class AdminUserUpdateInput(BaseModel):
     role: Role = None  # type: ignore[assignment]
     isActive: bool = None  # type: ignore[assignment]
     inOverview: bool = None  # type: ignore[assignment]
+    #: 空字串或 null = 清除
+    email: Annotated[str, StringConstraints(max_length=254)] | None = None
 
 
 # ── service ──
@@ -94,7 +99,8 @@ def locked_until(db: Database, settings: AuthSettings, username: str, t: int) ->
 
 def to_admin_user(ctx: Ctx, u: sqlite3.Row, t: int | None = None) -> dict[str, Any]:
     t = ctx.now() if t is None else t
-    return {**to_public_user(u), "lockedUntil": locked_until(ctx.db, ctx.settings, u["username"], t)}
+    # email 只給成員管理（to_public_user 是全員可見的成員清單，不含 email）
+    return {**to_public_user(u), "email": u["email"], "lockedUntil": locked_until(ctx.db, ctx.settings, u["username"], t)}
 
 
 def clear_login_failures(conn: sqlite3.Connection, username: str) -> None:
@@ -160,6 +166,10 @@ async def list_admin_users(ctx: Ctx = _members) -> list[dict[str, Any]]:
 async def create_admin_user(request: Request, ctx: Ctx = _members):
     data = await read_json(request, AdminUserCreateInput)
     assert_can_touch(ctx, new_role=data.role)
+    try:
+        email = normalize_email(data.email)
+    except ValueError as e:
+        raise bad_request(str(e), {"field": "email"}) from None
     if ctx.db.one("SELECT id FROM users WHERE username = ?", (data.username,)):
         raise _username_taken()
     temp = generate_temp_password()
@@ -167,6 +177,9 @@ async def create_admin_user(request: Request, ctx: Ctx = _members):
 
     def on_created(conn: sqlite3.Connection, row: sqlite3.Row) -> None:
         # 與建立帳號同一 transaction：同名帳號先前的登入失敗紀錄不延續到新帳號；寫入稽核
+        if email:
+            conn.execute("UPDATE users SET email = ? WHERE id = ?", (email, row["id"]))
+            row = conn.execute("SELECT * FROM users WHERE id = ?", (row["id"],)).fetchone()
         clear_login_failures(conn, row["username"])
         audit_events.user_created(conn, ctx.user, row, t)
 
@@ -188,10 +201,17 @@ async def create_admin_user(request: Request, ctx: Ctx = _members):
     except sqlite3.IntegrityError:
         # 並行建立同帳號：由 DB unique 約束擋下
         raise _username_taken() from None
+    row = ctx.db.one("SELECT * FROM users WHERE id = ?", (row["id"],)) or row
     return JSONResponse({"user": to_admin_user(ctx, row), "tempPassword": temp}, status_code=201)
 
 
-_UPDATE_COLUMNS = {"displayName": "display_name", "role": "role", "isActive": "is_active", "inOverview": "in_overview"}
+_UPDATE_COLUMNS = {
+    "displayName": "display_name",
+    "role": "role",
+    "isActive": "is_active",
+    "inOverview": "in_overview",
+    "email": "email",
+}
 
 
 @router.patch("/users/{id}")
@@ -204,8 +224,14 @@ async def update_admin_user(request: Request, id: str, ctx: Ctx = _members):
         "role": target["role"],
         "isActive": bool(target["is_active"]),
         "inOverview": bool(target["in_overview"]),
+        "email": target["email"],
     }
     given = present(data)
+    if "email" in given:
+        try:
+            given["email"] = normalize_email(given["email"])
+        except ValueError as e:
+            raise bad_request(str(e), {"field": "email"}) from None
     # 改為 root 時（未明確指定）一併不列入總覽統計；改為非 root 不自動變更
     if given.get("role") == "root" and "inOverview" not in given:
         given["inOverview"] = False

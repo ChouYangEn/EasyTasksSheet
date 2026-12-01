@@ -5,6 +5,7 @@ import { formatDateTime } from '../../lib/format.ts';
 import { notifySuccess } from '../../lib/toast.ts';
 import { Alert, Badge, Button, ErrorState, Field, Input, Skeleton } from '../../ui/index.ts';
 import { PasswordInput } from '../auth/PasswordInput.tsx';
+import { NotificationPrefsCard } from '../integrations/NotificationPrefsCard.tsx';
 import { useProfile, useUpdateProfile } from './api.ts';
 import {
   buildProfilePatch,
@@ -23,12 +24,12 @@ import './settings.css';
 const errorField = (err: unknown) =>
   (err instanceof ApiError && (err.details as { field?: string } | undefined)?.field) || '';
 
-/** 個人設定（/settings，docs/design/settings.md）：個人資料、變更密碼、帳號資訊 */
+/** 個人設定（/settings，docs/design/settings.md）：個人資料、變更密碼、通知（docs/design/notifications.md）、帳號資訊 */
 export function SettingsPage() {
   const query = useProfile();
   return (
     <div className="settings-page">
-      <p className="settings-sub">管理你自己的顯示名稱、登入帳號與密碼。</p>
+      <p className="settings-sub">管理你自己的顯示名稱、登入帳號、密碼與通知。</p>
       {query.isPending ? (
         <Skeleton height={220} />
       ) : query.isError || !query.data ? (
@@ -37,6 +38,7 @@ export function SettingsPage() {
         <>
           <ProfileCard profile={query.data} />
           <PasswordCard />
+          <NotificationPrefsCard />
           <InfoCard profile={query.data} />
         </>
       )}

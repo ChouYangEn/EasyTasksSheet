@@ -15,6 +15,8 @@ export const AUDIT_ENTITY_TYPES = [
   'comment',
   // 自動化規則的建立 / 修改 / 刪除（docs/design/automations.md）
   'automation',
+  // 通知與串聯的設定（寄信設定、頻道；docs/design/notifications.md）
+  'integration',
 ] as const;
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
 

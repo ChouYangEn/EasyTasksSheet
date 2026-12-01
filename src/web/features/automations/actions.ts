@@ -1,4 +1,5 @@
 import type { AutomationAction } from '../../../shared/automations.ts';
+import { NOTIFY_TARGET_LABELS } from '../../../shared/notifications.ts';
 
 /*
  * 動作類型註冊表（純邏輯；表單欄位在 ActionEditors.tsx 的 ACTION_EDITORS）。docs/design/automations.md「擴充動作」
@@ -19,6 +20,8 @@ export type Lookups = {
   taskTitle: (id: number | null | undefined) => string;
   propertyName: (id: number) => string;
   optionLabel: (propertyId: number, optionId: string) => string;
+  /** 頻道名稱（「貼到頻道」動作；docs/design/notifications.md）。未提供時顯示「頻道 #id」 */
+  channelName?: (id: number | null | undefined) => string;
 };
 
 export type ActionDef = {
@@ -74,7 +77,49 @@ export const ACTION_DEFS: ActionDef[] = [
           ? '留言內容最多 2000 字'
           : null,
   },
+  // 通知類（docs/design/notifications.md）：沒有「目標任務」，對象是觸發的任務
+  {
+    type: 'notify_users',
+    label: '通知成員（Email）',
+    hasTarget: false,
+    defaults: () => ({ to: ['assignee'], message: '' }),
+    describe: (a, _target, lk) => `寄 Email 通知${describeTargets(strList(a.to), lk)}`,
+    validate: (a) => {
+      const to = strList(a.to);
+      if (!to.length) return '請選擇至少一種收件對象';
+      if (typeof a.message === 'string' && a.message.length > 500) return '訊息最多 500 字';
+      return null;
+    },
+  },
+  {
+    type: 'post_to_channel',
+    label: '貼到頻道',
+    hasTarget: false,
+    defaults: () => ({ channelId: null, message: '' }),
+    describe: (a, _target, lk) => {
+      const id = num(a.channelId);
+      const name = lk.channelName ? lk.channelName(id) : id == null ? '（未選頻道）' : `頻道 #${id}`;
+      return `貼到頻道「${name}」`;
+    },
+    validate: (a) =>
+      num(a.channelId) == null
+        ? '請選擇頻道（頻道由超級管理員在「通知與串聯」新增）'
+        : typeof a.message === 'string' && a.message.length > 500
+          ? '訊息最多 500 字'
+          : null,
+  },
 ];
+
+const strList = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+
+/** 「通知成員」的收件對象 → 中文（user:12 → 成員名稱） */
+export function describeTargets(tokens: string[], lk: Pick<Lookups, 'userName'>): string {
+  if (!tokens.length) return '（未選收件對象）';
+  return tokens
+    .map((t) => (t.startsWith('user:') ? lk.userName(Number(t.slice(5))) : (NOTIFY_TARGET_LABELS[t] ?? t)))
+    .join('、');
+}
 
 export const ACTION_BY_TYPE: ReadonlyMap<string, ActionDef> = new Map(ACTION_DEFS.map((d) => [d.type, d]));
 

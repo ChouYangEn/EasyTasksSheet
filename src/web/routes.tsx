@@ -3,6 +3,7 @@ import { AdminUsersPage } from './features/admin/AdminUsersPage.tsx';
 import { DataPage } from './features/admin/DataPage.tsx';
 import { DelayLinkPage } from './features/delay-link/DelayLinkPage.tsx';
 import { PermissionsPage } from './features/admin/PermissionsPage.tsx';
+import { IntegrationsPage } from './features/integrations/IntegrationsPage.tsx';
 import { SyncPage } from './features/admin/SyncPage.tsx';
 import { AuditPage } from './features/audit/AuditPage.tsx';
 import { AutomationsPage } from './features/automations/AutomationsPage.tsx';
@@ -48,6 +49,7 @@ export const routes: RouteObject[] = [
           { path: 'admin/data', element: <DataPage />, handle: h('資料管理') },
           { path: 'admin/data/sync', element: <SyncPage />, handle: h('資料同步') },
           { path: 'admin/permissions', element: <PermissionsPage />, handle: h('權限設定') },
+          { path: 'admin/integrations', element: <IntegrationsPage />, handle: h('通知與串聯') },
           { path: 'admin/audit', element: <AuditPage />, handle: h('稽核紀錄') },
           { path: '*', element: <NotFoundPage />, handle: h('找不到頁面') },
         ],

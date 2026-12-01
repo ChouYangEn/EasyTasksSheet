@@ -136,6 +136,12 @@ npm run dev                   # 後端 uvicorn :3000（自動重載）+ Vite :51
 | `ATTACHMENT_MAX_PER_ITEM`  | `10`            | 每筆問題最多幾個附件                                                                                |
 | `LINK_PREVIEW_ENABLED`     | `true`          | 問題連結的網頁 metadata 預覽；`false` = 不連網                                                      |
 | `LINK_PREVIEW_ALLOW_PRIVATE` | `false`       | 允許預覽抓取內網 / 本機位址（**SSRF 風險**，只建議測試用）                                          |
+| `NOTIFY_ENABLED`             | `true`        | 通知總開關（Email / 頻道 webhook；寄信與頻道在網頁「通知與串聯」設定，見 docs/design/notifications.md） |
+| `NOTIFY_DAILY_CAP`           | `300`         | 全站每天最多寄幾封 Email（Gmail 個人帳號上限約 500）；超過的併入隔天每日摘要                         |
+| `NOTIFY_COALESCE_SECONDS`    | `120`         | 同一任務多次變動合併成一封的等待秒數                                                                |
+| `NOTIFY_WEBHOOK_ALLOW_PRIVATE` | `false`     | 允許頻道 webhook 連內網與 http（**SSRF 風險**，只給自架 n8n 或測試）                                 |
+| `NOTIFY_SECRET_KEY`          | 空            | 選用：加密 SMTP 密碼與 webhook 網址的金鑰；空 = 資料庫旁自動產生的 `notify.key`（不在備份內）        |
+| `PUBLIC_BASE_URL`            | 空            | 通知裡任務連結的前綴；空 = `APP_ORIGIN` + `BASE_PATH`                                               |
 
 ## 從零部署（Linux + systemd + Caddy）
 

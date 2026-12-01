@@ -12,6 +12,8 @@ export type Profile = {
   username: string;
   displayName: string;
   role: string;
+  /** 通知用 email（在「通知」卡片修改） */
+  email?: string | null;
   createdAt: number;
   lastLoginAt: number | null;
 };

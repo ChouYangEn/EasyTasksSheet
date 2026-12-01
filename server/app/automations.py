@@ -20,6 +20,9 @@
 - 任務記下 auto_rule_id / auto_rule_name / auto_at；auto_at 等於 updated_at 時畫面標示「由自動化更新」。
 - 討論區留言 author_id 為空、system_label 為規則名稱（系統訊息）。
 
+事件匯流：`add_task_listener()` 登記的訂閱者（例如通知 notify_events.py）會收到使用者操作與自動化造成的每個任務事件，
+與規則同一個 transaction；訂閱者各自包在 SAVEPOINT 裡，出錯不影響主操作。
+
 擴充新的動作類型（例如寄 Email、發 webhook）：寫一個 `ActionHandler` 子類別並 `register_action()`，
 前端在 src/web/features/automations/actionRegistry.tsx 加一個項目。需要連網的動作不要在 transaction 內做，
 改用 `ActionContext.after_commit()` 排到 commit 之後（背景執行緒）。詳見設計文件「擴充動作」。
@@ -115,6 +118,43 @@ def events_for_write(
     if after["assignee_id"] is not None and before["assignee_id"] != after["assignee_id"]:
         ev("assignee_changed")
     return out
+
+
+# ── 事件匯流的訂閱者（例如通知：notify_events.py）──────────
+
+#: 任務事件的訂閱者：fn(conn, events, now)。使用者操作與自動化造成的修改都會通知（同一個 transaction 內）。
+TaskListener = Callable[[sqlite3.Connection, list[TaskEvent], int], None]
+#: 系統留言（自動化的「留言」動作）的訂閱者：fn(conn, comment_row, actor_name, now)
+CommentListener = Callable[[sqlite3.Connection, Mapping[str, Any], str, int], None]
+TASK_LISTENERS: list[TaskListener] = []
+COMMENT_LISTENERS: list[CommentListener] = []
+
+
+def add_task_listener(fn: TaskListener) -> None:
+    if fn not in TASK_LISTENERS:
+        TASK_LISTENERS.append(fn)
+
+
+def add_comment_listener(fn: CommentListener) -> None:
+    if fn not in COMMENT_LISTENERS:
+        COMMENT_LISTENERS.append(fn)
+
+
+def _call_listeners(conn: sqlite3.Connection, fns: list[Any], *args: Any) -> None:
+    """各訂閱者包在自己的 SAVEPOINT：出錯只撤回它自己寫的東西、記警告，不影響主操作與規則"""
+    for fn in list(fns):
+        conn.execute("SAVEPOINT automation_listener")
+        try:
+            fn(conn, *args)
+        except Exception:
+            log.warning("事件訂閱者 %s 失敗（已略過）", getattr(fn, "__name__", fn), exc_info=True)
+            conn.execute("ROLLBACK TO automation_listener")
+        conn.execute("RELEASE automation_listener")
+
+
+def emit_task_events(conn: sqlite3.Connection, events: list[TaskEvent], now: int) -> None:
+    if events and TASK_LISTENERS:
+        _call_listeners(conn, TASK_LISTENERS, events, now)
 
 
 # ── 查詢小工具 ───────────────────────────────────────────
@@ -309,7 +349,9 @@ class ActionContext:
             actor_name=self.rule.label,
             summary_prefix=f"{self.rule.label}：",
         )
-        self._emit(events_for_write(task, after, None, self.event.depth + 1, self.rule.id))
+        events = events_for_write(task, after, None, self.event.depth + 1, self.rule.id)
+        emit_task_events(self.conn, events, t)
+        self._emit(events)
         return True
 
     def add_comment(self, task: sqlite3.Row, body: str) -> int:
@@ -338,6 +380,9 @@ class ActionContext:
             entity_label=task["title"],
             ts=t,
         )
+        if COMMENT_LISTENERS:
+            row = self.conn.execute("SELECT * FROM task_comments WHERE id = ?", (cid,)).fetchone()
+            _call_listeners(self.conn, COMMENT_LISTENERS, row, self.rule.label, t)
         return cid
 
     def render(self, text: str) -> str:
@@ -700,6 +745,7 @@ def on_task_written(
     events = events_for_write(before, after, actor_id)
     if not events:
         return Outcome()
+    emit_task_events(conn, events, now)
     if conn.execute("SELECT 1 FROM automation_rules WHERE enabled = 1 LIMIT 1").fetchone() is None:
         return Outcome()
     chain = _Chain(conn, now)

@@ -61,6 +61,14 @@ export const NAV_ENTRIES: NavEntry[] = [
     icon: 'key',
     capability: 'permissions.configure',
   },
+  // 通知與串聯（docs/design/notifications.md）：寄信設定、聊天頻道、發送紀錄；預設只有超級管理員
+  {
+    key: 'admin-integrations',
+    label: '通知與串聯',
+    to: '/admin/integrations',
+    icon: 'bell',
+    capability: 'integrations.manage',
+  },
 ];
 
 export const TASK_VIEWS = ['list', 'kanban', 'gantt', 'delay-link'] as const;

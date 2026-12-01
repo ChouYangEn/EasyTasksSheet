@@ -21,7 +21,8 @@
 
 - **到期日到達 / 逾期**觸發：需要背景排程（每隔幾分鐘掃描、以「規則 × 任務 × 日期」去重），並要處理時區與伺服器重啟補跑。
   成本不低，且目前唯一的排程是每日修剪，這輪先不做；擴充方式見 §13。
-- 寄 Email / 發 webhook 通知動作（另一個 agent 依 §12 加上）。
+- ~~寄 Email / 發 webhook 通知動作~~：已依 §12 加上「通知成員（Email）」`notify_users` 與「貼到頻道」`post_to_channel`（[notifications.md](notifications.md)）。
+  通知也訂閱了本引擎的事件匯流（`add_task_listener` / `add_comment_listener`），不另做第二套掛點。
 - 規則複製、規則範本、「立即試跑」。
 
 ## 2. 名詞

@@ -37,6 +37,7 @@ export const CAPABILITIES = {
   'data.import_replace': 'root',
   'roles.assign_root': 'root',
   'permissions.configure': 'root',
+  'integrations.manage': 'root',
 } as const satisfies Record<string, UserRole>;
 
 export type Capability = keyof typeof CAPABILITIES;

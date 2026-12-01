@@ -47,6 +47,7 @@
 | `data.import_replace` 🔒 | 匯入「取代全部」模式                                         |      |         |  ✓   |
 | `roles.assign_root` 🔒   | 指派 / 撤銷 root；管理 root 帳號（編輯、停用、重設密碼、解鎖） |      |         |  ✓   |
 | `permissions.configure` 🔒 | 權限設定（調整 manager / user 的權限）                     |      |         |  ✓   |
+| `integrations.manage` 🔒 | 通知與串聯：寄信（SMTP）與聊天頻道 webhook 設定、測試、發送紀錄與重送（能決定伺服器對外連到哪裡，等同能讓 server 發請求，所以不授予 manager；[notifications.md](design/notifications.md)） |      |         |  ✓   |
 
 🔒 = 受保護項目（見下）。CLI（`python -m server.cli ...`，含 `restore`、`import --replace`）屬伺服器本機操作，不受此表限制。
 
@@ -65,7 +66,7 @@ root 在「權限設定」頁勾選 / 取消 manager 與 user 的各項權限，
 ### 保護規則
 
 - **root 恆擁有全部權限**，不可被覆寫（API 拒絕 `role: "root"`；資料表 CHECK 只允許 manager / user），避免把自己鎖在外面。
-- **受保護項目**（`roles.assign_root`、`data.backup_db`、`data.import_replace`、`permissions.configure`）只允許 root：API 拒絕授予（400「「X」僅限超級管理員，無法授予…」），即使資料表中有此類覆寫也會被忽略；前端勾選框鎖定並以鎖頭提示。
+- **受保護項目**（`roles.assign_root`、`data.backup_db`、`data.import_replace`、`permissions.configure`、`integrations.manage`）只允許 root：API 拒絕授予（400「「X」僅限超級管理員，無法授予…」），即使資料表中有此類覆寫也會被忽略；前端勾選框鎖定並以鎖頭提示。
 - **被要求改密碼的帳號**（`must_change_password`）即使沒有 `profile.edit` 仍可改密碼，避免無法完成首次登入。
 
 ### 限制與注意
@@ -93,6 +94,10 @@ root 在「權限設定」頁勾選 / 取消 manager 與 user 的各項權限，
 | `POST /api/admin/audit/:id/revert`                             | `audit.revert`，另需該項目的權限：任務 `tasks.edit`、專案 `projects.manage`、狀態 `statuses.manage`、自訂欄位 `properties.edit`、成員 `members.manage`（涉及 root 另需 `roles.assign_root`）、權限設定 `permissions.configure` |
 | `GET /api/tasks/:id/history`                                   | `audit.view_task_history`                                 |
 | `GET /api/insights`                                            | `insights.view`（只讀）                                   |
+| `/api/admin/integrations*`（寄信設定、頻道、測試、發送紀錄、重送） | `integrations.manage`（預設只有 root；受保護）；API 永遠不回傳 SMTP 密碼與 webhook 網址 |
+| `GET / PATCH /api/notifications/prefs`、`POST /api/notifications/test` | 登入即可，只能讀寫自己的 Email 與通知偏好（測試信每人 10 分鐘 3 次） |
+| `GET /api/notifications/channels`                              | 登入即可；只有頻道名稱與種類（給自動化規則的「貼到頻道」選單），不含網址 |
+| `PATCH /api/admin/users/:id`、`POST /api/admin/users` 帶 `email` | `members.manage`（管理者可代填成員的通知 Email）；`GET /api/users`（全員可見）**不含** email |
 | `GET /api/tasks/dependency-edges`、`GET /api/tasks?focus=`      | 登入即可（與其他任務讀取相同）                            |
 | `POST /api/projects`                                           | `projects.create`（預設 user 以上；root 可調整各層設定）  |
 | `PATCH /api/projects/:id`                                      | `projects.manage`                                         |
