@@ -1,0 +1,251 @@
+@layer theme, base, components, utilities;
+/* 日期選擇器與到期日顯示（docs/design/date-picker.md）。只用 tokens.css 的語意變數，不寫死色碼。 */
+@layer components {
+  /* ── DateInput ── */
+  .ui-date {
+    width: 100%;
+  }
+  .ui-date-input {
+    font-variant-numeric: tabular-nums;
+    padding-right: 56px;
+  }
+  .ui-date-end {
+    gap: 2px;
+  }
+  .ui-date-weekday {
+    font-size: var(--text-xs);
+    color: var(--color-text-tertiary);
+    pointer-events: none;
+  }
+  .ui-date-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-tertiary);
+    cursor: pointer;
+  }
+  .ui-date-btn:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+  .ui-date-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  /* popover（top layer）：覆蓋 UA 預設的置中樣式，由程式設定 top / left */
+  .ui-date-pop {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    z-index: var(--z-popover);
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+    overflow: auto;
+    padding: 8px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+  }
+
+  /* ── DatePanel ── */
+  .ui-datepanel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 256px;
+  }
+  .ui-datepanel-preview {
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    color: var(--color-text-secondary);
+  }
+  .ui-datepanel-preview.is-error {
+    color: var(--color-danger-text);
+  }
+  .ui-datepanel-quick {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+  .ui-datepanel-chip {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 4px 2px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    cursor: pointer;
+  }
+  .ui-datepanel-chip:hover:not(:disabled) {
+    background: var(--color-surface-hover);
+  }
+  .ui-datepanel-chip[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    background: var(--color-accent-soft);
+    color: var(--color-accent-text);
+  }
+  .ui-datepanel-chip:disabled {
+    cursor: not-allowed;
+    color: var(--color-text-disabled);
+  }
+  .ui-datepanel-chip-sub {
+    color: var(--color-text-tertiary);
+  }
+  .ui-datepanel-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 4px;
+    border-top: 1px solid var(--color-border-subtle);
+  }
+  .ui-datepanel-clear {
+    border: none;
+    background: transparent;
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+    cursor: pointer;
+  }
+  .ui-datepanel-clear:hover:not(:disabled) {
+    background: var(--color-surface-hover);
+    color: var(--color-danger-text);
+  }
+  .ui-datepanel-clear:disabled {
+    cursor: default;
+    color: var(--color-text-disabled);
+  }
+
+  /* ── Calendar ── */
+  .ui-cal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .ui-cal-title {
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .ui-cal-nav {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+  }
+  .ui-cal-nav:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+  .ui-cal-row {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+  }
+  .ui-cal-wd {
+    text-align: center;
+    font-size: var(--text-xs);
+    line-height: 24px;
+    color: var(--color-text-tertiary);
+  }
+  .ui-cal-day {
+    position: relative;
+    height: 32px;
+    border: none;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  .ui-cal-day:hover:not([aria-disabled]) {
+    background: var(--color-surface-hover);
+  }
+  .ui-cal-day:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+  .ui-cal-wd.is-weekend,
+  .ui-cal-day.is-weekend {
+    color: var(--color-text-secondary);
+  }
+  .ui-cal-day.is-weekend:not(.is-selected) {
+    background: var(--color-surface-hover);
+  }
+  .ui-cal-day.is-outside {
+    color: var(--color-text-tertiary);
+  }
+  .ui-cal-day.is-in-range:not(.is-selected) {
+    background: var(--color-accent-soft);
+    border-radius: 0;
+  }
+  .ui-cal-day.is-range-edge:not(.is-selected) {
+    box-shadow: inset 0 0 0 1px var(--color-accent);
+    border-radius: var(--radius-md);
+  }
+  .ui-cal-day.is-today {
+    font-weight: 700;
+    color: var(--color-accent-text);
+  }
+  .ui-cal-day.is-today::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 4px;
+    width: 4px;
+    height: 4px;
+    margin-left: -2px;
+    border-radius: var(--radius-full);
+    background: currentColor;
+  }
+  .ui-cal-day.is-preview {
+    box-shadow: inset 0 0 0 1px var(--color-accent);
+  }
+  .ui-cal-day.is-selected {
+    background: var(--color-accent);
+    color: var(--color-text-on-accent);
+  }
+  .ui-cal-day[aria-disabled] {
+    color: var(--color-text-disabled);
+    cursor: not-allowed;
+    background: transparent;
+  }
+
+  /* ── 到期日顯示（DueDate）：逾期 = overdue 色、今天到期 = warning 色 ── */
+  .ui-due {
+    font-variant-numeric: tabular-nums;
+  }
+  .ui-due[data-due='overdue'] {
+    color: var(--color-status-overdue-text);
+    font-weight: 500;
+  }
+  .ui-due[data-due='today'] {
+    color: var(--color-warning-text);
+    font-weight: 500;
+  }
+  .ui-due-note {
+    margin-left: 4px;
+    font-size: var(--text-xs);
+  }
+
+  @media (max-width: 480px) {
+    .ui-cal-day {
+      height: 40px; /* 觸控目標 */
+    }
+  }
+}

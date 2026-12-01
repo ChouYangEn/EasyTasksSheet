@@ -14,6 +14,7 @@ import {
   EmptyState,
   ErrorState,
   Icon,
+  DateInput,
   Input,
   Select,
   Skeleton,
@@ -218,22 +219,24 @@ function FilterBar({ filters, onChange }: { filters: AuditFilters; onChange: (f:
           <label htmlFor={fromId} className="aud-date-label">
             從
           </label>
-          <Input
+          <DateInput
             id={fromId}
-            type="date"
             size="sm"
+            className="aud-date"
             value={filters.fromDate}
-            onChange={(e) => set({ fromDate: e.target.value })}
+            max={filters.toDate || undefined}
+            onChange={(v) => set({ fromDate: v })}
           />
           <label htmlFor={toId} className="aud-date-label">
             到
           </label>
-          <Input
+          <DateInput
             id={toId}
-            type="date"
             size="sm"
+            className="aud-date"
             value={filters.toDate}
-            onChange={(e) => set({ toDate: e.target.value })}
+            min={filters.fromDate || undefined}
+            onChange={(v) => set({ toDate: v })}
           />
         </div>
       )}

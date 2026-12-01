@@ -79,6 +79,8 @@ export function KanbanCardContent({ task, project, showProject, isDone }: CardVi
         {due && (
           <span
             className={`kanban-meta-item kanban-due${due.tone !== 'normal' ? ` kanban-due--${due.tone}` : ''}`}
+            data-due={due.tone}
+            title={due.tone === 'overdue' ? '已逾期' : due.tone === 'today' ? '今天到期' : undefined}
           >
             <MetaIcon name="calendar" />
             {due.text}
