@@ -209,6 +209,6 @@ fable 三方審查與修正：
 
 測試：pytest 新增 `test_notifications.py`（43 個，全部用假發送器 / 假 SMTP 物件 / 假 HTTP，不連外）；vitest 新增 `integrations/model.test.ts`；E2E 新增 `notifications.spec.ts`（2 個：測試內開本機假 SMTP 伺服器與 webhook 接收端，走完「設定 SMTP → 寄測試信 → 成員填 Email → 指派 → 真的寄出 → 發送紀錄」與「新增頻道 → 測試訊息驗簽章 → 建立『完成時貼到頻道』規則 → 收到內容」）。
 
-驗收數字：見下方合併後的實測。
+驗收數字（實測）：`npm run check` 全過（lint、typecheck、vitest 533 / 46 檔、pytest 873、build）；`E2E_PORT=4015 npx playwright test` 110/110（retries 0、無 skip；設 `SHOTS_DIR` 可輸出通知與串聯頁、個人設定通知卡片的 1440 / 768 截圖）。
 
 已知限制 / 待決策：152 本機的對外 SMTP / HTTPS 尚未實測（上線前跑 `Test-NetConnection smtp.gmail.com -Port 587`，DEPLOY-152.md 有步驟）；各家聊天工具只以通用 JSON 與本機接收端驗證，真實 Discord / Slack / Teams / Google Chat 未實測；Telegram、ntfy、關注者、退訂連結屬第二期。
