@@ -19,14 +19,16 @@ import { createRealtimeClient, type ChangesResponse, type RealtimeClient } from 
 const AUDIT: QueryKey = ['audit'];
 /** 所有任務詳情（只比對詳情本身，不含其下的子資源；見 flush） */
 const TASK_DETAILS: QueryKey = ['tasks', 'detail'];
-const TASK_DEPENDENT: QueryKey[] = [queryKeys.tasks.all, ['overview'], ['personal'], AUDIT];
+// 團隊排程（features/insights）：任務、成員、留言（影響「一陣子沒更新」）變動時重抓
+const INSIGHTS: QueryKey = ['insights'];
+const TASK_DEPENDENT: QueryKey[] = [queryKeys.tasks.all, ['overview'], ['personal'], AUDIT, INSIGHTS];
 
 export const ENTITY_QUERY_KEYS: Record<EntityType, QueryKey[]> = {
   task: TASK_DEPENDENT,
   project: [queryKeys.projects, ...TASK_DEPENDENT],
   status: [queryKeys.statuses, ...TASK_DEPENDENT],
   property: [queryKeys.properties, queryKeys.tasks.all, AUDIT],
-  user: [queryKeys.users, ['admin'], ['overview'], ['personal'], AUDIT],
+  user: [queryKeys.users, ['admin'], ['overview'], ['personal'], AUDIT, INSIGHTS],
   feedback: [['feedback'], ['overview']],
   personal: [['personal']],
   repo: [['eng']],
@@ -34,7 +36,7 @@ export const ENTITY_QUERY_KEYS: Record<EntityType, QueryKey[]> = {
   // 權限設定變更：在線使用者重抓 me（capabilities），畫面即時顯示 / 隱藏功能
   permission: [queryKeys.me, ['admin', 'permissions'], AUDIT],
   // 任務討論區：討論串與清單 / 看板 / 詳情的留言徽章（commentCount、unreadComments）；不重抓任務的其他子資源
-  task_comment: [['taskComments'], queryKeys.tasks.lists(), TASK_DETAILS, AUDIT],
+  task_comment: [['taskComments'], queryKeys.tasks.lists(), TASK_DETAILS, AUDIT, INSIGHTS],
 };
 
 /** 一批變更需要 invalidate 的查詢鍵（去重；meId 被修改時一併重抓 me） */

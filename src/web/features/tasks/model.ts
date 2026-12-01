@@ -13,7 +13,8 @@ import {
   type TaskUpdateInput,
 } from '../../../shared/tasks.ts';
 import type { PublicUser } from '../../../shared/users.ts';
-import type { TaskFilters } from '../../lib/filters.ts';
+import { newTaskMatchesFocus, type TaskFilters } from '../../lib/filters.ts';
+import { todayString } from '../../lib/format.ts';
 
 // ── 欄位 ─────────────────────────────────────────
 
@@ -517,5 +518,6 @@ export function matchesFilters(task: Task, f: TaskFilters): boolean {
     if (!ok) return false;
   }
   if (f.q && !task.title.toLowerCase().includes(f.q.toLowerCase())) return false;
+  if (!newTaskMatchesFocus(task, f.focus, todayString())) return false;
   return true;
 }

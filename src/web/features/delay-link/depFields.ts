@@ -13,6 +13,7 @@ export function depFields(task: Depish): TaskDependencyFields {
     blocksCount: task.blocksCount ?? 0,
     delayDays: task.delayDays ?? null,
     projectedEnd: task.projectedEnd ?? null,
+    scheduleConflict: task.scheduleConflict === true,
   };
 }
 

@@ -88,6 +88,10 @@
 - **鍵盤**：Tab 到把手 → `Space` 拿起（落點 = 今天 + 自己的分組列；不分組時為第一列）→ `←` `→` 移動 1 天（`Shift` 7 天）、`↑` `↓` 切換分組列（不分組時切換任務列，不改欄位）→ `Space` / `Enter` 放下、`Esc` 取消。`aria-live="assertive"` 播報「已拿起『X』…」「預計排程 11/26 到 11/28，指派給 晟榕」「已排程『X』：11/26 到 11/28」「已取消排程『X』」；放下後焦點移到新長條所在列。
 - 拖曳期間 `suspendGlobalShortcuts()`（`Esc` 只取消拖曳，不關抽屜）、禁止選取文字；`prefers-reduced-motion` 時預覽不做位移動畫，放下一律不播放回彈動畫。與長條拖曳改日期、刻度、分組、群組收合、篩選、點擊開詳情、今天線、自動刻度、多人在線頭像並存。
 
+### A8. 依賴顯示（`claude/oversight`）
+
+甘特圖畫依賴箭頭（前置右緣 → 等待中任務左緣）、等待中長條起點側 3px 琥珀色條與左欄 `clock` 圖示、時程衝突的琥珀線與「預計延後 N 天」、長條提示的等待 / 後續 / 衝突原因；右上「顯示依賴」開關（`ts.gantt.showDeps`，預設開）。總覽精簡版不顯示。完整規格見 [admin-oversight.md](admin-oversight.md) §4。
+
 ## B. 總覽主畫面（`/`）
 
 設計目標：**管理員進頁 3 秒內看出誰沒事做、誰有事做**；統計只給少數幾個數字。
@@ -123,7 +127,7 @@
 
 - 統計格：surface、1px border、`--radius-lg`、內距 `--space-4`；標籤 `--text-sm` text-secondary、數字 `--text-2xl` 600 tabular-nums、輔助說明 `--text-xs` text-tertiary。
 - **目前無任務**：> 0 時格子改 `--color-warning-soft` 底、`--color-warning-border` 邊、數字 `--color-warning-text`；為 0 時一般樣式，說明「所有成員都有進行中的任務」。點擊捲到「目前無任務」區段。
-- **逾期**：> 0 時數字 `--color-danger-text`；「查看 →」連到 `/tasks/list`（core FilterBar 無逾期參數，先不帶篩選）。**本週完成**：週一至週日（Asia/Taipei），說明列顯示日期區間。
+- **逾期**：> 0 時數字 `--color-danger-text`；「查看 →」連到 `/tasks/list?focus=overdue`（任務區「只看：逾期」，[admin-oversight.md](admin-oversight.md) §5）。**本週完成**：週一至週日（Asia/Taipei），說明列顯示日期區間。
 - **狀態分佈**（佔兩格寬）：高 8px、`--radius-full` 分段橫條，各段寬依數量比例、顏色為該狀態 `--color-status-*` 本色、段間 2px `--color-surface` 縫；下方圖例為色點 + 狀態名 + 數量（`--text-xs`），各自連到 `/tasks/list?status=<id>`。總數為 0 時為 `--color-surface-active` 空條。
 
 ### B3. 成員卡片

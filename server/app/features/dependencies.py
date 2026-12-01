@@ -1,6 +1,7 @@
 """任務依賴（阻擋關係）API 與延遲鏈（docs/design/delay-link.md）。
 
 - GET    /api/tasks/delay-chains                     依賴圖的連通元件（鏈）＋延後推算
+- GET    /api/tasks/dependency-edges                 有效依賴邊與各自的時程狀態（甘特圖箭頭，docs/design/admin-oversight.md）
 - GET    /api/tasks/{id}/dependencies                {blockedBy, blocks, self}
 - POST   /api/tasks/{id}/dependencies                {direction, targetId, lagDays?, note?}（冪等；成環 409）
 - PATCH  /api/tasks/{id}/dependencies/{depId}        {lagDays?, note?}
@@ -33,6 +34,7 @@ from ..dependency_calc import (
     components,
     compute_projections,
     critical_path,
+    edge_states,
     find_cycle,
     layer_depths,
     today_local,
@@ -106,6 +108,7 @@ EMPTY_FIELDS: dict[str, Any] = {
     "blocksCount": 0,
     "delayDays": None,
     "projectedEnd": None,
+    "scheduleConflict": False,
 }
 
 
@@ -120,6 +123,11 @@ def attach_dependency_fields_conn(
 ) -> list[dict[str, Any]]:
     """同 attach_dependency_fields，但使用呼叫端已持有的連線（可在 transaction 內呼叫，如單筆任務回應）"""
     _tasks, _deps, proj = _project(conn, today_local(now_ms))
+    return apply_projection_fields(items, proj)
+
+
+def apply_projection_fields(items: list[dict[str, Any]], proj: dict[int, Projection]) -> list[dict[str, Any]]:
+    """把已推算好的依賴欄位加到每筆任務（呼叫端已用 _project 算過時用，避免重算）"""
     for item in items:
         p = proj.get(item["id"])
         if p is None:
@@ -132,6 +140,7 @@ def attach_dependency_fields_conn(
                     "blocksCount": p.blocks_count,
                     "delayDays": p.delay_days,
                     "projectedEnd": p.projected_end,
+                    "scheduleConflict": p.schedule_conflict,
                 }
             )
     return items
@@ -370,6 +379,38 @@ async def delay_chains(request: Request):
         tasks, deps, proj = _project(ctx.db.conn, today)
     chains = build_delay_chains(tasks, deps, proj, filters, include_done)
     return {"today": today, "chains": chains}
+
+
+def build_dependency_edges(
+    tasks: dict[int, sqlite3.Row], deps: list[sqlite3.Row], proj: dict[int, Projection]
+) -> list[dict[str, Any]]:
+    """有效邊（兩端未完成、未刪除）依 id 排序，附 edge_states 的推算結果（純資料轉換）"""
+    infos = {i: _info(r) for i, r in tasks.items()}
+    states = edge_states(infos, _edges(deps), proj)
+    out = []
+    for d in deps:
+        st = states.get((d["blocker_task_id"], d["blocked_task_id"]))
+        if st is None:
+            continue
+        out.append(
+            {
+                "id": d["id"],
+                "blockerId": d["blocker_task_id"],
+                "blockedId": d["blocked_task_id"],
+                "lagDays": d["lag_days"],
+                **st,
+            }
+        )
+    return out
+
+
+@router.get("/dependency-edges")
+async def dependency_edges(request: Request):
+    ctx = get_ctx(request)
+    today = today_local(ctx.now())
+    with ctx.db.lock:
+        tasks, deps, proj = _project(ctx.db.conn, today)
+    return {"today": today, "edges": build_dependency_edges(tasks, deps, proj)}
 
 
 # ── 單一任務的依賴 ─────────────────────────────────────────

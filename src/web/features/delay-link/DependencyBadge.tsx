@@ -2,7 +2,12 @@ import { todayString } from '../../lib/format.ts';
 import { Icon, Tooltip } from '../../ui/index.ts';
 import { depFields, type Depish } from './depFields.ts';
 import { blockedBadgeText, blockedTooltip, blocksBadgeText, blocksTooltip } from './depText.ts';
-import { setShowDependencyMarks, useShowDependencyMarks } from './prefs.ts';
+import {
+  setShowDependencyMarks,
+  setShowGanttDeps,
+  useShowDependencyMarks,
+  useShowGanttDeps,
+} from './prefs.ts';
 import './dependency.css';
 
 /*
@@ -91,5 +96,23 @@ export function DependencyMarksToggle() {
       />
       <span>顯示依賴標示</span>
     </label>
+  );
+}
+
+/** 甘特圖右上「顯示依賴」開關（docs/design/admin-oversight.md §A3） */
+export function GanttDepsToggle() {
+  const show = useShowGanttDeps();
+  return (
+    <Tooltip content="箭頭由前置任務指向等待中的任務；琥珀色表示時程衝突">
+      <label className="dep-toggle" data-testid="gantt-deps-toggle">
+        <input
+          type="checkbox"
+          className="ui-checkbox"
+          checked={show}
+          onChange={(e) => setShowGanttDeps(e.target.checked)}
+        />
+        <span>顯示依賴</span>
+      </label>
+    </Tooltip>
   );
 }

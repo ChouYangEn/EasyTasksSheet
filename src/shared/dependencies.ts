@@ -15,6 +15,11 @@ export type TaskDependencyFields = {
   delayDays: number | null;
   /** 預計完成日（YYYY-MM-DD）；不在任何依賴中或無法推算為 null */
   projectedEnd: string | null;
+  /**
+   * 時程衝突：前置任務推算出的最早可開始日晚於原定開始（開始日，無則到期日）。
+   * 選填以相容舊快取（docs/design/admin-oversight.md §4.1）。
+   */
+  scheduleConflict?: boolean;
 };
 
 export type DependencyProjection = TaskDependencyFields & {
@@ -119,6 +124,25 @@ export type DelayChain = {
 };
 
 export type DelayChainsResponse = { today: string; chains: DelayChain[] };
+
+/** GET /api/tasks/dependency-edges 的一條有效邊（兩端皆未完成、未刪除；甘特圖依賴箭頭用） */
+export type DependencyEdge = {
+  /** task_dependencies.id */
+  id: number;
+  blockerId: number;
+  blockedId: number;
+  lagDays: number;
+  /** ok：時程沒問題；conflict：後續任務原定開始早於 requiredStart；unknown：無法判斷（不畫線） */
+  state: 'ok' | 'conflict' | 'unknown';
+  /** 前置任務的預計完成日；無法推算為 null */
+  blockerEnd: string | null;
+  /** blockerEnd + 1 + lagDays */
+  requiredStart: string | null;
+  /** conflict 時差幾天，其餘 null */
+  shortByDays: number | null;
+};
+
+export type DependencyEdgesResponse = { today: string; edges: DependencyEdge[] };
 
 /** 循環時 409 的 error.details */
 export type DependencyCycleDetails = { cycle: { id: number; title: string }[] };

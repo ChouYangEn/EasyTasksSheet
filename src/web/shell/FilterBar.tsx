@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ColorDot } from '../ui/Badge.tsx';
-import { hasActiveFilters, type AssigneeFilter } from '../lib/filters.ts';
+import {
+  hasActiveFilters,
+  TASK_FOCUS,
+  TASK_FOCUS_LABELS,
+  type AssigneeFilter,
+  type TaskFocus,
+} from '../lib/filters.ts';
 import { openAdminDialog } from '../features/tasks/adminUi.ts';
 import { useProjects, useStatuses, useTasks, useUsers } from '../lib/hooks.ts';
 import { useCan } from '../lib/permissions.ts';
@@ -14,11 +20,18 @@ import {
   Icon,
   Input,
   MultiSelect,
+  Select,
   Skeleton,
   type SelectOption,
 } from '../ui/index.ts';
 
 const SEARCH_DEBOUNCE_MS = 300;
+
+/** 「只看」選項（不限 + 六個條件；docs/design/admin-oversight.md §4.3） */
+const FOCUS_OPTIONS: SelectOption<TaskFocus | 'all'>[] = [
+  { value: 'all', label: '不限' },
+  ...TASK_FOCUS.map((f) => ({ value: f, label: TASK_FOCUS_LABELS[f] })),
+];
 
 /** 篩選後無結果時各檢視顯示的空狀態（含「清除篩選」） */
 export function NoFilterResults() {
@@ -205,6 +218,19 @@ export function FilterBar() {
         options={statusOptions}
         value={filters.status}
         onChange={(status) => setFilters({ status })}
+      />
+      <Select<TaskFocus | 'all'>
+        aria-label="只看"
+        className="filter-focus"
+        active={!!filters.focus}
+        options={FOCUS_OPTIONS}
+        value={filters.focus ?? 'all'}
+        onChange={(v) => setFilters({ focus: v === 'all' ? null : v })}
+        renderValue={(o) => (
+          <span className="ui-select-label" data-testid="filter-focus-value">
+            {filters.focus ? `只看：${o?.label ?? ''}` : '只看'}
+          </span>
+        )}
       />
       {active && (
         <Button
