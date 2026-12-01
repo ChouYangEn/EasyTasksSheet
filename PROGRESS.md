@@ -189,6 +189,6 @@ fable 三方審查與修正：
 5. **擴充點**：動作類型註冊表（後端 `ActionHandler` + `register_action()`、`ActionContext.after_commit()` 給 Email / webhook；前端 `actions.ts` 的 `ACTION_DEFS` + `ActionEditors.tsx` / `editorRegistry.ts`），見設計文件 §12。
 6. migration `0021_automations`（`automation_rules`、`automation_runs`、`tasks.auto_*`、`task_comments.system_label`）。規則不隨 JSON 匯出 / sync-push；取代全部匯入時清除；匯入 / 同步不觸發規則。
 
-驗收數字（實測，已併入 `main` 的日期選擇器與 UI 精修後重跑）：`npm run check` 全過（lint、typecheck、vitest 501 / 43 檔、pytest 796（新增 `test_automations.py` 20 個）、build）；`E2E_PORT=4011 npx playwright test` 100/100（retries 0、無 skip；新增 `automations.spec.ts`，設 `SHOTS_DIR` 可輸出 1440 / 768 截圖）。
+驗收數字（實測，已併入 `main` 的日期選擇器、UI 精修與團隊排程後重跑）：`npm run check` 全過（lint、typecheck、vitest 520 / 45 檔、pytest 827（新增 `test_automations.py` 20 個）、build）；`E2E_PORT=4011 npx playwright test` 108/108（retries 0、無 skip；新增 `automations.spec.ts`，設 `SHOTS_DIR` 可輸出 1440 / 768 截圖）。
 
 已知限制 / 後續：沒有「到期日到達 / 逾期」觸發（需背景排程，設計文件 §13 有擴充方式）；復原（Ctrl+Z）不回溯自動化的改動；狀態「改移並刪除」、稽核還原、匯入、同步不觸發規則。
