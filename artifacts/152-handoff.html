@@ -1,7 +1,7 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="artifact-url"  content="https://claude.ai/artifact/EYxAdfmi7Dd3C7Y35hcxEa">
-<meta name="artifact-rev"  content="2026-11-25.2">
+<meta name="artifact-rev"  content="2026-12-01.2">
 <meta name="artifact-lock" content="">
 <!-- artifact-lock format when taken:  session=<session-id>; since=<ISO time>; note=<what is being changed> -->
 <title>152 Server 交接書</title>
@@ -249,7 +249,7 @@ table.lines td:first-child code{white-space:nowrap}
 </style>
 <div class="wrap">
 <aside class="side">
-  <p class="brand">152 Server 交接書<small>140.112.180.152 · Gitea + pyDMS + nginx</small></p>
+  <p class="brand">152 Server 交接書<small>140.112.180.152 · Gitea + pyDMS + EasyTasksSheet + nginx</small></p>
   <nav aria-label="目錄">
     <a href="#start">怎麼讀這份文件</a>
     <div class="group">A　認識系統</div>
@@ -288,6 +288,7 @@ table.lines td:first-child code{white-space:nowrap}
     <a class="sub" href="#m-log">看 log</a>
     <a class="sub" href="#m-deploy">更新 pyDMS</a>
     <a class="sub" href="#m-plugin">外掛更新（建議）</a>
+    <a class="sub" href="#m-easytasks">更新 EasyTasksSheet</a>
     <a class="sub" href="#m-nginx">改 nginx／Gitea 設定</a>
     <a class="sub" href="#m-whitelist">白名單網段變更</a>
     <a class="sub" href="#m-backup">備份與還原演練</a>
@@ -295,6 +296,7 @@ table.lines td:first-child code{white-space:nowrap}
     <a href="#gitea-guide">9 Gitea 使用指南</a>
     <a class="sub" href="#gg-perm">帳號與權限</a>
     <a class="sub" href="#gg-pat">用 PAT clone／push</a>
+    <a class="sub" href="#gg-server-git">server 的 git 登入與憑證</a>
     <a class="sub" href="#gg-cert">自簽憑證</a>
     <a class="sub" href="#gg-bare">不要動 bare repo</a>
     <div class="group">D　其他</div>
@@ -302,11 +304,13 @@ table.lines td:first-child code{white-space:nowrap}
     <a href="#incident">11 事件紀錄：Gitea 500</a>
     <a class="sub" href="#incident-1124">2026-11-24 重建與認證</a>
     <a class="sub" href="#incident-1125">2026-11-25 自動更新失敗</a>
+    <a class="sub" href="#incident-1201">2026-12-01 開任務找不到頁面</a>
     <a href="#testenv">12 測試環境</a>
     <a href="#gitflow">13 Git 協作流程</a>
     <a href="#todo">14 待辦／待決定總表</a>
     <a class="sub" href="#todo-1124">2026-11-24 新增待辦</a>
     <a class="sub" href="#todo-1125">2026-11-25 新增待辦</a>
+    <a class="sub" href="#todo-1201">2026-12-01 新增待辦</a>
     <a class="sub" href="#sysinfo">待補（系統資訊）清單</a>
     <a href="#matrix">15 測試矩陣</a>
     <a href="#verify">16 驗證指令總整理</a>
@@ -331,8 +335,8 @@ table.lines td:first-child code{white-space:nowrap}
 </aside>
 <main>
 <h1>152 Server 交接書</h1>
-<p class="lead">實驗室的 Gitea 與 pyDMS 架在 nginx 後面，只對校內三個網段開放。這份文件說明它怎麼運作、怎麼從零重架、平常怎麼維護、大家怎麼用 Gitea，以及還沒做完的事。</p>
-<p class="meta"><span>主機 140.112.180.152（WIN-IAID-6041）</span><span>Windows Server，只能用 RDP 管理</span><span>最後整理 2026-11-25（第 8 版）</span></p>
+<p class="lead">實驗室的 Gitea、pyDMS 與 EasyTasksSheet 架在 nginx 後面，只對校內三個網段開放。這份文件說明它怎麼運作、怎麼從零重架、平常怎麼維護、大家怎麼用 Gitea，以及還沒做完的事。</p>
+<p class="meta"><span>主機 140.112.180.152（WIN-IAID-6041）</span><span>Windows Server，只能用 RDP 管理</span><span>最後整理 2026-12-01（第 10 版）</span></p>
 
 <div class="callout" id="start">
 <p><strong>怎麼讀這份文件。</strong>第一次接手：照 A → B → C 的順序讀。要查東西：熟手直接看<a href="#rb-checklist">一頁式檢查表</a>、<a href="#verify">驗證指令總整理</a>與<a href="#appendix">指令速查</a>。有人說連不上：先跑<a href="#m-check">健康檢查</a>，再對照<a href="#cc-errors">錯誤訊息判讀</a>。</p>
@@ -340,6 +344,8 @@ table.lines td:first-child code{white-space:nowrap}
 <p><span class="sys">待補（系統資訊）</span> 是「待補」裡的一類：需要到 152 上跑指令才知道的資訊。全部集中列在<a href="#sysinfo">待補（系統資訊）清單</a>，附查詢指令，查到後回來把標籤換成實際值。</p>
 <p><span class="tag-now">目前狀態</span>是機器上現在的樣子；<span class="tag-goal">建議目標</span>是建議改成的樣子，尚未套用。兩者一律分開寫，重架時請先重現「目前狀態」，再依待辦逐項往目標走。</p>
 <p><strong>第 7 版（2026-11-24）新增。</strong>這份文件放問題、原理、決策與事件紀錄；一步一頁的操作教學在<a href="https://claude.ai/artifact/RGnu9AQYTZXveJYmcxqWzM" target="_blank" rel="noopener">重架導覽</a>，分工見<a href="#installer">第 18 章</a>。另新增 <a href="#test-mvp">test-server 最小方案</a>（第 19 章）、<a href="#review">審查結果與已知缺口</a>（第 20 章）、<a href="#ov-names">pyDMS 位置的目前與目標對照</a>。新增內容用到三個補充標籤：<span class="st st-na">待確認</span>要到 152 上查證才知道；<span class="st st-na">未實測</span>指令或做法沒有在 Windows 上跑過；<span class="st st-decide">預設決定（可改）</span>已採用建議值，負責人可以改。</p>
+<p><strong>第 10 版（2026-12-01）。</strong>EasyTasksSheet（任務／專案管理）已在 152 上線：<code>https://140.112.180.152/easytasks/</code> → <code>127.0.0.1:8100</code>，NSSM 服務 <code>easytasks</code>，程式在 <code>C:\EasyTasksSheet</code>。總覽、埠、路徑、服務表、健康檢查與驗證指令都已加入。更新方式見 <a href="#m-easytasks">8.4.2</a>：<strong>一律跑 <code>update_easytasks.bat</code>，只 git pull 加重啟不會更新前端</strong>。另記錄 2026-12-01 開任務跳到「找不到頁面」的事件（<a href="#incident-1201">第 11 章</a>），以及 PL 在 152 上改的 git 全域設定與憑證匯入、和 9.2.2 說法不一致的地方（<a href="#gg-server-git-1201">9.2.2 H</a>）。待辦新增第 38～46 項（<a href="#todo-1201">第 14 章</a>）。</p>
+<p><strong>第 9 版（2026-11-30）。</strong>152 上 server 從 Gitea 拉程式與下載同事 repo 的登入與憑證設定，PL 實測成功並整理成一節：<a href="#gg-server-git">9.2.2</a>（做法、為什麼終端機登入沒用、憑證、會壞的清單、慣例、已知缺口、長期待辦）。待辦新增第 34～37 項。</p>
 <p><strong>第 8 版（2026-11-25）。</strong>152 拉程式碼的認證定案：所有 pull 用同一個專用帳號，帳號與 token 放在 pyDMS 的 <code>.env</code>，不採用「origin 指向本機倉庫資料夾」（<a href="#gg-deploy-auth">9.2.1</a>、<a href="#rb-remote">5.11</a>）。另記錄 2026-11-25 自動更新失敗的事件（<a href="#incident-1125">第 11 章</a>），並新增四項待辦（<a href="#todo-1125">第 14 章</a>）。</p>
 <div class="legend">
   <span class="k">執行環境標籤（每段指令上方都有，先看標籤再貼指令）：</span>
@@ -356,8 +362,8 @@ table.lines td:first-child code{white-space:nowrap}
 
 <h3>三十秒摘要</h3>
 <ul class="facts">
-<li><b>對外入口</b>只有 nginx 的 80／443。<code>/gitea/</code> 轉到 Gitea，<code>/pydms/</code> 轉到 pyDMS。</li>
-<li><b>後端</b>Gitea（3000）與 pyDMS（8000）只綁 <code>127.0.0.1</code>，不經 nginx 連不到。</li>
+<li><b>對外入口</b>只有 nginx 的 80／443。<code>/gitea/</code> 轉到 Gitea，<code>/pydms/</code> 轉到 pyDMS，<code>/easytasks/</code> 轉到 EasyTasksSheet。</li>
+<li><b>後端</b>Gitea（3000）、pyDMS（8000）與 EasyTasksSheet（8100）只綁 <code>127.0.0.1</code>，不經 nginx 連不到。</li>
 <li><b>誰能連</b>三個校內網段：140.112.46.0/24、140.112.180.0/24、140.112.92.0/24。</li>
 <li><b>最大風險</b>目前<strong>沒有任何備份</strong>：backup.bat 從未執行過，也沒有排程。</li>
 <li><b>進行中</b>Gitea 500「packfile not found」<span class="st st-inv">調查中</span>，釐清前不要 gc／prune。</li>
@@ -375,11 +381,12 @@ table.lines td:first-child code{white-space:nowrap}
   <div class="layer block"><span class="n">0</span><div><p class="t">校外網際網路（手機 4G、家裡、掃描機器人）</p><p class="d">目標：在第 2 層就被擋掉，連到 80/443 會逾時；3000/8000 對外連監聽都沒有。現況：80 沒有規則所以逾時；443 規則來源仍是 Any，校外會穿過防火牆、在 nginx 拿到 403（防火牆收尾後才會變成逾時）。</p></div></div>
   <div class="layer"><span class="n">1</span><div><p class="t">台大校網</p><p class="d">來源 IP 落在三個白名單網段才算「校內」：<code>140.112.46.0/24</code>、<code>140.112.180.0/24</code>、<code>140.112.92.0/24</code>。</p></div></div>
   <div class="layer gate"><span class="n">2</span><div><p class="t">Windows 防火牆 <span class="st st-todo">待辦</span></p><p class="d">目標：只有校內網段能連 80 與 443；3000、8000 完全沒有放行規則。這是第一道 IP 圍籬，<strong>也是 80 埠唯一的一道</strong>（原因見第 3 層）。規則收尾尚未執行。</p></div></div>
-  <div class="layer gate"><span class="n">3</span><div><p class="t">nginx（C:\nginx，NSSM 服務）</p><p class="d">80 一律 301 轉 443。443 做 TLS，自己再用 allow/deny 檢查一次校內網段（第二道圍籬，防火牆壞掉時仍有效），然後依路徑分流：<code>/pydms/</code> → 8000、<code>/gitea/</code> → 3000。<strong>80 沒有第二道：</strong><code>return 301</code> 在 rewrite 階段就執行，早於 allow/deny 所在的 access 階段，所以 80 區塊裡的 allow/deny 實際無效（access.log 證據：不在白名單的 127.0.0.1 打 80 拿到 301，打 443 拿到 403）。</p></div></div>
+  <div class="layer gate"><span class="n">3</span><div><p class="t">nginx（C:\nginx，NSSM 服務）</p><p class="d">80 一律 301 轉 443。443 做 TLS，自己再用 allow/deny 檢查一次校內網段（第二道圍籬，防火牆壞掉時仍有效），然後依路徑分流：<code>/pydms/</code> → 8000、<code>/gitea/</code> → 3000、<code>/easytasks/</code> → 8100。<strong>80 沒有第二道：</strong><code>return 301</code> 在 rewrite 階段就執行，早於 allow/deny 所在的 access 階段，所以 80 區塊裡的 allow/deny 實際無效（access.log 證據：不在白名單的 127.0.0.1 打 80 拿到 301，打 443 拿到 403）。</p></div></div>
   <div class="arrow">↓ 只走本機迴路 127.0.0.1，純 HTTP ↓</div>
   <div class="split">
     <div class="layer"><span class="n">4a</span><div><p class="t">Gitea</p><p class="d"><code>127.0.0.1:3000</code>，Windows 服務（sc.exe 註冊）。靠 <code>ROOT_URL</code> 知道自己掛在 <code>/gitea/</code>。</p></div></div>
     <div class="layer"><span class="n">4b</span><div><p class="t">pyDMS（FastAPI）</p><p class="d"><code>127.0.0.1:8000</code>，NSSM 服務。靠 <code>NDMS_URL_PREFIX=/pydms</code> 知道自己的前綴。自帶第三道圍籬 ip_guard。</p></div></div>
+    <div class="layer"><span class="n">4c</span><div><p class="t">EasyTasksSheet（任務／專案管理）</p><p class="d"><code>127.0.0.1:8100</code>，NSSM 服務 <code>easytasks</code>，程式在 <code>C:\EasyTasksSheet</code>。nginx 剝掉 <code>/easytasks/</code> 前綴再轉發（proxy_pass 結尾加斜線，同 Gitea），程式靠 <code>.env</code> 的 <code>BASE_PATH=/easytasks</code> 補回網址與 cookie 路徑。瀏覽器拿到的前端是建置好的 <code>dist\web</code>（<a href="#m-easytasks">8.4.2</a>）。</p></div></div>
   </div>
 </div>
 
@@ -389,6 +396,7 @@ table.lines td:first-child code{white-space:nowrap}
 <tr><td><code>https://140.112.180.152/</code></td><td>nginx 自己的入口頁（jump_page.html）</td><td>之後可換成導覽首頁</td></tr>
 <tr><td><code>https://140.112.180.152/pydms/</code></td><td>pyDMS</td><td>登入頁在 <code>/pydms/login</code></td></tr>
 <tr><td><code>https://140.112.180.152/gitea/</code></td><td>Gitea</td><td>git remote 也用這個前綴</td></tr>
+<tr><td><code>https://140.112.180.152/easytasks/</code></td><td>EasyTasksSheet（任務／專案管理）</td><td><span class="st st-done">已完成</span>2026-12-01 確認可用。<code>/easytasks</code>（沒有結尾斜線）會 301 到 <code>/easytasks/</code>；健康檢查 <code>/easytasks/api/health</code> 回 200</td></tr>
 <tr><td><code>http://140.112.180.152/…</code></td><td>301 轉到 https</td><td>需要 80 的防火牆規則才會生效（待辦）。80 的存取控制只靠這條防火牆規則</td></tr>
 </table></div>
 
@@ -415,6 +423,7 @@ table.lines td:first-child code{white-space:nowrap}
 <tr><td>NSSM</td><td>把一般程式包成 Windows 服務，並在程式結束時重啟</td><td><span class="sys">待補（系統資訊）</span></td><td><code>C:\nssm\win64\nssm.exe</code></td></tr>
 <tr><td>Git for Windows</td><td>152 上的 git 指令與 openssl</td><td><span class="sys">待補（系統資訊）</span></td><td>—</td></tr>
 <tr><td>SQLite</td><td>Gitea 的資料庫，單一檔案 <code>C:\gitea\data\gitea.db</code></td><td>內含於 Gitea</td><td>—</td></tr>
+<tr><td>EasyTasksSheet</td><td>任務／專案管理（Python 後端加建置好的前端）</td><td>GitHub <code>ChouYangEn0401/EasyTasksSheet</code> 分支 <code>main</code>，2026-12-01 為 commit <code>15af578</code> <span class="st st-done">已完成</span></td><td>NSSM 服務 <code>easytasks</code>，執行 <code>.venv\Scripts\python.exe main.py</code></td></tr>
 </table></div>
 
 <h3 id="ov-ports">埠與服務</h3>
@@ -424,6 +433,7 @@ table.lines td:first-child code{white-space:nowrap}
 <tr><td>443</td><td>nginx</td><td>0.0.0.0</td><td>規則「Nginx HTTPS (443)」遠端位址 Any；校外會到 nginx 才被擋（403）</td><td>收斂到校內三網段，校外變成逾時 <span class="st st-todo">待辦</span></td></tr>
 <tr><td>3000</td><td>Gitea</td><td>127.0.0.1 <span class="st st-done">已完成</span></td><td>規則「Gitea-Allowed-IPs」仍啟用，但已用不到</td><td>先停用，觀察一週後刪除 <span class="st st-todo">待辦</span></td></tr>
 <tr><td>8000</td><td>pyDMS</td><td>127.0.0.1 <span class="st st-done">已完成</span></td><td>規則「FastAPI-Restricted-Access」仍啟用，但已用不到</td><td>先停用，觀察一週後刪除 <span class="st st-todo">待辦</span></td></tr>
+<tr><td>8100</td><td>EasyTasksSheet</td><td>127.0.0.1 <span class="st st-done">已完成</span></td><td>沒有規則，也不需要；只經 nginx 的 443 進來</td><td>維持沒有規則。<strong>不要</strong>為 8100 新增防火牆規則</td></tr>
 <tr><td>3389</td><td>Windows RDP</td><td>—</td><td>Windows 內建規則</td><td>維持不動。這是唯一的管理入口，<strong>改防火牆時絕對不要碰</strong></td></tr>
 <tr><td>22</td><td>Gitea 內建 SSH 沒有啟動（app.ini 沒有 <code>START_SSH_SERVER</code>）。是否有別的程式在聽 <span class="sys">待補（系統資訊）</span></td><td>—</td><td>沒有規則，所有人都被擋。目前只用 https 做 git</td><td>要不要開 SSH <span class="st st-decide">待決定</span></td></tr>
 </table></div>
@@ -447,19 +457,26 @@ table.lines td:first-child code{white-space:nowrap}
 <tr><td>pyDMS 網頁覆蓋值</td><td><code>…\var\security.json</code></td><td>root 在網頁「系統設定」改的白名單存在這裡，<strong>優先於 .env</strong></td></tr>
 <tr><td>pyDMS 重啟旗標</td><td><code>…\var\restart.flag</code></td><td>網頁按「重啟服務」時寫入；run.py 看到就重開子行程</td></tr>
 <tr><td>pyDMS log</td><td><code>…\logs\dms.out.log</code>、<code>dms.err.log</code></td><td>NSSM 的 AppStdout／AppStderr；單檔 10 MB 輪替</td></tr>
-<tr><td>NSSM</td><td><code>C:\nssm\win64\nssm.exe</code></td><td>管 <code>nginx</code> 與 <code>python-dms</code>。Gitea 不歸它管</td></tr>
+<tr><td>EasyTasksSheet 程式</td><td><code>C:\EasyTasksSheet\</code></td><td><span class="st st-done">已完成</span>git 工作副本，clone 自 <code>https://github.com/ChouYangEn0401/EasyTasksSheet.git</code>，分支 <code>main</code>（2026-12-01 為 <code>15af578</code>）；venv 在 <code>.venv\</code>；進入點 <code>main.py</code></td></tr>
+<tr><td>EasyTasksSheet 前端建置檔</td><td><code>C:\EasyTasksSheet\dist\web\</code></td><td><span class="st st-done">已完成</span>瀏覽器實際拿到的檔案。<strong>只有跑建置才會變</strong>（<code>update_easytasks.bat</code> 第 4 步）；<code>git pull</code> 不會改它（<a href="#m-easytasks">8.4.2</a>）</td></tr>
+<tr><td>EasyTasksSheet 設定</td><td><code>C:\EasyTasksSheet\.env</code></td><td>範本是 repo 的 <code>deploy\windows\env.152.example</code>；不進 git。<code>BACKUP_DIR</code> 等現值 <span class="st st-na">待確認</span>（<a href="#todo-1201">待辦第 38 項</a>）</td></tr>
+<tr><td>EasyTasksSheet 資料</td><td><code>C:\EasyTasksSheet\data\app.db</code>、<code>data\attachments\</code></td><td>SQLite 與附件。這是 <code>.env</code> 範本的預設路徑，152 的實際值 <span class="st st-na">待確認</span>：<code>Select-String -Path C:\EasyTasksSheet\.env -Pattern "^(DATABASE_PATH|ATTACHMENTS_DIR|BACKUP_DIR|BACKUP_KEEP)\s*="</code></td></tr>
+<tr><td>EasyTasksSheet 更新前備份</td><td><code>C:\EasyTasksSheet\backups\</code></td><td><span class="st st-done">已完成</span><code>update_easytasks.bat</code> 第 1 步把資料庫與附件備份到這裡。和程式在同一顆 C 槽，只防「更新弄壞資料」</td></tr>
+<tr><td>EasyTasksSheet log</td><td><code>C:\EasyTasksSheet\logs\easytasks.out.log</code>、<code>easytasks.err.log</code></td><td>NSSM 的 AppStdout／AppStderr，10 MB 輪替（依安裝腳本）。健康檢查不是 200 時先看 <code>easytasks.err.log</code></td></tr>
+<tr><td>EasyTasksSheet 腳本</td><td><code>C:\EasyTasksSheet\deploy\windows\</code></td><td><code>update_easytasks.bat</code>、<code>install_easytasks_service.bat</code>、<code>backup_easytasks.bat</code> 等，以及 nginx 片段 <code>nginx-easytasks.conf</code>。<strong>不在 <code>C:\scripts</code></strong></td></tr>
+<tr><td>NSSM</td><td><code>C:\nssm\win64\nssm.exe</code></td><td>管 <code>nginx</code>、<code>python-dms</code> 與 <code>easytasks</code>。Gitea 不歸它管</td></tr>
 <tr><td>服務腳本</td><td><code>C:\scripts\</code></td><td>五支 .bat，見下表</td></tr>
 <tr><td>事件調查副本</td><td><code>C:\recovery\</code></td><td>11/17 複製出來做檢查的倉庫副本（見<a href="#incident">事件紀錄</a>）</td></tr>
 </table></div>
 
 <h3 id="ov-scripts">C:\scripts 的五支腳本</h3>
-<p>原有五支，另有 2026-11-24 新增的兩支（見表格最後兩列與 <a href="#cf-svc-new">6.5.1</a>）。都是 .bat，要用「以系統管理員身分執行」。結尾都有 <code>pause</code>，會停在畫面等你按鍵。</p>
+<p>原有五支，另有 2026-11-24 新增的兩支（見表格最後兩列與 <a href="#cf-svc-new">6.5.1</a>）。都是 .bat，要用「以系統管理員身分執行」。結尾都有 <code>pause</code>，會停在畫面等你按鍵。EasyTasksSheet 的腳本不在這裡，在 <code>C:\EasyTasksSheet\deploy\windows\</code>（<a href="#m-easytasks">8.4.2</a>）。</p>
 <div class="tbl"><table>
 <tr><th>腳本</th><th>實際做的事（依原始檔）</th><th>已知問題</th></tr>
 <tr><td class="nw"><code>install_services.bat</code></td><td class="w">檢查四個執行檔存在 → <code>taskkill /f</code> 結束 nginx.exe 與 gitea.exe → 重建並啟動三個服務：gitea（先試 <code>gitea.exe manager service install</code>，失敗就改用 <code>sc create</code>）、nginx（NSSM）、python-dms（NSSM，含 log 參數）→ 列出服務狀態與 port</td><td class="w">第 51–52 行的 <code>taskkill /f</code> 在 Gitea 寫入時可能損壞倉庫 <span class="st st-todo">待辦</span>改成先 <code>net stop</code>。結尾的 port 檢查列 3000、80、443、9000，漏了 8000 <span class="st st-todo">待辦</span></td></tr>
 <tr><td class="nw"><code>pythondms_installer.bat</code></td><td>只重建 python-dms 服務：<code>net stop</code> → <code>nssm remove</code> → <code>nssm install</code> 並設定全部參數 → <code>net start</code></td><td>結尾的 port 檢查同樣漏了 8000。路徑寫死舊資料夾。<strong>已被 <code>install_pydms_service.bat</code> 取代</strong></td></tr>
-<tr><td class="nw"><code>services_restarter.bat</code></td><td>依序 <code>net stop</code>／<code>net start</code>：gitea → nginx → python-dms</td><td>—</td></tr>
-<tr><td class="nw"><code>services_terminator.bat</code></td><td>依序 <code>net stop</code>：gitea、nginx、python-dms（不是強殺）</td><td>—</td></tr>
+<tr><td class="nw"><code>services_restarter.bat</code></td><td>依序 <code>net stop</code>／<code>net start</code>：gitea → nginx → python-dms</td><td>是否已加入 <code>easytasks</code> <span class="st st-na">待確認</span>（8 月版的原文沒有，見 <a href="#files-scripts">17.4</a>）。查法：<code>findstr /i easytasks C:\scripts\services_restarter.bat</code></td></tr>
+<tr><td class="nw"><code>services_terminator.bat</code></td><td>依序 <code>net stop</code>：gitea、nginx、python-dms（不是強殺）</td><td>是否已加入 <code>easytasks</code> <span class="st st-na">待確認</span>。查法：<code>findstr /i easytasks C:\scripts\services_terminator.bat</code></td></tr>
 <tr><td class="nw"><code>install_pydms_service.bat</code><br><span class="st st-todo">待辦</span>新增</td><td class="w">只處理 python-dms：事前檢查（檔案、<code>.env</code> 關鍵值）→ 要輸入 YES → 停止並移除舊服務 → 用設定區的資料夾重建 → 啟動並驗證（服務狀態、8000 綁定位址、後端回應、log）。有 <code>check</code> 模式</td><td>尚未在 152 實跑。見 <a href="#cf-svc-new">6.5.1</a></td></tr>
 <tr><td class="nw"><code>uninstall_pydms_service.bat</code><br><span class="st st-todo">待辦</span>新增</td><td class="w">停止並移除 python-dms 服務，不刪資料夾與資料，不強制結束行程</td><td>尚未在 152 實跑</td></tr>
 <tr><td class="nw"><code>backup.bat</code></td><td><code>net stop gitea</code> → xcopy 整個 <code>C:\gitea</code>、<code>C:\nginx</code>、pyDMS 目錄、<code>C:\scripts</code> 到 <code>C:\backup-temp\&lt;時間戳&gt;</code> → 複製到 NAS → 只留最近 10 份 → <code>net start</code> gitea、nginx、fastapi</td><td><strong>從未執行過</strong>（<code>C:\backup-temp</code> 不存在）。NAS 路徑是範本值。詳見<a href="#m-backup">備份與還原演練</a></td></tr>
@@ -479,8 +496,9 @@ table.lines td:first-child code{white-space:nowrap}
 <p>左欄是 152 上現在的樣子，右欄是建議改成的樣子。右欄的事情都還沒做，完整清單與優先順序在<a href="#todo">待辦／待決定總表</a>。</p>
 <div class="tbl"><table>
 <tr><th>項目</th><th><span class="tag-now">目前狀態</span></th><th><span class="tag-goal">建議目標</span></th><th>狀態</th></tr>
-<tr><td>後端綁定</td><td>Gitea、pyDMS 都只綁 127.0.0.1</td><td>維持</td><td><span class="st st-done">已完成</span></td></tr>
-<tr><td>子路徑分流</td><td><code>/gitea/</code>、<code>/pydms/</code> 經 nginx 可正常使用</td><td>維持</td><td><span class="st st-done">已完成</span></td></tr>
+<tr><td>後端綁定</td><td>Gitea、pyDMS、EasyTasksSheet 都只綁 127.0.0.1</td><td>維持</td><td><span class="st st-done">已完成</span></td></tr>
+<tr><td>子路徑分流</td><td><code>/gitea/</code>、<code>/pydms/</code>、<code>/easytasks/</code> 經 nginx 可正常使用</td><td>維持</td><td><span class="st st-done">已完成</span></td></tr>
+<tr><td>EasyTasksSheet</td><td>2026-12-01 在 152 上運作：NSSM 服務 <code>easytasks</code>、<code>127.0.0.1:8100</code>、<code>/easytasks/api/health</code> 回 200</td><td>維持；每日備份排程、重啟腳本、服務帳號要補查（<a href="#todo-1201">待辦第 38～41 項</a>）</td><td><span class="st st-done">已完成</span></td></tr>
 <tr><td>上傳大小與編碼</td><td><code>client_max_body_size 256m</code>、<code>charset utf-8</code></td><td>維持</td><td><span class="st st-done">已完成</span></td></tr>
 <tr><td>備份</td><td>完全沒有。backup.bat 從未跑過，沒有排程</td><td>備份到 C 槽以外的位置、排程執行、做過還原演練</td><td><span class="st st-todo">待辦</span></td></tr>
 <tr><td>80 埠防火牆</td><td>沒有規則，校內打 http 也逾時</td><td>只允許校內三網段，校內 http 會被 301 轉到 https</td><td><span class="st st-todo">待辦</span></td></tr>
@@ -546,7 +564,7 @@ dir C:\gitea\data\gitea-repositories\dzlab                  <span class="c"># �
 <tr><td>瀏覽器「連線不安全」</td><td>自簽憑證，正常</td><td>按「進階」→「繼續」</td></tr>
 <tr><td>git：<code>schannel: SEC_E_UNTRUSTED_ROOT (0x80090325)</code>，後面接一串亂碼</td><td>git 不信任 152 的自簽憑證。亂碼是 Windows 用 cp950 寫的中文說明（「憑證鏈結是由不受信任的授權單位發出的」）被當成 UTF-8 顯示，不是另一個錯誤</td><td>pyDMS 自己跑 git 時會自動處理：只對那個 repo 關閉憑證檢查再試一次。手動時在那個資料夾執行 <code>git config --local http.sslVerify false</code>。見 <a href="#faq-untrusted">FAQ</a></td></tr>
 <tr><td><code>git pull</code> 跳出瀏覽器，開到 <code>/login/oauth/authorize…</code> 然後 404</td><td>Git Credential Manager 想走 OAuth 登入，但組出來的網址少了 <code>/gitea/</code> 前綴</td><td>手動：<code>git -c credential.helper= pull --ff-only</code>，密碼欄貼 token。152 server：在 <code>.env</code> 設專用帳號（<a href="#gg-deploy-auth">9.2.1</a>）。見 <a href="#faq-oauth404">FAQ</a></td></tr>
-<tr><td>nginx 的 <code>502 Bad Gateway</code></td><td>nginx 活著，但後端（3000 或 8000）沒有回應</td><td><code>Get-Service gitea, python-dms</code>；pyDMS 看 <code>logs\dms.err.log</code></td></tr>
+<tr><td>nginx 的 <code>502 Bad Gateway</code></td><td>nginx 活著，但後端（3000、8000 或 8100）沒有回應</td><td><code>Get-Service gitea, python-dms, easytasks</code>；pyDMS 看 <code>logs\dms.err.log</code>，EasyTasksSheet 看 <code>C:\EasyTasksSheet\logs\easytasks.err.log</code></td></tr>
 <tr><td>Gitea 的 404（明明有這個倉庫）</td><td>沒有登入，或對這個私有倉庫沒有讀取權。Gitea 會假裝倉庫不存在</td><td>帳號權限（<a href="#gg-perm">9.1</a>）</td></tr>
 <tr><td>git push 被拒（403）</td><td>看得到倉庫，但沒有寫入權</td><td>請倉庫擁有者加協作者或調整團隊權限</td></tr>
 <tr><td>Gitea 的 500</td><td>Gitea 自己出錯</td><td><a href="#incident">事件紀錄</a>。目前沒有 Gitea log 可查</td></tr>
@@ -1208,7 +1226,7 @@ curl.exe -s -o NUL -w "8000  %{http_code}`n" --max-time 8 http://140.112.180.152
 <p class="lead">每個設定檔的完整內容與逐行說明。灰色的 <code>#</code> 說明是本文件加的，按「複製」時會自動去掉。保密值一律以 <code>&lt;保密：從舊機複製，勿外流&gt;</code> 代替。</p>
 
 <h3 id="cf-nginx">6.1　nginx.conf <span class="tag-now">目前狀態</span><span class="st st-done">已完成</span></h3>
-<p>位置 <code>C:\nginx\conf\nginx.conf</code>。指令與 152 上生效的版本相同；原檔的中文註解在這裡換成了逐行說明。</p>
+<p>位置 <code>C:\nginx\conf\nginx.conf</code>。指令與 152 上生效的版本相同；原檔的中文註解在這裡換成了逐行說明。2026-12-01 起，443 區塊裡另有 EasyTasksSheet 的兩個 location，見下方<a href="#cf-nginx-easytasks">另一個區塊</a>。</p>
 <figure class="cmd"><figcaption><span class="cap"><span class="env env-file">設定檔內容</span>C:\nginx\conf\nginx.conf（完整，目前生效）</span></figcaption><pre><code>worker_processes  1;                       <span class="c"># 工作行程數。流量小，1 個就夠</span>
 
 events {
@@ -1277,6 +1295,24 @@ http {
         }
     }
 }</code></pre></figure>
+<h4 id="cf-nginx-easytasks">2026-12-01 起：EasyTasksSheet 的兩個 location <span class="st st-done">已完成</span>行為已驗證</h4>
+<p>放在 443 的 server 區塊裡、<code>error_page</code> 那行之前，和 <code>/pydms/</code>、<code>/gitea/</code> 並列，所以自動沿用同一份 allow／deny 與憑證。內容來源是 EasyTasksSheet repo 的 <code>deploy/windows/nginx-easytasks.conf</code>。2026-12-01 已驗證行為：<code>/easytasks</code> 回 301 到 <code>/easytasks/</code>，<code>/easytasks/api/health</code> 回 200。152 上的內容是否與 repo 的片段逐字相同 <span class="st st-na">待確認</span>（<a href="#todo-1201">待辦第 42 項</a>）。</p>
+<figure class="cmd"><figcaption><span class="cap"><span class="env env-file">設定檔內容</span>443 的 server 區塊內（依 repo 的 nginx-easytasks.conf）</span></figcaption><pre><code>        location = /easytasks {                            <span class="c"># 網址少了結尾斜線時，先補上</span>
+            return 301 /easytasks/;
+        }
+        location /easytasks/ {
+            proxy_pass http://127.0.0.1:8100/;             <span class="c"># 結尾「加」斜線：nginx 去掉 /easytasks/ 前綴再轉發（同 Gitea）</span>
+            proxy_http_version 1.1;
+            proxy_set_header Connection "";
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $remote_addr; <span class="c"># 覆寫寫法，不保留使用者送來的值（6.2 建議另外兩個也改成這樣）</span>
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_buffering off;                           <span class="c"># 即時更新（SSE）不能被 nginx 緩衝</span>
+            proxy_cache off;
+            proxy_read_timeout 1h;                         <span class="c"># SSE 是長連線，不要逾時中斷</span>
+        }</code></pre></figure>
+<p class="small">8100 只綁 127.0.0.1，防火牆不需要、也不要為它開規則。程式靠 <code>.env</code> 的 <code>BASE_PATH=/easytasks</code> 補回網址前綴；改前綴要同時改 nginx 與 <code>.env</code>，並重新建置前端。</p>
 
 <h3 id="nginx-next">6.2　nginx.conf <span class="tag-goal">建議目標</span><span class="st st-todo">待辦</span></h3>
 <p>尚未在 152 套用。和現況只差 443 區塊裡的兩個 location。兩件事建議一起改、一起測：</p>
@@ -1304,7 +1340,7 @@ http {
             proxy_set_header X-Forwarded-For $remote_addr;      <span class="c"># 官方範例是附加寫法，這裡依第 1 點改成覆寫</span>
             proxy_set_header X-Forwarded-Proto $scheme;
         }</code></pre></figure>
-<p>套用流程照 <a href="#m-nginx">8.5</a>：備份 → 修改 → <code>-t</code> → <code>-s reload</code> → 跑<a href="#verify">驗證指令</a>，並實際 clone 與 push 一次。出問題就把備份檔蓋回去再 reload。</p>
+<p>套用流程照 <a href="#m-nginx">8.5</a>：備份 → 修改 → <code>-t</code> → <code>-s reload</code> → 跑<a href="#verify">驗證指令</a>，並實際 clone 與 push 一次。出問題就把備份檔蓋回去再 reload。EasyTasksSheet 的兩個 location（<a href="#cf-nginx-easytasks">6.1 下方</a>）已經是覆寫寫法，改版時原樣保留，不用動。</p>
 <h4>80 埠要不要也讓 nginx 檢查白名單 <span class="st st-decide">待決定</span></h4>
 <p>候選做法是讓請求先經過 access 階段，再到具名 location 裡轉址。下面的寫法<strong>沒有在 152 驗證過</strong>，採用前先在測試環境確認：不在白名單的來源打 80 得到 403，白名單內得到 301。</p>
 <figure class="cmd"><figcaption><span class="cap"><span class="env env-file">設定檔內容</span>80 的 server 區塊（候選，未驗證，勿直接上線）</span></figcaption><pre><code>    server {
@@ -1444,6 +1480,7 @@ NDMS_TRUST_PROXY=1           <span class="c"># 從 nginx 傳來的標頭讀取�
 <tr><td><code>gitea</code></td><td><code>sc create</code></td><td><code>"C:\gitea\gitea.exe" web --config "C:\gitea\custom\conf\app.ini"</code></td><td>LocalSystem <span class="st st-done">已完成</span>11/17 查證</td><td>自動</td><td>8 月查詢時沒有任何失敗動作，不會自動重啟。現值 <span class="sys">待補（系統資訊）</span></td></tr>
 <tr><td><code>nginx</code></td><td>NSSM</td><td><code>C:\nginx\nginx.exe</code>，工作目錄 <code>C:\nginx</code></td><td><span class="sys">待補（系統資訊）</span></td><td>自動</td><td>NSSM 自動重啟（AppExit Default = Restart）</td></tr>
 <tr><td><code>python-dms</code></td><td>NSSM</td><td><code>.venv\Scripts\python.exe run.py</code>，工作目錄為專案目錄</td><td><span class="sys">待補（系統資訊）</span></td><td>自動</td><td>NSSM 自動重啟。另外 run.py 自己也是看門程式：看到 <code>var\restart.flag</code> 就重開子行程</td></tr>
+<tr><td><code>easytasks</code><br><span class="st st-done">已完成</span>2026-12-01</td><td>NSSM（<code>C:\EasyTasksSheet\deploy\windows\install_easytasks_service.bat</code>）</td><td><code>.venv\Scripts\python.exe main.py</code>，工作目錄 <code>C:\EasyTasksSheet</code>；顯示名稱「EasyTasksSheet Web Service」；聽 <code>127.0.0.1:8100</code></td><td><span class="st st-na">待確認</span><code>nssm get easytasks ObjectName</code>（<a href="#todo-1201">待辦第 41 項</a>）</td><td>自動（依安裝腳本）</td><td>NSSM 自動重啟，延遲 5 秒（安裝腳本明確設定 <code>AppExit Default Restart</code>、<code>AppRestartDelay 5000</code>）</td></tr>
 </table></div>
 <figure class="cmd"><figcaption><span class="cap"><span class="env env-cmd">152 · cmd（系統管理員）</span>install_services.bat 實際下的指令（節錄，供對照，不需要手動執行）</span></figcaption><pre><code><span class="oc">:: ---- gitea：內建安裝失敗後的備援 ----</span>
 sc create gitea binPath= "\"C:\gitea\gitea.exe\" web --config \"C:\gitea\custom\conf\app.ini\"" start= auto DisplayName= "Gitea Git Server"
@@ -1485,7 +1522,9 @@ sc.exe qc gitea                                              <span class="c"># g
 sc.exe qfailure gitea                                        <span class="c"># gitea 失敗後的動作（空的代表不會自動重啟）</span>
 C:\nssm\win64\nssm.exe get python-dms AppStdout
 C:\nssm\win64\nssm.exe get python-dms AppExit Default        <span class="c"># 要帶子參數 Default，否則會報錯</span>
-C:\nssm\win64\nssm.exe get nginx AppExit Default</code></pre></figure>
+C:\nssm\win64\nssm.exe get nginx AppExit Default
+C:\nssm\win64\nssm.exe get easytasks ObjectName              <span class="c"># easytasks 用哪個帳號執行（待確認）</span>
+C:\nssm\win64\nssm.exe get easytasks AppDirectory            <span class="c"># 應該是 C:\EasyTasksSheet</span></code></pre></figure>
 <p class="small">在 PowerShell 裡一定要寫 <code>sc.exe</code>。單寫 <code>sc</code> 會被當成 PowerShell 自己的另一個指令。</p>
 <p><span class="tag-goal">建議目標</span>讓 Gitea 當掉後自動重啟 <span class="st st-todo">待辦</span>。下面是 Windows 內建的設定方式，尚未在 152 套用：</p>
 <figure class="cmd"><figcaption><span class="cap"><span class="env env-152">152 · PowerShell（系統管理員）</span>建議，未套用</span></figcaption><pre><code>sc.exe failure gitea reset= 86400 actions= restart/60000/restart/60000/restart/60000
@@ -1958,11 +1997,11 @@ Remove-NetFirewallRule -DisplayName "FastAPI-Restricted-Access"</code></pre></fi
 </table></div>
 
 <h3 id="m-check">8.2　健康檢查（有人說「連不上」時先跑這個）</h3>
-<figure class="cmd"><figcaption><span class="env env-152">152 · PowerShell（系統管理員）</span></figcaption><pre><code><span class="c"># 1. 三個服務活著嗎</span>
-Get-Service gitea, nginx, python-dms | Select-Object Name, Status
+<figure class="cmd"><figcaption><span class="env env-152">152 · PowerShell（系統管理員）</span></figcaption><pre><code><span class="c"># 1. 四個服務活著嗎</span>
+Get-Service gitea, nginx, python-dms, easytasks | Select-Object Name, Status
 
-<span class="c"># 2. 誰在聽哪個 port（3000/8000 必須是 127.0.0.1）</span>
-netstat -ano | findstr "LISTENING" | findstr ":80 :443 :3000 :8000"
+<span class="c"># 2. 誰在聽哪個 port（3000/8000/8100 必須是 127.0.0.1）</span>
+netstat -ano | findstr "LISTENING" | findstr ":80 :443 :3000 :8000 :8100"
 
 <span class="c"># 3. 防火牆引擎與三個 profile 都開著</span>
 Get-Service mpssvc | Select-Object Status
@@ -1971,10 +2010,12 @@ Get-NetFirewallProfile | Select-Object Name, Enabled
 <span class="c"># 4. 從 152 自己打一輪（用公網 IP，不用 127.0.0.1）</span>
 curl.exe -k -s -o NUL -w "pydms %{http_code}`n" https://140.112.180.152/pydms/login
 curl.exe -k -s -o NUL -w "gitea %{http_code}`n" https://140.112.180.152/gitea/
+curl.exe -k -s -o NUL -w "easy  %{http_code}`n" https://140.112.180.152/easytasks/api/health
+(Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8100/api/health).StatusCode   <span class="c"># EasyTasksSheet 後端直連（不經 nginx），要 200</span>
 
 <span class="c"># 5. 最近 nginx 有沒有在擋人、擋誰</span>
 Get-Content C:\nginx\logs\error.log -Tail 20</code></pre></figure>
-<p>正常結果：三個 Running；3000/8000 綁 127.0.0.1；pydms 與 gitea 都 200；error.log 裡「access forbidden by rule」後面的 IP 若是校外位址，那是掃描器被擋，屬正常。</p>
+<p>正常結果：四個 Running；3000/8000/8100 綁 127.0.0.1；pydms、gitea、easy 都 200，後端直連也是 200；error.log 裡「access forbidden by rule」後面的 IP 若是校外位址，那是掃描器被擋，屬正常。</p>
 
 <h3 id="m-svc">8.2.1　服務啟停</h3>
 <div class="tbl"><table>
@@ -2005,6 +2046,7 @@ Get-Content C:\nginx\logs\error.log -Tail 20</code></pre></figure>
 <tr><td>pyDMS 的啟動訊息與一般輸出</td><td><code>…\logs\dms.out.log</code></td><td>見下方「啟動訊息」</td></tr>
 <tr><td>pyDMS 的錯誤</td><td><code>…\logs\dms.err.log</code></td><td>服務啟動後馬上停止時先看這裡</td></tr>
 <tr><td>pyDMS 誰被擋、誰進來</td><td>登入後網頁上的存取紀錄；被擋的請求也會在 log 印出「[IP] 擋下 …」</td><td>—</td></tr>
+<tr><td>EasyTasksSheet 的錯誤</td><td><code>C:\EasyTasksSheet\logs\easytasks.err.log</code>、<code>easytasks.out.log</code></td><td><code>update_easytasks.bat</code> 最後的健康檢查不是 200 時，先看 <code>easytasks.err.log</code></td></tr>
 <tr><td>開關機、服務異常</td><td>Windows 事件檢視器的「系統」記錄</td><td>事件 1074 是有人下了關機或重開機；6005／6006 是事件記錄服務啟動／停止，可當作開機／關機時間</td></tr>
 </table></div>
 <figure class="cmd"><figcaption><span class="cap"><span class="env env-152">152 · PowerShell（系統管理員）</span></span></figcaption><pre><code>Get-Content C:\nginx\logs\access.log -Tail 30                                  <span class="c"># 最後 30 行</span>
@@ -2069,6 +2111,29 @@ curl.exe -k -s -o NUL -w "%{http_code}`n" https://140.112.180.152/pydms/login</c
 <li>唯讀 token 掛在誰的帳號下：<span class="st st-done">已決定 2026-11-25</span>掛在 152 的專用帳號下（PL-1125-GIT-2）。誰負責更換 <span class="st st-na">待補</span>。</li>
 </ul>
 
+<h3 id="m-easytasks">8.4.2　更新 EasyTasksSheet <span class="st st-done">已完成</span>2026-12-01 實際用過</h3>
+<p>EasyTasksSheet 的程式在 <code>C:\EasyTasksSheet</code>，從 GitHub 的 <code>ChouYangEn0401/EasyTasksSheet</code>（分支 <code>main</code>）拉，不經 152 的 Gitea。更新<strong>一律跑 <code>update_easytasks.bat</code></strong>（系統管理員）。它依序做五步，任何一步失敗就停下來，<strong>不會重啟服務</strong>，網站維持原本的版本：</p>
+<ol class="flow">
+<li><strong>[1/5] 備份</strong>：把資料庫與附件備份到 <code>C:\EasyTasksSheet\backups\</code>。</li>
+<li><strong>[2/5] <code>git pull --ff-only</code></strong>：工作副本有未提交的修改時直接停。</li>
+<li><strong>[3/5] Python 套件</strong>：<code>pip install -r requirements.txt</code>。</li>
+<li><strong>[4/5] 建置前端</strong>：<code>npm ci</code> 加 <code>npm run build</code>，重新產生 <code>dist\web</code>。152 沒有 Node.js（或版本低於 22）時，<code>ensure-node.ps1</code> 會自動下載可攜版 Node.js 22，需要能連到 nodejs.org。</li>
+<li><strong>[5/5] 重啟並檢查</strong>：<code>net stop</code>／<code>net start easytasks</code>，再打 <code>http://127.0.0.1:8100/api/health</code>，要回 200。</li>
+</ol>
+<figure class="cmd"><figcaption><span class="cap"><span class="env env-cmd">152 · cmd（系統管理員）</span>用完整路徑執行，不要把檔案內容貼進視窗</span></figcaption><pre><code>C:\EasyTasksSheet\deploy\windows\update_easytasks.bat</code></pre></figure>
+<div class="callout warn"><p><strong>只做 <code>git pull</code> 加 <code>net stop</code>／<code>net start easytasks</code>，前端的修改不會上線。</strong>瀏覽器拿到的是 <code>dist\web</code> 裡建置好的檔案，它只有在跑建置（上面第 4 步）時才會改變；<code>git pull</code> 只換了原始碼。後端（Python）的修改重啟就生效，前端的不會，所以看起來像「修正推上去了卻沒用」。2026-12-01 的事件就是這樣（<a href="#incident-1201">第 11 章</a>）。<strong>一律跑 <code>update_easytasks.bat</code>。</strong></p></div>
+<h4>怎麼確認現在上線的是哪一版</h4>
+<p>前端每次建置，主程式的檔名 <code>index-&lt;一串字&gt;.js</code> 都會換。152 上的檔名和瀏覽器拿到的檔名相同，就代表網站用的是 152 上最新的那次建置。</p>
+<figure class="cmd"><figcaption><span class="cap"><span class="env env-152">152 · PowerShell（系統管理員）</span>唯讀</span></figcaption><pre><code>dir C:\EasyTasksSheet\dist\web\assets\index-*.js                <span class="c"># 152 上最新建置的檔名</span>
+git -C C:\EasyTasksSheet log -1 --format="%h %ci %s"             <span class="c"># 程式碼現在在哪個 commit</span></code></pre></figure>
+<figure class="cmd"><figcaption><span class="cap"><span class="env env-pc">機械系電腦（校內白名單）</span>cmd 或 PowerShell</span></figcaption><pre><code>curl.exe -sk https://140.112.180.152/easytasks/ | findstr assets   <span class="c"># 瀏覽器實際拿到的檔名，要和 152 上的相同</span></code></pre></figure>
+<ul>
+<li>2026-12-01 更新完成後：commit <code>15af578</code>，前端建置檔 <code>index-LfXEmRLN.js</code>。</li>
+<li><code>.bat</code> 一律用完整路徑執行（或在 cmd 裡執行）。把 <code>.bat</code> 的內容複製貼進 PowerShell 只會得到一堆解析錯誤：<code>%VAR%</code>、<code>if … (</code>、<code>&gt;nul</code> 都是 cmd 的語法，PowerShell 看不懂。</li>
+<li>第 1 步的備份和程式在同一顆 C 槽，只防「更新弄壞資料」，不防磁碟故障。每日備份排程是否已註冊、<code>.env</code> 的 <code>BACKUP_DIR</code> 指向哪裡 <span class="st st-na">待確認</span>（<a href="#m-backup">8.7</a>、<a href="#todo-1201">待辦第 38 項</a>）。</li>
+<li>EasyTasksSheet 2.0 改版（前端不再需要建置）合併之後，這個流程會改變，屆時更新本節（<a href="#todo-1201">待辦第 45、46 項</a>）。</li>
+</ul>
+
 <h3 id="m-nginx">8.5　修改 nginx 設定</h3>
 <figure class="cmd"><figcaption><span class="env env-152">152 · PowerShell（系統管理員）</span></figcaption><pre><code>copy C:\nginx\conf\nginx.conf C:\nginx\conf\nginx.conf.bak_$(Get-Date -Format yyyyMMdd)
 notepad C:\nginx\conf\nginx.conf        <span class="c"># 存檔時編碼選 UTF-8</span>
@@ -2118,6 +2183,12 @@ Get-NetFirewallRule -DisplayName "Nginx*" | Get-NetFirewallAddressFilter | Selec
 
 <h3 id="m-backup">8.7　備份與還原演練</h3>
 <div class="callout warn"><p><strong>目前完全沒有備份。</strong>backup.bat 從未執行過（<code>C:\backup-temp</code> 不存在），也沒有任何備份排程。在備份建立起來之前，至少先做一次下面的「手動備份」，並把結果放到 C 槽以外的地方。</p></div>
+<h4 id="m-backup-easytasks">EasyTasksSheet 的備份 <span class="st st-na">待確認</span></h4>
+<p>EasyTasksSheet 不靠 backup.bat。它的 repo 附有 <code>deploy\windows\backup_easytasks.bat</code>，設計是用工作排程器的「EasyTasksSheet Backup」每天 03:17 以 SYSTEM 執行，備份到 <code>.env</code> 的 <code>BACKUP_DIR</code>、保留 <code>BACKUP_KEEP</code> 份，輸出寫到 <code>logs\backup.log</code>。<strong>152 上有沒有註冊這個排程、<code>BACKUP_DIR</code> 指向哪裡，都還沒查。</strong>目前確定有的只有 <code>update_easytasks.bat</code> 每次更新前留在 <code>C:\EasyTasksSheet\backups\</code> 的那一份（和程式同一顆 C 槽）。</p>
+<figure class="cmd"><figcaption><span class="cap"><span class="env env-152">152 · PowerShell（系統管理員）</span>唯讀</span></figcaption><pre><code>schtasks /Query /TN "EasyTasksSheet Backup" /V /FO LIST                               <span class="c"># 找不到＝沒有註冊</span>
+Select-String -Path C:\EasyTasksSheet\.env -Pattern "^BACKUP_(DIR|KEEP)\s*="           <span class="c"># 備份放哪裡、留幾份（範本預設是專案內的 backups，在 C 槽）</span>
+dir C:\EasyTasksSheet\backups</code></pre></figure>
+<p class="small">沒有註冊的話，照 <code>backup_easytasks.bat</code> 開頭註解裡的 <code>schtasks /Create</code> 指令註冊，再 <code>schtasks /Run /TN "EasyTasksSheet Backup"</code> 跑一次確認（<a href="#todo-1201">待辦第 38 項</a>）。<code>BACKUP_DIR</code> 建議改到 C 槽以外，和 <a href="#flow-backup">3 的備份原則</a>相同。</p>
 
 <h4>先決定三件事 <span class="st st-decide">待決定</span></h4>
 <div class="tbl"><table>
@@ -2195,7 +2266,7 @@ schtasks /Query /TN "152-backup" /V /FO LIST</code></pre></figure>
 <li>自簽憑證產生時設定的效期是十年。實際到期日 <span class="sys">待補（系統資訊）</span>。</li>
 <li>什麼時候要換：到期、IP 改變、私鑰疑似外流。</li>
 <li>怎麼換：先備份 <code>C:\nginx\ssl\</code> 原本的兩個檔案 → 照 <a href="#rb-5">5.5</a> 的做法二產生新的 → <code>.\nginx.exe -t</code> → <code>.\nginx.exe -s reload</code>。</li>
-<li>換了之後：所有人的瀏覽器會再跳一次警告；用 <code>http.sslCAInfo</code> 的人要拿新的 <code>server.crt</code>（<a href="#gg-cert">9.3</a>）。</li>
+<li>換了之後：所有人的瀏覽器會再跳一次警告；用 <code>http.sslCAInfo</code> 的人要拿新的 <code>server.crt</code>（<a href="#gg-cert">9.3</a>）；server 上 <code>.env</code> 的 <code>NDMS_GIT_CA_BUNDLE</code> 指的檔案也要換成新的並重啟（<a href="#gg-server-git">9.2.2</a> D）。</li>
 <li>要消除瀏覽器警告，需要正式憑證：向計中詢問是否核發，或申請網域名稱後使用公開的憑證機構 <span class="st st-decide">待決定</span>。</li>
 </ul>
 <figure class="cmd"><figcaption><span class="cap"><span class="env env-152">152 · PowerShell（系統管理員）</span>查看憑證內容（唯讀）</span></figcaption><pre><code>certutil -dump C:\nginx\ssl\server.crt | findstr /C:"NotAfter" /C:"NotBefore" /C:"IP Address" /C:"CN="</code></pre></figure>
@@ -2384,6 +2455,98 @@ cd C:\pyDMS
 git -c credential.helper= pull --ff-only                                <span class="c"># 帳號打專用帳號；密碼欄貼 token</span>
 C:\nssm\win64\nssm.exe restart python-dms                               <span class="c"># 重啟後才會讀到 .env 的新設定</span></code></pre></figure>
 <div class="callout warn"><p><strong><code>.env</code> 必須放在服務實際執行的資料夾。</strong><code>C:\nssm\win64\nssm.exe get python-dms AppDirectory</code> 應該印出 <code>C:\pyDMS</code>。如果印出的是舊資料夾，服務讀的是舊資料夾的 <code>.env</code>，上面的設定不會生效。這件事 <span class="st st-na">待確認</span>（<a href="#ov-names">1 的對照表</a>、<a href="#todo-1125">待辦第 31 項</a>）。</p></div>
+<h4 id="gg-server-git">9.2.2　server 從 Gitea 拉程式與下載同事 repo：登入與憑證的完整設定 <span class="st st-done">2026-11-30 PL 在 152 實測成功</span></h4>
+<p>這一節是 <a href="#gg-deploy-auth">9.2.1</a> 的補完：9.2.1 講「帳密放 <code>.env</code>」，這裡再加上憑證那一半、為什麼只能走 <code>.env</code>、哪些事會讓它突然壞掉，以及還沒補的洞。名稱以程式為準（<code>ndms_kernel/env_catalog.py</code> 的 <code>NDMS_GIT_AUTH_*</code>、<code>NDMS_GIT_CA_BUNDLE</code>；<code>ndms_kernel/git_tls.py</code>；<code>backend/feature/extrepo/project.py</code> 的 <code>clone_config_args</code>）。</p>
+
+<h5>A　現在的正確做法</h5>
+<p>全部設定在 server 的 <code>C:\pyDMS\.env</code>（<code>.env</code> 有密碼，查看時用 <code>Select-String</code> 指定 key，不要整份印出來）。</p>
+<div class="tbl"><table>
+<tr><th>鍵</th><th>放什麼</th><th>必填</th></tr>
+<tr><td><code>NDMS_GIT_AUTH_USER</code></td><td>專用帳號的名稱</td><td>是</td></tr>
+<tr><td><code>NDMS_GIT_AUTH_TOKEN</code></td><td>該帳號的 Personal Access Token。到 <code>https://140.112.180.152/gitea/user/settings/applications</code> 用專用帳號登入產生，<strong>只勾 repository 的讀取</strong></td><td>是</td></tr>
+<tr><td><code>NDMS_GIT_AUTH_URL</code></td><td>上面那組帳號只對這個網址開頭的主機使用。預設 <code>https://140.112.180.152/</code></td><td>選填</td></tr>
+<tr><td><code>NDMS_GIT_CA_BUNDLE</code></td><td><code>C:\nginx\ssl\server.crt</code>。檔案第一行要是 <code>-----BEGIN CERTIFICATE-----</code>（pem 格式）。新 clone 的外部專案會把 <code>sslCAInfo</code> 與 <code>sslBackend=openssl</code> 寫進<strong>自己的</strong> <code>.git/config</code>，之後該專案的 fetch、體檢都吃得到</td><td>自簽憑證時要</td></tr>
+</table></div>
+<figure class="cmd"><figcaption><span class="cap"><span class="env env-file">設定檔內容</span>C:\pyDMS\.env（值自己填，不要貼到文件或聊天室）</span></figcaption><pre><code>NDMS_GIT_AUTH_USER=&lt;專用帳號&gt;
+NDMS_GIT_AUTH_TOKEN=&lt;保密：專用帳號的唯讀 token&gt;
+NDMS_GIT_CA_BUNDLE=C:\nginx\ssl\server.crt</code></pre></figure>
+<p>設完之後的順序（<strong>順序不能反</strong>，<code>.env</code> 是服務啟動時才讀的）：</p>
+<ol>
+<li>網頁按「重啟服務」。</li>
+<li>管理頁「系統設定 › ② 更新與重啟」按「git 更新（只更新）」。</li>
+<li>到 root 的「外部專案」頁按「只下載全部」。</li>
+<li>確認：外部專案頁「連 gitea 用的帳號」那一行，從「沒設」變成帳號名，就是 <code>.env</code> 生效了。</li>
+</ol>
+<p>帳密經環境變數交給 git，只對那台主機生效：不寫進 <code>.git\config</code>、不出現在指令列與錯誤訊息。<strong>換 token ＝ 改 <code>.env</code> ＋ 重啟服務。</strong></p>
+
+<h5>B　為什麼在終端機登入沒用</h5>
+<p>在終端機設 <code>git config --global credential.provider</code>、或在跳出的視窗輸入帳密，存的位置是「登入的那個 Windows 使用者」的認證管理員與該使用者的 global git 設定。pyDMS 服務用系統帳號（LocalSystem）執行，看不到那些東西。所以 <strong>server 一律走 <code>.env</code>，不靠任何人的 Windows 登入</strong>；Windows 管理員的密碼永遠不進 pyDMS。</p>
+
+<h5>C　憑證</h5>
+<ul>
+<li><strong>現況與可改進處。</strong>平台對 pyDMS 自己的 repo 遇到憑證錯誤時，會自動只對那個 repo 寫 <code>--local http.sslVerify false</code> 再試一次（PL-1125-GIT-1）。所以畫面上會印 <code>TLS certificate verification has been disabled</code> 的警告，那不是失敗原因。比較正確的做法是改成「綁網址的信任」：<code>http.https://140.112.180.152/.sslCAInfo</code> 加 <code>http.sslBackend openssl</code>，再 <code>--unset</code> 那個 local 的 sslVerify。這是<strong>可以改進</strong>，不是必要。<span class="st st-todo">待辦</span>（第 37 項）</li>
+<li><strong>schannel 不讀 sslCAInfo。</strong>Windows 版 git 預設用 schannel（Windows 自己的 TLS 元件），它<strong>不讀</strong> <code>sslCAInfo</code>；單設 <code>sslCAInfo</code> 無效，一定要同時把後端換成 openssl。這取代 <a href="#gg-cert">9.3</a> 原本「可能不會生效」的猜測。新 clone 的外部專案由平台自動寫好這兩項，不用手動。</li>
+<li><strong>禁止的設定。</strong>不要設 <code>--global http.sslCAInfo</code>（openssl 下它會<strong>取代</strong>預設信任清單，連 GitHub 就會連不上）；不要設 <code>--global http.sslVerify false</code>。所有設定都綁 152 的網址。<br><span class="st st-na">待確認</span>2026-12-01：152 上已經有人設了全域 <code>http.sslCAInfo</code>，之後從 GitHub <code>git pull</code> 仍然成功，和這一點的說法不一致，見 <a href="#gg-server-git-1201">H</a>。</li>
+<li><strong>把憑證匯入 Windows 的 Root 之前先看清楚。</strong><code>Import-Certificate … LocalMachine\Root</code> 會讓<strong>整台機器</strong>信任它。先用 <code>certutil -dump C:\nginx\ssl\server.crt</code> 看兩樣：<strong>Basic Constraints</strong>——<code>Subject Type=End Entity</code> 只代表信任 152 這台，風險小；<code>Subject Type=CA</code> 代表它能替任何網站簽憑證，<strong>不要叫別人裝進 Root</strong>。<strong>NotAfter</strong> 是到期日。</li>
+<li><strong>憑證檔的分享。</strong><code>.crt</code> 是公開的，可以放 repo 或 release，附 SHA-256 指紋讓人比對；<strong><code>.key</code> 私鑰絕對不能外流</strong>。</li>
+</ul>
+<figure class="cmd"><figcaption><span class="cap"><span class="env env-152">152 · PowerShell（系統管理員）</span>唯讀：看憑證類型、到期日、指紋</span></figcaption><pre><code>certutil -dump C:\nginx\ssl\server.crt | findstr /C:"Subject Type" /C:"NotAfter" /C:"IP Address"
+Get-FileHash C:\nginx\ssl\server.crt -Algorithm SHA256              <span class="c"># 指紋；發給別人時一起附上</span>
+Get-Content C:\nginx\ssl\server.crt -TotalCount 1                  <span class="c"># 第一行必須是 -----BEGIN CERTIFICATE-----</span></code></pre></figure>
+
+<h5>D　會突然壞掉的清單與檢查方法</h5>
+<div class="tbl"><table>
+<tr><th>會壞的事</th><th>為什麼</th><th>怎麼處理</th></tr>
+<tr><td>nginx 換憑證或憑證到期</td><td><code>NDMS_GIT_CA_BUNDLE</code> 指的那個檔跟著要換；已匯入 Root 的舊憑證也失效</td><td>換完憑證，把新的 <code>server.crt</code> 放到 .env 指的路徑、重啟；各 clone 自己 <code>.git/config</code> 的 sslCAInfo 指的是同一個路徑，不用逐個改</td></tr>
+<tr><td>token 被撤銷、或專用帳號被停用</td><td>所有 pull 同時失敗</td><td>產生新 token、改 <code>.env</code>、重啟</td></tr>
+<tr><td>152 換 IP</td><td>憑證 SAN 寫死 IP；所有網址（<code>NDMS_GIT_AUTH_URL</code>、<code>plugins.toml</code>、各 clone 的 origin）都要改</td><td>重產憑證（<a href="#rb-5">5.5</a>）並全部改網址</td></tr>
+<tr><td>專用帳號對新 repo 沒有讀取權</td><td>只有那個 repo 失敗，其他正常</td><td>見 E 的 Team 慣例</td></tr>
+</table></div>
+<p>症狀對照：</p>
+<div class="tbl"><table>
+<tr><th>看到的訊息</th><th>通常是</th></tr>
+<tr><td><code>could not read Username</code></td><td><code>.env</code> 的帳密沒設，或設了但服務沒重啟</td></tr>
+<tr><td><code>401</code>／<code>403</code></td><td>token 錯、過期、被撤銷，或帳號沒有那個 repo 的權限</td></tr>
+<tr><td><code>SEC_E_UNTRUSTED_ROOT</code></td><td>憑證不被信任：<code>NDMS_GIT_CA_BUNDLE</code> 沒設、檔案不存在、不是 pem、或已不是現在的憑證</td></tr>
+</table></div>
+
+<h5>E　給同事的慣例</h5>
+<ul>
+<li>同事的 repo 放在 <code>DZLab</code> 組織，或把專用帳號加成該 repo 的讀者。</li>
+<li>建議在 Gitea 的 DZLab 組織開一個 <strong>Team</strong>，權限「讀取、所有 repo」，把專用帳號放進去；之後新 repo 自動涵蓋，不必每個 repo 補一次（第 35 項）。</li>
+<li>不要讓同事把<strong>個人</strong> PAT 交給平台。PAT 不能寫進 remote 網址或 <code>plugins.toml</code>。</li>
+<li>Windows 管理員密碼永遠不進 pyDMS。</li>
+</ul>
+
+<h5 id="gg-server-git-gap">F　已知缺口：子進程模式的啟動自動更新可能拿不到帳密 <span class="st st-inv">待驗證</span></h5>
+<p>讀程式的結論：<code>mode = "subprocess"</code> 的專案在 pyDMS 啟動時的自動更新（<code>backend/feature/extrepo/autoupdate.py</code>，其 <code>git()</code> 在第 66～70 行）用 <code>envsetup.git_env()</code>（<code>backend/feature/extrepo/envsetup.py</code> 第 203～214 行）當環境。那個函式只帶白名單系統變數與 <code>GIT_*</code>／proxy，docstring 與 <code>autoupdate.py</code> 第 27～28 行都明講「不帶平台 <code>.env</code> 的帳密」，而且 <code>extrepo</code> 底下沒有任何地方呼叫 <code>git_tls.auth_env()</code>。推論：若專用帳號的 token 才拿得到那個 repo（私有、或 Gitea 要求登入才能讀），<strong>子進程模式的 repo 在啟動自動更新時會因為沒有帳密而失敗</strong>（<code>GIT_TERMINAL_PROMPT=0</code> 讓它直接失敗，不會卡住）。憑證那一半沒問題：新 clone 自己的 <code>.git/config</code> 已有 sslCAInfo。</p>
+<p>這是讀程式的推論，<strong>還沒在 152 實測</strong>，也還沒改程式。驗證方法：<code>.env</code> 設好帳密、<code>NDMS_SERVER_ROLE=test</code>，重啟後看啟動更新的結果（管理頁的摘要，或 <code>var\</code> 底下 autoupdate 的結果檔），子進程專案是 <code>failed</code> 還是 <code>updated</code>。（第 34 項）</p>
+
+<h5>G　長期待辦（未做，只是方向）</h5>
+<ul>
+<li>由 server 管理員建一個<strong>內部 CA</strong>，之後換 server 憑證不必再動各處的信任設定（第 36 項）。</li>
+<li>在網頁上管理 git 憑證並做健康檢查：憑證剩幾天、token 測不測得過、每個 repo 拉不拉得到。沿用 <code>ndms_kernel/llm_keys.py</code> 那種「網頁換、測、不外流」的模式。<strong>還沒有設計稿。</strong>（第 36 項）</li>
+</ul>
+
+<h5 id="gg-server-git-1201">H　2026-12-01 補記：152 上的 git 全域設定與憑證匯入，和本節 C 不一致 <span class="st st-na">待確認</span></h5>
+<p>2026-11-30〜12-01，PL 在 152 上（當時位於 <code>C:\EasyTasksSheet</code>，為了 EasyTasksSheet 的更新）執行了下面三行。依據是 PL 終端機上的紀錄。</p>
+<figure class="cmd"><figcaption><span class="cap"><span class="env env-152">152 · PowerShell（系統管理員）</span>已經執行過的紀錄，不是建議步驟</span></figcaption><pre><code>git config --global credential.https://140.112.180.152.provider generic
+git config --global http.sslCAInfo C:\nginx\ssl\server.crt
+Import-Certificate -FilePath C:\nginx\ssl\server.crt -CertStoreLocation Cert:\LocalMachine\Root</code></pre></figure>
+<div class="tbl"><table>
+<tr><th>做了什麼</th><th>本節原本的說法</th><th>實際觀察</th><th>狀態</th></tr>
+<tr><td>全域 <code>http.sslCAInfo</code></td><td>C 第三點：不要設，openssl 下它會取代預設信任清單，連 GitHub 就會連不上</td><td>設完之後，在 <code>C:\EasyTasksSheet</code> 從 GitHub <code>git pull</code> 仍然成功</td><td><span class="st st-na">待確認</span>兩者不一致，原因未查</td></tr>
+<tr><td>把 <code>server.crt</code> 匯入 <code>LocalMachine\Root</code></td><td>C 第四點：匯入前先用 <code>certutil -dump</code> 看 Basic Constraints，<code>Subject Type=CA</code> 的不要裝進 Root</td><td>已匯入，整台 152 都信任這張憑證。匯入前有沒有看過 Subject Type，沒有紀錄</td><td><span class="st st-na">待確認</span></td></tr>
+<tr><td>全域 <code>credential.https://140.112.180.152.provider generic</code></td><td>9.2.1 列為開發電腦的選項；B：server 上的服務不靠登入使用者的 git 設定</td><td>只影響登入 152 的那個 Windows 使用者手動跑 git</td><td>記錄</td></tr>
+</table></div>
+<p>一個可能的解釋（<strong>未確認，不能當結論</strong>）：C 第三點的前提是 git 用 openssl；C 第二點也寫到 Windows 版 git 預設的 schannel 不讀 <code>sslCAInfo</code>。如果 152 的 git 沒有設 <code>http.sslBackend openssl</code>，這個全域 <code>sslCAInfo</code> 可能根本沒被讀，所以 GitHub 不受影響；那它也沒有發揮原本想要的作用。要先用下面的唯讀指令查清楚，再決定要不要 <code>git config --global --unset http.sslCAInfo</code>。</p>
+<figure class="cmd"><figcaption><span class="cap"><span class="env env-152">152 · PowerShell（系統管理員）</span>唯讀：查目前實際生效的設定</span></figcaption><pre><code>git config --show-origin --get-all http.sslBackend                 <span class="c"># 沒有輸出＝用預設的 schannel</span>
+git config --show-origin --get-all http.sslCAInfo
+git config --show-origin --get-regexp "^credential\."
+certutil -dump C:\nginx\ssl\server.crt | findstr /C:"Subject Type" /C:"NotAfter"
+Get-ChildItem Cert:\LocalMachine\Root | Where-Object Subject -match "140.112.180.152" | Select-Object Subject, Thumbprint, NotAfter</code></pre></figure>
+<p class="small">查到之後回來更新本節 C 與這一段，並結掉<a href="#todo-1201">待辦第 43、44 項</a>。</p>
+
 <h4>為什麼不能只靠 IP 白名單</h4>
 <p>白名單只能說「這台電腦在校內」，不知道坐在前面的是誰。校內的電腦可能是共用或被借用；沒有帳號就沒有紀錄，無法知道誰推了什麼、無法個別撤銷、也無法讓不同的人只看到自己該看的倉庫。所以內網也要登入。</p>
 
@@ -2411,12 +2574,12 @@ git pull</code></pre></figure>
 </ul>
 </div>
 </div>
-<p class="small">這個做法還沒有人實際用過。Git for Windows 若使用 Windows 內建的 TLS 元件（schannel），<code>http.sslCAInfo</code> 可能不會生效。2026-11-24 實際出現的錯誤 <code>schannel: SEC_E_UNTRUSTED_ROOT</code> 就是 schannel 在用 Windows 的憑證庫驗證，所以比較可能有效的做法是把憑證匯入 Windows 的受信任根憑證（見下一段，同樣尚未驗證）。</p>
+<p class="small">2026-11-30 補：Windows 版 git 預設的 schannel <strong>不讀</strong> <code>http.sslCAInfo</code>，單設無效，要同時 <code>http.sslBackend openssl</code>，而且兩項都綁 152 的網址、不要用沒帶網址的 <code>--global</code> 形式（<a href="#gg-server-git">9.2.2</a>）。server 上的做法是 <code>.env</code> 的 <code>NDMS_GIT_CA_BUNDLE</code>。下面是原本的紀錄。Git for Windows 若使用 Windows 內建的 TLS 元件（schannel），<code>http.sslCAInfo</code> 可能不會生效。2026-11-24 實際出現的錯誤 <code>schannel: SEC_E_UNTRUSTED_ROOT</code> 就是 schannel 在用 Windows 的憑證庫驗證，所以比較可能有效的做法是把憑證匯入 Windows 的受信任根憑證（見下一段，同樣尚未驗證）。</p>
 <p><strong>2026-11-25 補充（PL-1125-GIT-1）。</strong>本專案所有要跟 Gitea 更新的地方，一律先照常 pull；失敗而且原因是憑證錯誤，才只對那個資料夾補 <code>git -C &lt;資料夾&gt; config --local http.sslVerify false</code> 再試一次。pyDMS 自己跑 git 時已經照這條做，不動 <code>--global</code>；有沒有被自動關掉，看管理頁 Git 狀態的「憑證檢查」。</p>
 <h4>讓這台電腦信任 152 的憑證（Windows，尚未驗證）<span class="st st-todo">待辦</span></h4>
 <figure class="cmd"><figcaption><span class="cap"><span class="env env-dev">開發電腦</span>cmd，切到放 server.crt 的資料夾</span></figcaption><pre><code>certutil -addstore -user Root server.crt</code></pre></figure>
 <ul>
-<li>只匯入「目前使用者」的受信任根憑證，不需要系統管理員權限；會跳出確認視窗，按「是」。</li>
+<li>只匯入「目前使用者」的受信任根憑證，不需要系統管理員權限；會跳出確認視窗，按「是」。匯到 <code>LocalMachine\Root</code> 則是整台機器都信任，先看 <code>certutil -dump</code> 的 Basic Constraints（<code>End Entity</code> 風險小；<code>CA</code> 不要裝）（<a href="#gg-server-git">9.2.2</a> C）。</li>
 <li>只能拿 <code>server.crt</code>，<code>server.key</code> 是私鑰，絕對不能離開 152。</li>
 <li>匯入後，這台電腦上所有 152 的倉庫，以及 Chrome，都會信任它，不必每個倉庫各自關驗證。</li>
 <li>若接著出現 <code>CRYPT_E_NO_REVOCATION_CHECK</code>：自簽憑證沒有撤銷清單可查，可對單一倉庫執行 <code>git config --local http.schannelCheckRevoke false</code>。不建議加 <code>--global</code>，那會讓這台電腦所有 HTTPS 站台都不檢查撤銷。</li>
@@ -2458,7 +2621,7 @@ git pull</code></pre></figure>
 <!-- ============================================================ -->
 <p class="part">D　其他</p>
 <h2 id="faq"><span class="no">10</span>FAQ／疑難排解</h2>
-<p class="lead">每一條都是這台機器實際遇過的狀況，依主題分成六組。先用<a href="#cc-errors">錯誤訊息判讀</a>分出是哪一層的問題，再到對應的組別找。</p>
+<p class="lead">每一條都是這台機器實際遇過的狀況，依主題分成七組。先用<a href="#cc-errors">錯誤訊息判讀</a>分出是哪一層的問題，再到對應的組別找。</p>
 <p>最常用的三句話：逾時找防火牆；連線被拒找服務有沒有在跑；nginx 的 403 找 allow 清單。</p>
 
 <p class="faq-cat" id="faq-conn">連線與防火牆</p>
@@ -2508,6 +2671,11 @@ git pull</code></pre></figure>
 <details><summary>python-dms 服務顯示 Running，但網頁打不開</summary><div class="body"><p>服務 Running 只代表 NSSM 與 run.py 活著。看 <code>logs\dms.err.log</code> 與 <code>dms.out.log</code> 的最後幾十行：常見的是 port 被佔用（訊息含 10048）、.env 沒載入、相依套件缺少。再用 netstat 確認 8000 有沒有在聽。</p></div></details>
 
 <details><summary>剛 clone 的 pyDMS 資料夾跑不起來，或註冊服務時說找不到 .env 或 Python</summary><div class="body"><p>clone 只帶來 git 追蹤的檔案。<code>.env</code>、<code>.venv</code>、<code>var</code>、<code>data</code>、<code>runs</code> 都被 git 忽略，新資料夾沒有。<code>.venv</code> 用 <code>python -m venv .venv</code> 加 <code>pip install -r requirements.txt</code> 重建；<code>.env</code> 要從舊資料夾或備份複製（<a href="#rb-4">5.4</a>、<a href="#rb-7">5.7</a>）。註冊服務前先跑 <code>install_pydms_service.bat check</code>，它會列出缺什麼（<a href="#cf-svc-new">6.5.1</a>）。</p></div></details>
+
+<p class="faq-cat" id="faq-easytasks">EasyTasksSheet</p>
+<details id="faq-easytasks-build"><summary>EasyTasksSheet 的修正已經推上去，152 也 git pull 並重啟了，網站卻沒變</summary><div class="body"><p>前端沒有重新建置。瀏覽器拿到的是 <code>C:\EasyTasksSheet\dist\web</code> 裡建置好的檔案，<code>git pull</code> 只換了原始碼，<code>net stop</code>／<code>net start easytasks</code> 也不會重建，所以服務一直提供舊的建置檔。後端（Python）的修改重啟就生效，前端的不會。</p>
+<p>處理：用系統管理員的 cmd 執行 <code>C:\EasyTasksSheet\deploy\windows\update_easytasks.bat</code>，它會備份、pull、裝套件、<strong>建置前端</strong>、重啟並檢查。確認方法：152 上 <code>dir C:\EasyTasksSheet\dist\web\assets\index-*.js</code> 的檔名，要和機械系電腦 <code>curl.exe -sk https://140.112.180.152/easytasks/ | findstr assets</code> 看到的相同。見 <a href="#m-easytasks">8.4.2</a>；2026-12-01 實際發生過（<a href="#incident-1201">事件紀錄</a>）。</p></div></details>
+<details><summary>開任務後網址變成 /easytasks/easytasks/?task=N，背景顯示「找不到頁面」</summary><div class="body"><p>前端在子路徑部署時的 bug，2026-12-01 已修正（EasyTasksSheet commit <code>0e4c9e2</code>、<code>15af578</code>）。如果還看得到，代表 152 上跑的還是舊的建置檔，照上一條跑 <code>update_easytasks.bat</code>。停在錯誤網址按重新整理永遠是 404，要從 <code>https://140.112.180.152/easytasks/</code> 重新進入。</p></div></details>
 
 <p class="faq-cat" id="faq-gitea">Gitea</p>
 <details><summary>在 152 上開 http://127.0.0.1:3000/ 出現「Frontend is not initialized」</summary><div class="body"><p><code>ROOT_URL</code> 寫的是 <code>…/gitea/</code>，Gitea 產生的所有資源連結都帶 /gitea/ 前綴；直接打根目錄會對不上。這是子路徑部署的必然結果，不是故障。走 <code>https://140.112.180.152/gitea/</code>。</p></div></details>
@@ -2561,6 +2729,7 @@ git config --local http.sslVerify false</code></pre></figure><span class="small"
 <details><summary>nssm get … AppExit 顯示 requires a subparameter</summary><div class="body"><p>查詢 <code>AppExit</code> 要帶子參數：<code>C:\nssm\win64\nssm.exe get nginx AppExit Default</code>。</p></div></details>
 <details><summary>想用規則的 GUID 查防火牆規則，-InstanceID 不能用</summary><div class="body"><p>參數是 <code>-Name</code>：<code>Get-NetFirewallRule -Name "{GUID}"</code>。<code>-DisplayName</code> 則是用畫面上看到的名稱查。</p></div></details>
 <details><summary>PowerShell 的指令貼到 cmd 不能跑（或反過來）</summary><div class="body"><p>兩者語法不同。PowerShell：執行目前資料夾的程式要寫 <code>.\nginx.exe</code>、換行用反引號、變數是 <code>$name</code>。cmd：直接寫 <code>nginx.exe</code>、換行用 <code>^</code>、變數是 <code>%name%</code>。本文件每段指令上方都有標籤，照標籤選視窗。.bat 檔是 cmd 的語法。</p></div></details>
+<details><summary>把 .bat 的內容貼進 PowerShell，出現一堆紅字解析錯誤</summary><div class="body"><p>.bat 是 cmd 的語法，PowerShell 看不懂其中的 <code>%VAR%</code>、<code>if … (</code>、<code>&gt;nul</code> 等寫法。不要複製檔案內容來貼，直接用完整路徑執行檔案，例如 <code>C:\EasyTasksSheet\deploy\windows\update_easytasks.bat</code>；在 PowerShell 或 cmd 裡輸入路徑都可以，執行時由 cmd 解讀。2026-12-01 實際遇過（<a href="#incident-1201">事件紀錄</a>）。</p></div></details>
 <details><summary>不確定備份有沒有在跑</summary><div class="body"><p>沒有。2026-11-17 確認 <code>C:\backup-temp</code> 不存在、沒有備份排程。見 <a href="#m-backup">8.7</a>。</p></div></details>
 
 <!-- ============================================================ -->
@@ -2672,6 +2841,34 @@ git -c credential.helper= pull --ff-only       <span class="c"># 這一次不交
 <li><span class="st st-todo">待辦</span>在 152 的 <code>.env</code> 填好專用帳號，並確認管理頁顯示（第 32 項）。</li>
 <li><span class="st st-na">待補</span>同事 repo 在 pyDMS 網頁上安裝與更新的教學（第 33 項）。</li>
 </ul>
+
+<h3 id="incident-1201">2026-12-01：EasyTasksSheet 開任務跳到「找不到頁面」</h3>
+<p>這一節記錄 2026-12-01 在 152 的 EasyTasksSheet（<code>/easytasks/</code>）發生的事。程式的修正很快就推上去了，但過了一段時間才在 152 上真正生效；後半段的原因比 bug 本身更值得記住。</p>
+<h4>現象</h4>
+<ol class="flow">
+<li>在 EasyTasksSheet 開任何一個任務，網址變成 <code>/easytasks/easytasks/?task=N</code>（前綴出現兩次）。</li>
+<li>背景的頁面顯示「找不到頁面」，但任務的側欄仍然會打開。</li>
+<li>停在這個錯誤網址按重新整理，永遠是 404。</li>
+</ol>
+<h4>原因</h4>
+<div class="tbl"><table>
+<tr><th>現象</th><th>原因</th></tr>
+<tr><td>網址出現兩次 <code>/easytasks</code></td><td>前端的 bug：開任務時，把瀏覽器目前的網址（已經含 <code>/easytasks</code>）交給前端的路由，路由又自己加一次前綴（basename）。開發時程式掛在根目錄 <code>/</code>，沒有前綴，所以一直沒發現；只有像 152 這樣掛在子路徑才會出現</td></tr>
+<tr><td>重新整理一定 404</td><td><code>/easytasks/easytasks/…</code> 本身就是不存在的頁面。要從 <code>https://140.112.180.152/easytasks/</code> 重新進入</td></tr>
+</table></div>
+<h4>修正</h4>
+<p>EasyTasksSheet 的 commit <code>0e4c9e2</code>（子路徑部署時開任務的網址）與 <code>15af578</code>（讓 <code>navigateTo</code> 自動去掉誤傳的前綴，從根本防止同類問題）。</p>
+<h4>為什麼修正推上去之後看起來沒用</h4>
+<p>152 上當時只做了 <code>git pull</code> 與 <code>net stop</code>／<code>net start easytasks</code>，<strong>沒有重新建置前端</strong>。瀏覽器拿到的是 <code>dist\web</code> 裡的建置檔，<code>git pull</code> 不會動它，所以服務一直提供 11/26 建置的 <code>index-v8echpRR.js</code>，等於還是舊版前端。改跑 <code>update_easytasks.bat</code>（含建置）之後，檔名換成 <code>index-LfXEmRLN.js</code>，問題才消失。</p>
+<figure class="cmd"><figcaption><span class="cap"><span class="env env-cmd">152 · cmd（系統管理員）</span>2026-12-01 實際生效的做法</span></figcaption><pre><code>C:\EasyTasksSheet\deploy\windows\update_easytasks.bat</code></pre></figure>
+<p>過程中另外遇到一件事：把 <code>.bat</code> 的內容貼進 PowerShell 視窗執行，只得到一堆解析錯誤（<code>%VAR%</code>、<code>if … (</code>、<code>&gt;nul</code> 都是 cmd 的語法）。<code>.bat</code> 要用完整路徑執行。</p>
+<h4>之後怎麼防</h4>
+<div class="tbl"><table>
+<tr><th>項目</th><th>內容</th><th>狀態</th></tr>
+<tr><td>更新方式</td><td>EasyTasksSheet 一律用 <code>update_easytasks.bat</code> 更新。只 <code>git pull</code> 加重啟，前端的修改不會上線（<a href="#m-easytasks">8.4.2</a>、<a href="#faq-easytasks-build">FAQ</a>）</td><td><span class="st st-done">已完成</span>寫進本書</td></tr>
+<tr><td>確認上線版本</td><td>比對 152 上 <code>dir C:\EasyTasksSheet\dist\web\assets\index-*.js</code> 的檔名，和機械系電腦 <code>curl.exe -sk https://140.112.180.152/easytasks/ | findstr assets</code> 看到的檔名</td><td><span class="st st-done">已完成</span>2026-12-01 用這個方法看到檔名從 <code>index-v8echpRR.js</code> 換成 <code>index-LfXEmRLN.js</code></td></tr>
+<tr><td>2.0 改版之後</td><td>2.0 的前端不需要建置，更新流程會改變。合併時要回來更新本節與 8.4.2</td><td><span class="st st-decide">待決定</span>（<a href="#todo-1201">待辦第 45、46 項</a>）</td></tr>
+</table></div>
 
 <!-- ============================================================ -->
 <h2 id="testenv"><span class="no">12</span>測試環境 <span class="st st-decide">待決定</span></h2>
@@ -2829,8 +3026,27 @@ git -c credential.helper= pull --ff-only       <span class="c"># 這一次不交
 <tr><td>31</td><td><span class="st st-todo">待辦</span></td><td>到 152 確認服務 <code>python-dms</code> 指向 <code>C:\pyDMS</code></td><td><code>.env</code> 要放在服務實際執行的資料夾，專用帳號的設定才會生效</td><td><code>C:\nssm\win64\nssm.exe get python-dms AppDirectory</code>（唯讀）應該印出 <code>C:\pyDMS</code>。和第 25 項是同一件事，查到後兩項一起結</td></tr>
 <tr><td>32</td><td><span class="st st-todo">待辦</span></td><td>在 152 的 <code>.env</code> 填好專用帳號，並確認管理頁顯示</td><td>沒填的話，自動更新與同事 repo 的下載都會卡在登入。152 上是否已經做了 <span class="st st-na">待確認</span></td><td><a href="#gg-deploy-auth">9.2.1</a> 的設定步驟；逐頁教學在<a href="https://claude.ai/artifact/RGnu9AQYTZXveJYmcxqWzM" target="_blank" rel="noopener">重架導覽</a>。做完回來把 <a href="#cf-env">6.4</a> 與 <a href="#ov-status">1 的狀態表</a>的「待確認」改掉</td></tr>
 <tr><td>33</td><td><span class="st st-na">待補</span></td><td>同事 repo（外部專案）在 pyDMS 網頁上安裝與更新的教學</td><td>操作介面還在製作中，這份文件先不寫操作細節</td><td>完成後補進 <a href="#m-plugin">8.4.1</a> 與導覽</td></tr>
+<tr><td>34</td><td><span class="st st-inv">待驗證</span></td><td>子進程模式的 repo 在啟動自動更新時是否拿不到 <code>NDMS_GIT_AUTH_*</code></td><td>讀程式：<code>autoupdate.py</code> 用的 <code>git_env()</code> 不帶 <code>.env</code> 帳密（<a href="#gg-server-git-gap">9.2.2 F</a>）</td><td>在 152 設好帳密後重啟，看啟動更新結果；確認失敗再決定要不要讓它帶（要改程式，先問 PL）</td></tr>
+<tr><td>35</td><td><span class="st st-todo">待辦</span></td><td>Gitea 的 DZLab 開一個 Team：讀取、所有 repo，專用帳號加進去</td><td>新同事 repo 不必每個補權限</td><td>Gitea 網頁，組織設定 › 團隊</td></tr>
+<tr><td>36</td><td><span class="st st-decide">待決定</span></td><td>內部 CA；網頁上管理 git 憑證與健康檢查</td><td>換 server 憑證時不用到處改信任；憑證與 token 快壞時要事先看得到</td><td>只有方向，還沒有設計稿（<a href="#gg-server-git">9.2.2 G</a>）</td></tr>
+<tr><td>37</td><td><span class="st st-todo">待辦</span></td><td>pyDMS 自己的 repo 改用「綁網址的 sslCAInfo」，取代自動寫 local sslVerify false</td><td>驗證保持開啟，也不再印 <code>verification has been disabled</code> 警告</td><td>見 <a href="#gg-server-git">9.2.2 C</a>；不是必要</td></tr>
 </table></div>
 <p>這次的決定同時解決了幾項既有的待辦與待決定，狀態已就地更新，沒有刪除：D2（152 工作副本的 remote）、第 26 項的專用帳號、第 27 項、D14 的「更新方式」那一半、<a href="#rv-decide">第 20 章第 3 題</a>的「更新方式」、<a href="#rv-12">審查第 12 項</a>，以及 <a href="#gg-deploy-auth">9.2.1</a> 的「部署用的認證」。</p>
+
+<h3 id="todo-1201">2026-12-01 新增：EasyTasksSheet</h3>
+<p>EasyTasksSheet 已在 152 上運作（<a href="#ov-urls">1 的對外網址</a>、<a href="#m-easytasks">8.4.2</a>）。這一批是 2026-12-01 還沒查證的事，以及 2.0 改版的前置條件。編號接續上表。</p>
+<div class="tbl"><table>
+<tr><th>#</th><th>狀態</th><th>事項</th><th>為什麼</th><th>怎麼做</th></tr>
+<tr><td>38</td><td><span class="st st-na">待確認</span></td><td>EasyTasksSheet 的每日備份排程「EasyTasksSheet Backup」有沒有註冊；<code>.env</code> 的 <code>BACKUP_DIR</code> 指向哪裡</td><td>目前確定的只有更新前留在 C 槽的備份；範本預設的 <code>BACKUP_DIR</code> 也在專案資料夾裡（C 槽）</td><td><code>schtasks /Query /TN "EasyTasksSheet Backup"</code>；<code>Select-String -Path C:\EasyTasksSheet\.env -Pattern "^BACKUP_(DIR|KEEP)\s*="</code>。沒註冊就照 <code>backup_easytasks.bat</code> 開頭的指令註冊並跑一次；<code>BACKUP_DIR</code> 改到 C 槽以外（<a href="#m-backup-easytasks">8.7</a>）</td></tr>
+<tr><td>39</td><td><span class="st st-na">待確認</span></td><td><code>C:\scripts\services_restarter.bat</code>、<code>services_terminator.bat</code> 有沒有包含 <code>easytasks</code></td><td>沒有的話，「全部重啟／全部停止」會漏掉 EasyTasksSheet</td><td><code>findstr /i easytasks C:\scripts\services_restarter.bat C:\scripts\services_terminator.bat</code>。沒有就各加 <code>net stop easytasks</code>／<code>net start easytasks</code>，並更新 <a href="#ov-scripts">1 的腳本表</a>與 <a href="#files-scripts">17.4</a></td></tr>
+<tr><td>40</td><td><span class="st st-na">待確認</span></td><td><code>C:\nginx\html\jump_page.html</code> 有沒有 EasyTasksSheet 的入口</td><td>根目錄 <code>/</code> 的導覽頁是大家找服務的地方</td><td><code>Select-String -Path C:\nginx\html\jump_page.html -Pattern easytasks</code>。沒有就加一個連到 <code>/easytasks/</code> 的入口（存成 UTF-8 無 BOM）</td></tr>
+<tr><td>41</td><td><span class="st st-na">待確認</span></td><td><code>easytasks</code> 服務用哪個 Windows 帳號執行</td><td>影響它能讀寫哪些資料夾，以及備份位置的權限</td><td><code>C:\nssm\win64\nssm.exe get easytasks ObjectName</code>（唯讀），補進 <a href="#cf-svc">6.5</a></td></tr>
+<tr><td>42</td><td><span class="st st-na">待確認</span></td><td>152 的 nginx.conf 裡 EasyTasksSheet 的兩個 location，是否和 repo 的 <code>nginx-easytasks.conf</code> 逐字相同</td><td><a href="#cf-nginx-easytasks">6.1 下方</a>是依 repo 寫的；<a href="#files-nginx">17.3</a> 的原文是加入之前的版本</td><td><code>cd C:\nginx; .\nginx.exe -T | Select-String -Context 0,16 "location = /easytasks"</code>（唯讀），對照後更新 6.1 與 17.3</td></tr>
+<tr><td>43</td><td><span class="st st-na">待確認</span></td><td>152 上的全域 <code>http.sslCAInfo</code>：和 <a href="#gg-server-git">9.2.2</a> C 第三點「不要設，會讓 GitHub 連不上」不一致（設了之後 GitHub 仍可 pull）</td><td>不知道是哪一邊對；不查清楚，之後有人照 9.2.2 換成 openssl 時可能突然壞掉</td><td>照 <a href="#gg-server-git-1201">9.2.2 H</a> 的唯讀指令查 <code>http.sslBackend</code> 與 <code>http.sslCAInfo</code> 的實際來源，再決定保留或 <code>--unset</code>，並修正 9.2.2</td></tr>
+<tr><td>44</td><td><span class="st st-na">待確認</span></td><td><code>server.crt</code> 已匯入 152 的 <code>LocalMachine\Root</code>；匯入前有沒有確認 Subject Type</td><td>9.2.2 C 要求先確認是 End Entity；是 CA 的話不該裝進 Root</td><td><code>certutil -dump C:\nginx\ssl\server.crt | findstr /C:"Subject Type"</code>（唯讀）</td></tr>
+<tr><td>45</td><td><span class="st st-decide">待決定</span></td><td>EasyTasksSheet 2.0 改版要不要合併：branch <code>claude/pensive-ritchie-la0hex</code>，前端改成不需要 Node.js 的 ES modules</td><td>合併後不必再建置前端，8.4.2 的「只 pull 不會更新前端」問題會消失，但更新流程整個改變</td><td>由負責人決定。合併前先完成第 46 項</td></tr>
+<tr><td>46</td><td><span class="st st-todo">待辦</span>合併前</td><td>2.0 合併前的前置條件：（1）解決 Windows 的大小寫衝突：同一個資料夾裡有 <code>IdleWarning.js</code> 與 <code>idleWarning.js</code>，Windows 不分大小寫，兩個檔案會互相覆蓋，前端無法載入；（2）把子路徑修正（<code>0e4c9e2</code>、<code>15af578</code>）移植到 2.0</td><td>不處理的話，2.0 在 152 上前端會載入失敗，或重現 2026-12-01 的事件</td><td>在 2.0 的 branch 上修正後再合併。合併後 update 流程會改（不再 build），屆時更新本書的 <a href="#m-easytasks">8.4.2</a>、<a href="#incident-1201">第 11 章</a>與 <a href="#ov-paths">1 的路徑表</a></td></tr>
+</table></div>
 
 <h3>待決定</h3>
 <div class="tbl"><table>
@@ -2910,14 +3126,16 @@ git -c credential.helper= pull --ff-only       <span class="c"># 這一次不交
 
 <h3>一、在 152 上</h3>
 <figure class="cmd"><figcaption><span class="cap"><span class="env env-152">152 · PowerShell（系統管理員）</span></span></figcaption><pre><code>ipconfig | findstr "IPv4"                                                           <span class="c"># 0. 確認真的在 152 上：140.112.180.152</span>
-Get-Service gitea, nginx, python-dms | Select-Object Name, Status, StartType        <span class="c"># 1. 三個 Running</span>
-netstat -ano | findstr "LISTENING" | findstr ":80 :443 :3000 :8000"                 <span class="c"># 2. 80、443 是 0.0.0.0；3000、8000 是 127.0.0.1</span>
+Get-Service gitea, nginx, python-dms, easytasks | Select-Object Name, Status, StartType   <span class="c"># 1. 四個 Running</span>
+netstat -ano | findstr "LISTENING" | findstr ":80 :443 :3000 :8000 :8100"           <span class="c"># 2. 80、443 是 0.0.0.0；3000、8000、8100 是 127.0.0.1</span>
 Get-Service mpssvc | Select-Object Status                                           <span class="c"># 3. 防火牆引擎 Running</span>
 Get-NetFirewallProfile | Select-Object Name, Enabled                                <span class="c">#    三個設定檔 True</span>
 curl.exe -k -s -o NUL -w "root  %{http_code}`n" https://140.112.180.152/            <span class="c"># 4. 200</span>
 curl.exe -k -s -o NUL -w "pydms %{http_code}`n" https://140.112.180.152/pydms/login <span class="c">#    200</span>
 curl.exe -k -s -o NUL -w "ver   %{http_code}`n" https://140.112.180.152/pydms/version <span class="c">#  200</span>
 curl.exe -k -s -o NUL -w "gitea %{http_code}`n" https://140.112.180.152/gitea/      <span class="c">#    200</span>
+curl.exe -k -s -o NUL -w "easy  %{http_code}`n" https://140.112.180.152/easytasks/api/health   <span class="c">#    200</span>
+(Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8100/api/health).StatusCode    <span class="c">#    200（EasyTasksSheet 後端直連）</span>
 curl.exe -s -o NUL -w "http  %{http_code}`n" --max-time 8 http://140.112.180.152/   <span class="c">#    301</span>
 curl.exe -k -s -o NUL -w "local %{http_code}`n" https://127.0.0.1/                  <span class="c">#    403（預期）</span>
 cd C:\nginx; .\nginx.exe -t                                                         <span class="c"># 5. syntax is ok／test is successful</span>
@@ -2931,6 +3149,10 @@ curl.exe -k -s -o NUL -w "gitea %{http_code}`n" --max-time 8 https://140.112.180
 curl.exe -s -o NUL -w "http  %{http_code}`n" --max-time 8 http://140.112.180.152/
 curl.exe -s -o NUL -w "3000  %{http_code}`n" --max-time 8 http://140.112.180.152:3000/
 curl.exe -s -o NUL -w "8000  %{http_code}`n" --max-time 8 http://140.112.180.152:8000/
+curl.exe -k -s -o NUL -w "easy  %{http_code}`n" --max-time 8 https://140.112.180.152/easytasks/api/health
+curl.exe -k -s -o NUL -w "easy/ %{http_code}`n" --max-time 8 https://140.112.180.152/easytasks
+curl.exe -s -o NUL -w "8100  %{http_code}`n" --max-time 8 http://140.112.180.152:8100/
+curl.exe -sk https://140.112.180.152/easytasks/ | findstr assets                   <span class="c"># 前端建置檔名，要和 152 上 dist\web\assets 的相同（8.4.2）</span>
 git ls-remote https://&lt;你的帳號&gt;@140.112.180.152/gitea/&lt;擁有者&gt;/&lt;倉庫&gt;.git    <span class="c"># 在已設定好憑證處理的 repo 資料夾內執行；列出分支代表認證與權限都通</span></code></pre></figure>
 
 <h3>三、在校外手機</h3>
@@ -2942,9 +3164,10 @@ git ls-remote https://&lt;你的帳號&gt;@140.112.180.152/gitea/&lt;擁有者&g
 <tr><td rowspan="3">152</td><td>https（用 140.112.180.152）</td><td>200</td><td>200</td></tr>
 <tr><td>https（用 127.0.0.1）</td><td>403</td><td>403</td></tr>
 <tr><td>http</td><td>301</td><td>301</td></tr>
-<tr><td rowspan="3">機械系電腦</td><td>https 的 pydms、gitea</td><td>200</td><td>200</td></tr>
+<tr><td rowspan="4">機械系電腦</td><td>https 的 pydms、gitea、easytasks（<code>/easytasks/api/health</code>）</td><td>200</td><td>200</td></tr>
+<tr><td><code>https://…/easytasks</code>（沒有結尾斜線）</td><td>301</td><td>301</td></tr>
 <tr><td>http</td><td>000（逾時）</td><td>301</td></tr>
-<tr><td>3000、8000</td><td>000（連不上）</td><td>000（連不上）</td></tr>
+<tr><td>3000、8000、8100</td><td>000（連不上）</td><td>000（連不上）</td></tr>
 <tr><td rowspan="2">校外手機</td><td>https</td><td>403 Forbidden</td><td>逾時</td></tr>
 <tr><td>http</td><td>逾時</td><td>逾時</td></tr>
 </table></div>
@@ -2953,8 +3176,10 @@ git ls-remote https://&lt;你的帳號&gt;@140.112.180.152/gitea/&lt;擁有者&g
 <h3 id="appendix">指令速查</h3>
 <div class="tbl"><table>
 <tr><th>要做什麼</th><th>指令（152 · PowerShell 系統管理員）</th></tr>
-<tr><td>三個服務狀態</td><td><code>Get-Service gitea, nginx, python-dms</code></td></tr>
-<tr><td>誰在聽哪個 port</td><td><code>netstat -ano | findstr "LISTENING" | findstr ":80 :443 :3000 :8000"</code></td></tr>
+<tr><td>四個服務狀態</td><td><code>Get-Service gitea, nginx, python-dms, easytasks</code></td></tr>
+<tr><td>誰在聽哪個 port</td><td><code>netstat -ano | findstr "LISTENING" | findstr ":80 :443 :3000 :8000 :8100"</code></td></tr>
+<tr><td>EasyTasksSheet 後端活著嗎</td><td><code>(Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8100/api/health).StatusCode</code>（要 200）</td></tr>
+<tr><td>更新 EasyTasksSheet</td><td><code>C:\EasyTasksSheet\deploy\windows\update_easytasks.bat</code>（不要只 git pull，見 <a href="#m-easytasks">8.4.2</a>）</td></tr>
 <tr><td>PID 是哪支程式</td><td><code>Get-CimInstance Win32_Process -Filter "ProcessId=1234" | Select Name, ExecutablePath</code></td></tr>
 <tr><td>nginx 測語法／重載／看實際設定</td><td><code>.\nginx.exe -t</code>／<code>.\nginx.exe -s reload</code>／<code>.\nginx.exe -T</code></td></tr>
 <tr><td>重啟單一服務</td><td><code>net stop python-dms; net start python-dms</code></td></tr>
@@ -3093,6 +3318,7 @@ PASSWORD_HASH_ALGO = pbkdf2
 JWT_SECRET = &lt;保密：從舊機的 app.ini 複製，或讓 Gitea 重新產生&gt;</code></pre></figure>
 <h3 id="files-nginx">17.3　nginx：nginx.conf</h3>
 <p>放在 <code>C:\nginx\conf\nginx.conf</code>，UTF-8。這是 152 上目前生效的原文，連同當初寫的註解。<strong>其中 Gitea location 的註解「這是 Gitea 官方標準做法」不正確</strong>：官方的子路徑寫法不是這樣（見<a href="#nginx-next">nginx 改版</a>）。保留它是為了讓文件與機器一致，不是推薦。逐行意義與「建議的目標版本」見 <a href="#cf-nginx">6.1</a>。存好後執行 <code>.\nginx.exe -t</code> 確認語法。</p>
+<p class="small">2026-12-01 起，152 的 nginx.conf 在 443 區塊多了 EasyTasksSheet 的兩個 location（<a href="#cf-nginx-easytasks">6.1 下方</a>）。下面的原文是加入之前取得的版本，尚未更新 <span class="st st-na">待補</span>（<a href="#todo-1201">待辦第 42 項</a>）。</p>
 <figure class="cmd"><figcaption><span class="cap"><span class="env env-152">152 · 存成 C:\nginx\conf\nginx.conf</span>152 上的原文，含原本的註解</span></figcaption><pre><code>worker_processes  1;
 
 events {
@@ -4104,7 +4330,7 @@ Select-String -Path C:\New-NTU-Data-Management-System\.env -Pattern '^\s*#' | Se
 
 <div class="footer">
 <p>依據：2026 年 8 月起在 152 上實際操作與驗證的輸出、使用者提供的原始設定檔與五支腳本，以及 2026-11-17 的唯讀檢查。標為「建議」「未驗證」的內容尚未在 152 上實作。文件與機器不一致時，以機器為準，並回來修正文件。</p>
-<p>最後整理 2026-11-25（第 8 版）。本文件不含任何密碼、token 或金鑰。</p>
+<p>最後整理 2026-12-01（第 10 版）。本文件不含任何密碼、token 或金鑰。</p>
 </div>
 </main>
 </div>
@@ -4141,5 +4367,88 @@ Select-String -Path C:\New-NTU-Data-Management-System\.env -Pattern '^\s*#' | Se
 })();
 </script>
 
+<style>
+  .dochist-btn {
+    position: fixed; top: 12px; right: 12px; z-index: 9999;
+    width: 30px; height: 30px; border-radius: 50%;
+    border: 1px solid rgba(127,127,127,.45);
+    background: rgba(127,127,127,.12); color: inherit;
+    font: 14px/1 system-ui, sans-serif; cursor: pointer;
+    opacity: .35; transition: opacity .15s;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .dochist-btn:hover, .dochist-btn:focus-visible, .dochist-btn[aria-expanded="true"] { opacity: 1; outline: none; }
+  .dochist-btn:focus-visible { box-shadow: 0 0 0 2px rgba(10,107,119,.6); }
+  .dochist-panel {
+    position: fixed; top: 50px; right: 12px; z-index: 9999;
+    width: min(560px, calc(100vw - 24px)); max-height: min(70vh, 520px); overflow: auto;
+    background: #fff; color: #1d2730; border: 1px solid #d8dee3; border-radius: 10px;
+    box-shadow: 0 8px 28px rgba(0,0,0,.18);
+    font: 13px/1.5 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+  }
+  .dochist-panel[hidden] { display: none; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .dochist-panel { background:#161f26; color:#e6edf1; border-color:#283640; box-shadow:0 8px 28px rgba(0,0,0,.6); }
+  }
+  :root[data-theme="dark"] .dochist-panel { background:#161f26; color:#e6edf1; border-color:#283640; box-shadow:0 8px 28px rgba(0,0,0,.6); }
+  .dochist-head { padding: 10px 12px 8px; border-bottom: 1px solid rgba(127,127,127,.3); display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; }
+  .dochist-head b { font-size: 13px; }
+  .dochist-head code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; opacity: .8; overflow-wrap: anywhere; }
+  .dochist-panel table { width: 100%; border-collapse: collapse; }
+  .dochist-panel th, .dochist-panel td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid rgba(127,127,127,.22); }
+  .dochist-panel th { font-weight: 500; font-size: 11.5px; letter-spacing: .04em; opacity: .7; white-space: nowrap; }
+  .dochist-panel td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .dochist-panel tr:last-child td { border-bottom: 0; }
+  .dochist-empty { padding: 14px 12px; opacity: .7; }
+</style>
+<button class="dochist-btn" id="dochist-btn" type="button" aria-label="修改紀錄" title="修改紀錄" aria-expanded="false" aria-controls="dochist-panel" hidden>ⓘ</button>
+<div class="dochist-panel" id="dochist-panel" role="dialog" aria-label="修改紀錄" hidden></div>
+<script type="application/json" id="doc-history">
+{
+  "project": "152 Server 交接書",
+  "source": "docs/pl/server-152-handoff.html",
+  "registry": "docs/document-registry.md",
+  "entries": [
+    {"at": "2026-12-01", "project": "EasyTasksSheet · main", "who": "交接 subagent", "what": "第 10 版：EasyTasksSheet 在 152 上線（/easytasks/、127.0.0.1:8100、NSSM easytasks）寫進總覽、架構、埠、路徑、服務、健康檢查、驗證；新增 8.4.2 更新 EasyTasksSheet、11 章 2026-12-01 事件、9.2.2 H（全域 sslCAInfo 與 C 不一致）、FAQ、待辦 38～46"},
+    {"at": "2026-11-30", "project": "New-NTU-Data-Management-System · feat/extrepo-phase2", "who": "交接 subagent", "what": "第 9 版：新增 9.2.2 server 從 Gitea 拉程式的登入與憑證（.env、CA_BUNDLE、schannel、會壞的清單、慣例、子進程缺口）；待辦 34～37；首次補 history 按鈕"}
+  ]
+}
+</script>
+<script>
+(function () {
+  var btn = document.getElementById('dochist-btn');
+  var panel = document.getElementById('dochist-panel');
+  var raw = document.getElementById('doc-history');
+  if (!btn || !panel || !raw) return;
+  var data;
+  try { data = JSON.parse(raw.textContent || '{}'); } catch (e) { data = {}; }
+  var entries = Array.isArray(data.entries) ? data.entries : [];
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+  var html = '<div class="dochist-head"><b>' + esc(data.project || '（未標專案）') + '</b>' +
+             (data.source ? '<code>' + esc(data.source) + '</code>' : '') +
+             (data.registry ? '<code style="opacity:.6">登記簿 ' + esc(data.registry) + '</code>' : '') + '</div>';
+  if (!entries.length) {
+    html += '<div class="dochist-empty">還沒有修改紀錄。</div>';
+  } else {
+    html += '<table><thead><tr><th>時間</th><th>專案／分支</th><th>誰</th><th>改了什麼</th></tr></thead><tbody>';
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i] || {};
+      html += '<tr><td>' + esc(e.at) + '</td><td>' + esc(e.project) + '</td><td>' + esc(e.who) + '</td><td>' + esc(e.what) + '</td></tr>';
+    }
+    html += '</tbody></table>';
+  }
+  panel.innerHTML = html;
+  btn.hidden = false;
+  btn.title = '修改紀錄（' + entries.length + ' 筆' + (entries[0] && entries[0].at ? '，最近 ' + entries[0].at : '') + '）';
+
+  function open() { panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); }
+  function close() { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+  btn.addEventListener('click', function () { panel.hidden ? open() : close(); });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !panel.hidden) { close(); btn.focus(); } });
+  document.addEventListener('click', function (ev) { if (!panel.hidden && !panel.contains(ev.target) && ev.target !== btn) close(); });
+})();
+</script>
 
 </body></html>

@@ -22,7 +22,12 @@ TasksSheets 是給實驗室內部用的多人任務 / 專案管理網站。本�
 
 ## 1. 專案現況與功能清單
 
-第六輪功能（見 PROGRESS.md「第六輪」）已合併到整合分支 `integration/wave6`（已包含 `main`），審查修正後將 ff-only 合併回 `main`，等使用者驗收。後端為 Python（FastAPI + uvicorn + SQLite），前端為 React + Vite。測試數量以 `npm run check` 實跑結果為準（見[第 10 節](#10-測試如何跑)）。
+**2026-12-01 現況。**正式環境是實驗室 152 server（Windows + nginx + NSSM，網址 `https://140.112.180.152/easytasks/`），跑的是 `main`（`15af578`）。部署、更新與排錯全部看 [DEPLOY-152.md](DEPLOY-152.md)；152 整台機器（Gitea、pyDMS、nginx、EasyTasksSheet）的交接書是 artifact「152 Server 交接書」（`artifacts/152-handoff.html` 為本機鏡像）。
+
+- **更新 152 一定要跑 `deploy\windows\update_easytasks.bat`。**只 `git pull` 加重啟服務不會換掉前端（前端是建置產物 `dist\web`）。2026-12-01 就因此以為修正沒生效。
+- **分支：**修正直接 commit 到 `main` 再 push，152 從 `main` 拉。遠端只剩 `claude/pensive-ritchie-la0hex`（2.0 改版，尚未合併，見[第 12 節](#12-待使用者決策)第 8 項）；`claude/bold-gates-83jv6n` 內容已全部在 `main`，2026-12-01 刪除。
+
+後端為 Python（FastAPI + uvicorn + SQLite），前端為 React + Vite。測試數量以 `npm run check` 實跑結果為準（見[第 10 節](#10-測試如何跑)）。
 
 | 頁面（路由）                          | 功能                                                                                                                 |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -223,6 +228,7 @@ npx prettier --check .
 2. Git Bash 跑 vitest 會失敗，請用 PowerShell；`npm ci` 要加 `--ignore-scripts`。
 3. 僅支援單一 worker；SQLite 不可放網路磁碟；權限覆寫與同步速率限制快取都是單一行程設計。
 4. E2E 在 Windows 偶見 `ConnectionResetError [WinError 10054]` 訊息，不影響結果（未重驗）。
+4a. **子路徑部署的 bug 在本機看不到**（本機掛在根目錄）。2026-12-01 的「開任務跳到 `/easytasks/easytasks/` 找不到頁面」就是這樣漏掉的（`0e4c9e2`、`15af578` 修正）。改到網址或導頁的程式，要用 `BASE_PATH=/easytasks` 建置並實際點過；E2E 目前沒有子路徑的組合。
 
 **行為**
 
@@ -258,9 +264,13 @@ npx prettier --check .
 2. **後端強制改密碼**：是否在 server 端於改密碼前封鎖其他 API（目前僅前端導向，見問題 5）。
 3. **預設管理員帳密設定方式**：目前是 `admin` / `password`（或 `.env` 覆寫）加首次強制重設；是否改為首次啟動互動設定或隨機密碼。
 4. **本機資料如何搬到 server**：整包搬或 JSON 合併（見 [MOVE-TO-SERVER.md](MOVE-TO-SERVER.md)）。
-5. **正式環境形態**：Linux + systemd + Caddy 或 Docker；憑證用 `tls internal`、校方憑證或 Let's Encrypt。
+5. ~~**正式環境形態**~~：已定案為 152 Windows server（nginx + NSSM），見 [DEPLOY-152.md](DEPLOY-152.md)。Linux 部署檔留在 `deploy/linux/` 備用。
 6. **備份異地**：`BACKUP_DIR` 放哪裡、是否 rsync 到 NAS。
 7. **是否開啟選用功能**：GitHub 連動（`GITHUB_TOKEN`）、各人電腦 worktree 回報（`WORKTREE_REPORT_TOKEN`）、網頁掃描本機專案（`WORKTREE_SCAN_ROOTS`）。
+8. **2.0 改版要不要、何時合併**（分支 `claude/pensive-ritchie-la0hex`，2026-11-26，前端改成不需 Node 的 Preact ES modules，由後端直接提供 `web/`）。依它自己的施工表 0～5 階段已完成，但 2026-12-01 檢查發現**現在合進 `main` 會讓 152 壞掉**，合併前必須先處理：
+   1. **Windows 大小寫衝突**：`web/static/js/lib/` 同時有 `IdleWarning.js`（元件）與 `idleWarning.js`（工具函式），Windows 不分大小寫，checkout 時互相覆蓋，前端載入失敗（本機 `server/tests/test_web_modules.py` 因此失敗）。其中一個要改名。
+   2. **子路徑 bug 一樣在 2.0 裡**（從舊 TS 機械轉換過來）：`web/static/js/lib/openTask.js`、`features/tasks/drawerNav.js` 的 `url.pathname + url.search` 要改成 `stripBase(url.pathname) + url.search`；`lib/base.js` 加 `toRoutePath()`，`lib/navigation.js` 的 `navigateTo` 先過 `toRoutePath()`（與 `main` 的 `15af578` 相同）。
+   3. **152 的更新流程會改**：2.0 的 `update_easytasks.bat` 不再建置前端。合併後要先在 152 以外的 Windows 機器跑過 `update` 與子路徑實測，並更新 DEPLOY-152.md 與 152 交接書。
 
 「本週完成」已改為 `completed_at` 精確算法，不再是待決策。
 

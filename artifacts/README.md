@@ -7,4 +7,3 @@
 | ---- | ---- |
 | `152-handoff.html` | 152 Server 交接書 https://claude.ai/artifact/EYxAdfmi7Dd3C7Y35hcxEa |
 | `152-rebuild-guide.html` | 152 重架導覽 https://claude.ai/artifact/RGnu9AQYTZXveJYmcxqWzM（由 installer 專案的 `guide_build/build.py` 產生：要改請改那邊的 `steps.py`，不要改這份） |
-| `152-handoff.PENDING-easytasks.md` | 尚未套用到交接書的修改（加入 EasyTasksSheet） |

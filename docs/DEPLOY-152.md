@@ -112,9 +112,15 @@ net start easytasks
 
 ## 日常
 
+> **更新一定要跑 `update_easytasks.bat`。只做 `git pull` 加 `net stop`／`net start easytasks` 不會生效。**
+> 瀏覽器拿到的是 `dist\web` 裡建置好的檔案，只有重新建置（腳本第 4 步的 `npm run build`）才會換成新程式；
+> 不建置的話，服務重啟後還是提供舊的前端（2026-12-01 就因此以為修正無效，見下方「錯誤判讀」）。
+> `.bat` 請直接輸入路徑執行（cmd 或 PowerShell 都可以）；**不要把 `.bat` 的內容貼進 PowerShell**，語法不同，只會一路報錯。
+
 | 要做的事 | 指令 |
 | -------- | ---- |
-| 更新程式 | `C:\EasyTasksSheet\deploy\windows\update_easytasks.bat` |
+| 更新程式 | `C:\EasyTasksSheet\deploy\windows\update_easytasks.bat`（要跑到 `[OK] Update done`；中途任何一步失敗都不會重啟，舊版會繼續跑） |
+| 確認線上是哪一版 | 152：`dir C:\EasyTasksSheet\dist\web\assets\index-*.js`；校內電腦：`curl.exe -sk https://140.112.180.152/easytasks/ \| findstr assets`。兩邊的 js 檔名要一樣（每次建置都會換名字）。程式碼版本看 `git log -1 --oneline` |
 | 重啟     | `net stop easytasks` → `net start easytasks` |
 | 看 log   | `powershell Get-Content C:\EasyTasksSheet\logs\easytasks.err.log -Tail 50 -Encoding UTF8` |
 | 健康檢查 | `powershell (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8100/api/health).Content` → `{"ok":true,...}` |
@@ -129,6 +135,9 @@ net start easytasks
 | nginx 錯誤頁「An error occurred」（502） | 服務沒在跑或一直當掉 | `sc query easytasks`；看 `easytasks.err.log` |
 | 服務狀態 `Paused`，log 有 `bind on address ('127.0.0.1', 3000)` | 沒有 `.env`（或 `PORT` 不是 8100），撞到 Gitea 的 3000 | `net stop easytasks` → 跑 `setup_easytasks.bat` 建 `.env` → `net start easytasks` |
 | `/easytasks/` 空白頁，主控台 404 `/assets/...` | 前端沒建置，或建置時 `BASE_PATH` 不是 `/easytasks` | 確認 `.env` 後重跑 `setup_easytasks.bat`；後端啟動時也會在 log 印警告 |
+| 修正已經 push、152 也 `git pull` 了，畫面行為卻沒變 | 只拉了程式碼、沒有重新建置前端，服務仍提供舊的 `dist\web` | 跑 `update_easytasks.bat`，再用上方「確認線上是哪一版」比對 js 檔名 |
+| 開任務後網址變成 `/easytasks/easytasks/?task=…`，畫面「找不到頁面」 | 2026-12-01 以前的前端 bug：開任務時把含前綴的瀏覽器網址交給 router，router 又加一次前綴。`0e4c9e2`、`15af578` 修正 | 更新到 `15af578` 之後的版本。錯誤網址本身重新整理永遠是 404，要從 `/easytasks/` 重新進入 |
+| 建置時出現 `NODE_ENV=production is not supported in the .env file` | Vite 的提醒：`.env` 的 `NODE_ENV` 是給後端用的 | 可忽略，建置結果正確 |
 | 建置時「下載 Node.js 失敗」 | 連不到 nodejs.org | 手動安裝 Node.js 22 LTS 後重開 cmd 再跑 |
 | 登入後馬上被登出／修改都 403 | `APP_ORIGIN` 與瀏覽器網址不同 | `.env` 的 `APP_ORIGIN=https://140.112.180.152`（沒有結尾斜線、沒有路徑） |
 | 畫面不會即時更新（要重整才看到） | nginx 緩衝了 SSE | `location /easytasks/` 要有 `proxy_buffering off;` |
@@ -145,3 +154,5 @@ net start easytasks
 - nginx 用結尾斜線的 `proxy_pass` 去掉前綴；後端另有 `StripBasePath`（`server/app/app.py`），直接連 `http://127.0.0.1:8100/easytasks/` 也能用。
 - cookie 的 `Path=/easytasks`，不會和同網域的 Gitea、pyDMS 的 cookie 互相干擾。
 - 本機開發不用 `.env` 也能跑（預設 `127.0.0.1:3000`、根目錄），152 則一定要有。
+- 前端交給 router 的一律是「路由路徑」（不含 `/easytasks`）。從瀏覽器網址組路徑時先用 `stripBase()`（`src/web/lib/base.ts`）；`navigateTo()` 收到含前綴的路徑會自動去掉（`toRoutePath()`），避免變成 `/easytasks/easytasks/...`。
+- 本機開發掛在根目錄，子路徑的 bug 在本機看不到。改到網址或導頁的程式時，要用 `BASE_PATH=/easytasks` 建置後實際點一次；`src/web/lib/base.test.ts`、`openTask.test.ts` 有子路徑的單元測試。
