@@ -10,6 +10,19 @@ useDataHygiene();
 test.describe.configure({ mode: 'serial' });
 
 const SYNC = { timeout: 8_000 };
+// 截圖：設定 SHOTS_DIR 時輸出 1440 / 768 兩種寬度（docs/design/ui-polish.md §8）
+const shots = process.env.SHOTS_DIR;
+
+async function shoot(page: Page, name: string) {
+  if (!shots) return;
+  for (const width of [1440, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `${shots}/${name}-${width}.png` });
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+}
 type ApiTask = { id: number; title: string };
 
 async function openAs(browser: Browser, user: E2EUser, path: string) {
@@ -78,6 +91,8 @@ test('單一任務規則：B 完成 → A 審查自動完成，雙方畫面即�
   await expect(drawer(a.page).locator('.tl-rt-notice')).toContainText('自動化', SYNC);
   await expect(ruleRow).toContainText('成功', SYNC);
 
+  await shoot(a.page, 'automations-drawer');
+
   // 活動歷史：自動化的紀錄有「自動化」標記
   await drawer(a.page).getByRole('button', { name: '活動歷史' }).click();
   const autoEntry = drawer(a.page).locator('.aud-history-item', { hasText: '自動化「' }).first();
@@ -97,6 +112,7 @@ test('單一任務規則：B 完成 → A 審查自動完成，雙方畫面即�
   const pageRule = a.page.locator(`[data-rule-id="${ruleId}"]`);
   await expect(pageRule).toContainText(`當「${work.title}」變成完成，就把「${review.title}」設為「完成」`);
   await expect(a.page.getByTestId('auto-run').first()).toBeVisible();
+  await shoot(a.page, 'automations-page');
 
   // ── 全域規則：用對話框建立「任何任務變成完成時留言」→ 完成 C → C 的討論區出現自動化的系統訊息 ──
   await a.page.getByRole('button', { name: '新增全域規則' }).click();
@@ -109,6 +125,7 @@ test('單一任務規則：B 完成 → A 審查自動完成，雙方畫面即�
     '當任何任務變成完成，就在該任務的討論區留言「{task} 完成了，辛苦了」',
   );
   await dlg.getByLabel('名稱').fill(`${P} 完成通知`);
+  await shoot(a.page, 'automations-editor');
   await dlg.getByRole('button', { name: '建立規則' }).click();
   await expect(dlg).toBeHidden();
   const globalRule = a.page.getByTestId('auto-rule').filter({ hasText: `${P} 完成通知` });

@@ -48,7 +48,8 @@
     color: var(--color-text-tertiary);
   }
   .auto-all-link {
-    display: inline-block;
+    display: block;
+    width: fit-content;
     margin-top: var(--space-2);
     font-size: var(--text-xs);
   }
@@ -375,6 +376,12 @@
   .auto-empty {
     margin: 0;
     font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+  /* 載入失敗等必讀訊息不用輔助色（docs/design/ui-polish.md §8） */
+  .auto-alert {
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
   }
 
   /* ── 自動化標示（抽屜頁尾、討論區系統訊息、活動歷史）── */

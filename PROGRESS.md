@@ -159,3 +159,19 @@ fable 三方審查與修正：
 驗收數字（實測，已併入 `main` 的日期選擇器後重跑）：`npm run check` 全過（lint、typecheck、vitest 486 / 42 檔、pytest 771、build）；`E2E_PORT=4012 npx playwright test` 99/99（retries 0、無 skip）。
 
 已知限制：Windows 10 的微軟正黑體沒有 500 字重，500 與 400 看起來相同（600 正常）；層級主要靠字級與顏色，不只靠 500。這一輪沒有做深色主題（設計規格本來就只有淺色）。
+
+## 自動化規則（2026-12-01，分支 `claude/automations`）
+
+使用者需求：像 GitHub Actions / Notion 自動化，「某件事發生時自動做另一件事」；要直覺、不是寫程式。分全域規則與單一任務規則（例：A 是審查、B 在做，B 完成時 A 自動完成）。規格見 [docs/design/automations.md](docs/design/automations.md)。
+
+做了什麼：
+1. **規則**＝觸發（狀態從 X 變 Y／變成完成、被指派、建立任務）＋條件（全域規則：專案、負責人、優先度、標籤）＋動作（改狀態、改負責人、在討論區留系統訊息），介面組成一句話預覽。
+2. **任務詳情「自動化」區**：一鍵「當其他任務完成時，自動完成本任務」（選任務即建立）、規則列表（停用 / 編輯 / 執行紀錄 / 刪除）、其他任務中牽動本任務的規則。**自動化頁 `/automations`**（側欄「自動化」）：全域規則（新 capability `automations.manage`，預設管理者以上）、所有任務的規則、最近執行紀錄。
+3. **引擎**（`server/app/automations.py`）：任務 API 同一個 transaction 內執行、每條規則 SAVEPOINT（失敗整條撤回、不影響使用者操作）；循環保護（同連鎖同規則×任務×事件一次、深度 5、每連鎖 50 次）；執行紀錄每條規則保留 50 筆。
+4. **看得出是自動化做的**：稽核 `source = automation`（可還原）、活動歷史 ⚡ 與「自動化」徽章、詳情頁尾「由 自動化「規則」更新」、他人變更提示條、討論區系統訊息。變更流水 actor 為空，所有分頁（含觸發者）即時更新。
+5. **擴充點**：動作類型註冊表（後端 `ActionHandler` + `register_action()`、`ActionContext.after_commit()` 給 Email / webhook；前端 `actions.ts` 的 `ACTION_DEFS` + `ActionEditors.tsx` / `editorRegistry.ts`），見設計文件 §12。
+6. migration `0021_automations`（`automation_rules`、`automation_runs`、`tasks.auto_*`、`task_comments.system_label`）。規則不隨 JSON 匯出 / sync-push；取代全部匯入時清除；匯入 / 同步不觸發規則。
+
+驗收數字（實測，已併入 `main` 的日期選擇器與 UI 精修後重跑）：`npm run check` 全過（lint、typecheck、vitest 501 / 43 檔、pytest 796（新增 `test_automations.py` 20 個）、build）；`E2E_PORT=4011 npx playwright test` 100/100（retries 0、無 skip；新增 `automations.spec.ts`，設 `SHOTS_DIR` 可輸出 1440 / 768 截圖）。
+
+已知限制 / 後續：沒有「到期日到達 / 逾期」觸發（需背景排程，設計文件 §13 有擴充方式）；復原（Ctrl+Z）不回溯自動化的改動；狀態「改移並刪除」、稽核還原、匯入、同步不觸發規則。

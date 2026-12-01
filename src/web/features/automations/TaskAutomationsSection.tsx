@@ -61,7 +61,7 @@ export function TaskAutomationsSection({ task }: { task: Task }) {
           <Skeleton height={14} width="60%" />
         </div>
       ) : q.isError && !q.data ? (
-        <div className="auto-muted" role="alert">
+        <div className="auto-alert" role="alert">
           無法載入自動化規則：{errorMessage(q.error)}{' '}
           <button type="button" className="auto-linkbtn" onClick={() => void q.refetch()}>
             重試
