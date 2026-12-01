@@ -46,6 +46,7 @@ TasksSheets 是給實驗室內部用的多人任務 / 專案管理網站。本�
 | 自動化 `/automations`                 | 「某件事發生時自動做另一件事」：觸發（狀態改變 / 被指派 / 建立任務）→ 條件 → 動作（改狀態、改負責人、討論區系統訊息）。單一任務規則在詳情「自動化」區（一鍵「當其他任務完成時，自動完成本任務」）；全域規則需 `automations.manage`；循環保護、執行紀錄、自動化標示（[design/automations.md](design/automations.md)，0021） |
 | 稽核紀錄 `/admin/audit`               | 重要改動的前後內容與一鍵還原（`audit.view` / `audit.revert`，含衝突保護）；任務詳情底部「活動歷史」（[audit-log.md](design/audit-log.md)） |
 | 全站                                  | 即時同步（SSE）、在線感知（頂欄雲朵頭像）、登入逾時與鎖定                                                            |
+| 全站日期選擇 / 到期日顏色             | 所有日期欄位共用 `ui/DatePicker`（可打「明天」「下週五」「+3」、快捷選項、週一起始月曆、鍵盤操作、開始 / 到期區間標示）；到期日在清單、看板、抽屜、個人清單、甘特、總覽統一標色：逾期＝overdue 色、今天到期＝warning 色、已完成不標（`ui/DueDate`、`lib/dates.ts`，[design/date-picker.md](design/date-picker.md)） |
 | 全站復原 / 重做                       | `Ctrl+Z` / `Ctrl+Shift+Z`（頂欄按鈕）：任務編輯 / 拖曳 / 新增 / 刪除、個人待辦、回饋新增；純記憶體（[design/undo.md](design/undo.md)） |
 
 ## 2. 技術架構與目錄地圖
@@ -76,7 +77,8 @@ src/
   shared/                前端用的 zod schema 與型別（permissions.ts 名稱表須與後端一致）
   web/features/<功能>/   每個頁面一個資料夾（頁面元件、api.ts、model.ts + model.test.ts、css）
   web/shell/             外殼：AppShell、導覽、Header、RequireAuth
-  web/lib/               auth、sync（SSE）、permissions（useCan）
+  web/lib/               auth、sync（SSE）、permissions（useCan）、dates（純日期運算 / 解析 / 到期語意）
+  web/ui/                共用元件（Button、Input、Dialog、DatePicker、DueDate…）；日期輸入一律用 DateInput / DatePanel
 deploy/                  Caddyfile、systemd、Dockerfile、docker-compose（皆未實測）
 tests/e2e/               Playwright；tests/helpers/e2eUsers.ts 固定帳號
 docs/                    規格與說明；docs/design/ 為各頁面介面規格
@@ -307,4 +309,5 @@ npx prettier --check .
 | [core-interfaces.md](core-interfaces.md)         | 核心介面                                     |
 | [design/](design)                                | 各頁面介面規格                               |
 | [design/task-discussion.md](design/task-discussion.md) | 任務討論區、捲軸設計與描述鎖定        |
+| [design/date-picker.md](design/date-picker.md)  | 共用日期選擇器、文字解析、到期日語意顏色     |
 | `../PROGRESS.md`、`../PLAN.md`                   | 進度與原始規劃（PLAN 內的 TS 後端為歷史紀錄） |

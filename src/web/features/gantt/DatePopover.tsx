@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Task } from '../../../shared/tasks.ts';
-import { Button, Field, Input } from '../../ui/index.ts';
+import { Button, DateInput, Field } from '../../ui/index.ts';
 
 export type DatePopoverState = { task: Task; anchor: DOMRect };
 
@@ -69,16 +69,27 @@ export function DatePopover({
         }}
       >
         <Field label="開始日">
-          <Input
+          <DateInput
             ref={firstRef}
-            type="date"
             size="sm"
+            today={today}
             value={start}
-            onChange={(e) => setStart(e.target.value)}
+            onChange={setStart}
+            max={due || undefined}
+            rangeStart={start || undefined}
+            rangeEnd={due || undefined}
           />
         </Field>
         <Field label="到期日" error={invalid ? '到期日不可早於開始日' : undefined}>
-          <Input type="date" size="sm" value={due} onChange={(e) => setDue(e.target.value)} />
+          <DateInput
+            size="sm"
+            today={today}
+            value={due}
+            onChange={setDue}
+            min={start || undefined}
+            rangeStart={start || undefined}
+            rangeEnd={due || undefined}
+          />
         </Field>
         <div className="gantt-popover-actions">
           <Button variant="ghost" size="sm" onClick={onClose}>

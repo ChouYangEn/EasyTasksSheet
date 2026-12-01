@@ -49,6 +49,8 @@ export function Popover({
       if (left + w > window.innerWidth - 16) left = Math.max(16, window.innerWidth - 16 - w);
       let top = r.bottom + 4;
       if (top + h > window.innerHeight - 8 && r.top - 4 - h > 8) top = r.top - 4 - h;
+      // 上下都放不下（例如列在畫面下緣、面板較高的日期選擇）：貼齊視窗內，不讓下半部跑出畫面外
+      else if (top + h > window.innerHeight - 8) top = Math.max(8, window.innerHeight - 8 - h);
       setPos((p) => (p && p.top === top && p.left === left ? p : { top, left }));
     };
     place();

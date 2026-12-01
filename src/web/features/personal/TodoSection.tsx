@@ -32,6 +32,7 @@ import {
   Input,
   Spinner,
   UpdatedAt,
+  DueDate,
 } from '../../ui/index.ts';
 import {
   useClearDoneTodos,
@@ -172,9 +173,12 @@ function TodoRowContent({
           onChange={(status) => save({ status })}
         />
         {due && (
-          <span className={`pl-todo-due${due.overdue ? ' is-overdue' : ''}`} title="到期日">
-            {due.text}
-          </span>
+          <DueDate
+            date={item.dueDate}
+            done={item.status === 'done' || item.status === 'cancelled'}
+            text={due.text}
+            className="pl-todo-due"
+          />
         )}
         <span className="pl-todo-updated">
           <UpdatedAt at={item.updatedAt} />
