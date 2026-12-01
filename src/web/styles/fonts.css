@@ -1,0 +1,19 @@
+/*
+ * 隨站附帶的英數字型 Inter（可變字重 100–900，SIL OFL 1.1，授權見 assets/fonts/Inter-OFL.txt）。
+ *
+ * - 不連外：字型檔跟著前端一起建置，152 等沒有對外網路的環境也能用；路徑由 Vite 依 BASE_PATH 改寫。
+ * - unicode-range 只列基本拉丁字元（英數、ASCII 標點、帶重音字母、連接號 –、減號 −）。
+ *   「…」「—」「·」「“ ”」等在中文裡也會用到的標點**刻意不列**，仍交給中文字型，避免刪節號掉到基線、破折號變短。
+ * - 空白字元（U+0020）也**刻意不列**：瀏覽器以「第一個含空白的字型」當主要字型，文字被截斷時的刪節號、
+ *   未指定行高時的行高都跟著它走。不列空白 → 主要字型仍是中文字型，截斷處維持中文慣用的置中「⋯」，
+ *   既有版面的行高也不會因為換字型而位移。
+ * - 載入前先用後備字型顯示（swap），不會出現看不到字的空檔。
+ */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../assets/fonts/inter-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0021-007E, U+00A1-00B6, U+00B8-00FF, U+0131, U+0152-0153, U+2013, U+2212;
+}
