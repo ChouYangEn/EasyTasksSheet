@@ -15,6 +15,7 @@ export const CAPABILITIES = {
   'profile.edit': 'user',
   'audit.view_task_history': 'user',
   'comments.write': 'user',
+  'insights.view': 'user',
   // manager（danger-command）
   'audit.view': 'manager',
   'audit.revert': 'manager',

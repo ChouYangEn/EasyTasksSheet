@@ -15,6 +15,8 @@
   否則預計完成 = 預計開始。
   任一前置無法推算 → unknownBlockerDate=True，本身也無法推算（不顯示延後天數）。
 - delayDays = max(0, 預計完成 − 原到期日)；無到期日或無法推算 → None。
+- scheduleConflict：被擋住且 bound 可推算時，bound > 原定開始（開始日，無則到期日）；其餘 False
+  （docs/design/admin-oversight.md §4.1；有到期日時等同 delayDays > 0，多涵蓋「只有開始日」的任務）。
 """
 
 from __future__ import annotations
@@ -72,6 +74,8 @@ class Projection:
     projected_end: str | None = None
     delay_days: int | None = None
     unknown_blocker_date: bool = False
+    #: 時程衝突：前置任務推算出的最早可開始日晚於本任務原定開始日（見模組說明）
+    schedule_conflict: bool = False
     #: 決定本任務預計開始日的前置任務（bound 最大者；推算臨界路徑用）
     driver: int | None = None
     blocker_ids: list[int] = field(default_factory=list)
@@ -85,6 +89,7 @@ class Projection:
             "projectedEnd": self.projected_end,
             "delayDays": self.delay_days,
             "unknownBlockerDate": self.unknown_blocker_date,
+            "scheduleConflict": self.schedule_conflict,
         }
 
 
@@ -277,6 +282,8 @@ def compute_projections(tasks: dict[int, TaskInfo], edges: Iterable[Edge], today
                 p.unknown_blocker_date = True
                 ends[i] = None
                 continue
+            planned = start or due
+            p.schedule_conflict = planned is not None and bound > planned
             pstart = max(start, bound) if start else bound
             if start and due:
                 end = pstart + (due - start)
@@ -294,6 +301,73 @@ def compute_projections(tasks: dict[int, TaskInfo], edges: Iterable[Edge], today
         if i not in in_order:
             result[i].unknown_blocker_date = True
     return result
+
+
+def planned_start(t: TaskInfo) -> date | None:
+    """原定開始：開始日，沒有開始日就用到期日"""
+    return _d(t.start_date) or _d(t.due_date)
+
+
+def edge_states(
+    tasks: dict[int, TaskInfo], edges: Iterable[Edge], projections: Mapping[int, Projection]
+) -> dict[tuple[int, int], dict[str, Any]]:
+    """每條有效邊的狀態（甘特圖依賴箭頭用；docs/design/admin-oversight.md §4.1）。
+
+    回傳 (blocker, blocked) → {blockerEnd, requiredStart, state, shortByDays}：
+    - blockerEnd：前置任務的預計完成（無法推算為 None）
+    - requiredStart：blockerEnd + 1 + lag
+    - state：unknown（blockerEnd 無法推算，或後續任務沒有任何日期）/ conflict（原定開始 < requiredStart）/ ok
+    - shortByDays：conflict 時 requiredStart − 原定開始（天），其餘 None
+    """
+    out: dict[tuple[int, int], dict[str, Any]] = {}
+    for e in active_edges(tasks, edges):
+        p = projections.get(e.blocker)
+        blocker_end = _d(p.projected_end) if p else None
+        required = blocker_end + timedelta(days=1 + max(0, e.lag)) if blocker_end else None
+        planned = planned_start(tasks[e.blocked])
+        state, short = "ok", None
+        if required is None or planned is None:
+            state = "unknown"
+        elif planned < required:
+            state, short = "conflict", (required - planned).days
+        out[(e.blocker, e.blocked)] = {
+            "blockerEnd": _s(blocker_end),
+            "requiredStart": _s(required),
+            "state": state,
+            "shortByDays": short,
+        }
+    return out
+
+
+def downstream_counts(edges: Iterable[Edge]) -> dict[int, int]:
+    """每個任務沿（有效）邊往下可到達的不同任務數（遞移；菱形 A→B、A→C、B→D、C→D 時 A 為 3）。
+    只回傳至少有一個下游的任務。拓撲序反向累積集合；環上節點（資料異常）以迭代 DFS 補算。"""
+    edges = list(edges)
+    out: dict[int, set[int]] = defaultdict(set)
+    nodes: set[int] = set()
+    for e in edges:
+        out[e.blocker].add(e.blocked)
+        nodes.update((e.blocker, e.blocked))
+    order = topo_order(sorted(nodes), edges)
+    reach: dict[int, set[int]] = {}
+    for n in reversed(order):
+        acc: set[int] = set()
+        for m in out.get(n, ()):
+            acc.add(m)
+            acc |= reach.get(m, set())
+        reach[n] = acc
+    for n in nodes - set(order):
+        seen: set[int] = set()
+        stack = list(out.get(n, ()))
+        while stack:
+            m = stack.pop()
+            if m in seen:
+                continue
+            seen.add(m)
+            stack.extend(out.get(m, ()))
+        seen.discard(n)
+        reach[n] = seen
+    return {n: len(s) for n, s in reach.items() if s}
 
 
 # ── 連通元件（延遲鏈） ─────────────────────────────────────

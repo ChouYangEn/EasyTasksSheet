@@ -81,6 +81,21 @@ const idList = z
   .transform((s) => s.split(',').map(Number));
 
 /** GET /api/tasks 的篩選；多值以逗號分隔，assignee 可含 `none`（未指派） */
+/**
+ * 任務區「只看」條件（GET /api/tasks?focus=；唯一來源，後端 server/app/task_focus.py 的 FOCUS_KEYS 與此一致）。
+ * 定義見 docs/design/admin-oversight.md §4.1。
+ */
+export const TASK_FOCUS = ['conflict', 'blocking', 'overdue', 'due-soon', 'stale', 'unscheduled'] as const;
+export type TaskFocus = (typeof TASK_FOCUS)[number];
+export const TASK_FOCUS_LABELS: Record<TaskFocus, string> = {
+  conflict: '時程衝突',
+  blocking: '關鍵前置任務',
+  overdue: '逾期',
+  'due-soon': '7 天內到期',
+  stale: '一陣子沒更新',
+  unscheduled: '尚未排程',
+};
+
 export const taskListQuery = z.object({
   project: idList.optional(),
   assignee: z
@@ -93,5 +108,6 @@ export const taskListQuery = z.object({
     .optional(),
   status: idList.optional(),
   q: z.string().trim().max(200).optional(),
+  focus: z.enum(TASK_FOCUS).optional(),
 });
 export type TaskListQuery = z.infer<typeof taskListQuery>;

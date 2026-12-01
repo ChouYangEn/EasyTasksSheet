@@ -6,6 +6,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import type { Task } from '../../../shared/tasks.ts';
 import { errorMessage } from '../../lib/api.ts';
@@ -23,6 +24,9 @@ import { useTaskFilters } from '../../lib/useTaskFilters.ts';
 import { NoFilterResults } from '../../shell/FilterBar.tsx';
 import { ViewTabsActions } from '../../shell/ViewTabs.tsx';
 import { Alert, Badge, Button, EmptyState, ErrorState, Icon, Select, Skeleton } from '../../ui/index.ts';
+import { depKeys, useDependencyEdges } from '../delay-link/api.ts';
+import { GanttDepsToggle } from '../delay-link/DependencyBadge.tsx';
+import { useShowGanttDeps } from '../delay-link/prefs.ts';
 import { DatePopover, type DatePopoverState } from './DatePopover.tsx';
 import { Gantt, type GanttHandle } from './Gantt.tsx';
 import { GROUP_OPTIONS, parseGroupBy, type GroupBy } from './grouping.ts';
@@ -72,6 +76,15 @@ export function GanttPage() {
   const usersById = useUsersById();
   // 失敗由頁面頂部提示列（含重試）呈現，不另發全域 toast
   const update = useUpdateTask({ silentError: true });
+  // 依賴箭頭（docs/design/admin-oversight.md §A2–A3）：開關關閉時不發請求
+  const showDeps = useShowGanttDeps();
+  const depEdges = useDependencyEdges(showDeps);
+  const qc = useQueryClient();
+  /** 改日期成功後立即重抓依賴邊（useUpdateTask 只 invalidate 任務清單） */
+  const refreshDepEdges = useCallback(
+    () => void qc.invalidateQueries({ queryKey: depKeys.edges() }),
+    [qc],
+  );
   const [today] = useState(() => todayString());
   const ganttRef = useRef<GanttHandle>(null);
 
@@ -104,6 +117,7 @@ export function GanttPage() {
   }, [tasksQuery.data, overrides]);
 
   const scheduled = useMemo(() => tasks.filter(isScheduled), [tasks]);
+  const depTitles = useMemo(() => new Map(tasks.map((t) => [t.id, t.title])), [tasks]);
   const unscheduled = useMemo(() => tasks.filter((t) => !isScheduled(t)), [tasks]);
   // 未排程任務可拖到時間軸排程：需 tasks.edit，且時間軸已顯示（全部未排程時只能用「排入日期」）
   const dragEnabled = canEdit && scheduled.length > 0;
@@ -175,6 +189,7 @@ export function GanttPage() {
       // mutateAsync：連續拖曳多條時每一筆的失敗 / 清理都會執行（mutate 的呼叫層回呼只保留最後一次）
       update
         .mutateAsync({ id: task.id, ...patch })
+        .then(refreshDepEdges)
         .catch((err: unknown) => setSaveError({ task, patch, message: errorMessage(err) }))
         .finally(() =>
           setOverrides((m) => {
@@ -184,7 +199,7 @@ export function GanttPage() {
           }),
         );
     },
-    [update],
+    [update, refreshDepEdges],
   );
 
   useEffect(() => {
@@ -226,7 +241,8 @@ export function GanttPage() {
           undo: { group: newUndoGroup('gantt'), label, before: scheduleBefore(task), handle },
         })
         .then(
-          () =>
+          () => {
+            refreshDepEdges();
             toast({
               tone: 'success',
               title: `已排程『${title}』：${formatScheduleRange(target.start, target.end)}`,
@@ -237,7 +253,8 @@ export function GanttPage() {
                 onClick: () => void performUndoEntry(handle.id),
               },
               duration: SCHEDULED_TOAST_MS,
-            }),
+            });
+          },
           (err: unknown) => {
             if (pendingScrollId.current === task.id) pendingScrollId.current = null;
             setSaveError({ task, patch, message: errorMessage(err) });
@@ -251,7 +268,7 @@ export function GanttPage() {
           }),
         );
     },
-    [update],
+    [update, refreshDepEdges],
   );
   const schedDnd = useScheduleDnd({ ganttRef, onDrop: scheduleDrop });
 
@@ -269,6 +286,7 @@ export function GanttPage() {
   const controls = (
     <ViewTabsActions>
       <div className="gantt-actions">
+        <GanttDepsToggle />
         <Select<GroupBy>
           className="gantt-group-select"
           aria-label="分組"
@@ -398,6 +416,9 @@ export function GanttPage() {
               onShowUnscheduled={showUnscheduledOf}
               scheduleDrag={schedDnd.drag}
               onScheduleTarget={schedDnd.onScheduleTarget}
+              depEdges={depEdges.data?.edges}
+              showDeps={showDeps}
+              depTitles={depTitles}
             />
           )}
 
@@ -457,7 +478,10 @@ export function GanttPage() {
             update.mutate(
               { id: task.id, ...patch },
               {
-                onSuccess: () => setPopover(null),
+                onSuccess: () => {
+                  setPopover(null);
+                  refreshDepEdges();
+                },
                 onError: (err) =>
                   setSaveError({
                     task,

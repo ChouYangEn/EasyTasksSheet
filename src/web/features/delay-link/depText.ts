@@ -96,3 +96,38 @@ export function chainCaption(
 }
 
 export const lagLabel = (lag: number) => (lag > 0 ? `+${lag} 天` : '');
+
+/* ── 甘特圖依賴提示（docs/design/admin-oversight.md §A7） ── */
+
+export type DepPeer = { title: string | null; offscreen: boolean };
+
+function peerList(peers: DepPeer[]): string {
+  const named = peers.filter((p) => p.title);
+  const shown = named.slice(0, 3).map((p) => `「${p.title}」`);
+  const rest = peers.length - shown.length;
+  let text = shown.join('、');
+  if (rest > 0) text = shown.length ? `${text} 等 ${peers.length} 個任務` : `${peers.length} 個任務`;
+  if (peers.some((p) => p.offscreen)) text += '（不在目前畫面）';
+  return text;
+}
+
+/** 「等待：「A」、「B」」 */
+export const ganttWaitingText = (peers: DepPeer[]) => (peers.length ? `等待：${peerList(peers)}` : '');
+
+/** 「完成後可開始：「C」」 */
+export const ganttBlocksText = (peers: DepPeer[]) => (peers.length ? `完成後可開始：${peerList(peers)}` : '');
+
+/** 「「A」預計 12/10 完成，這個任務原定 12/8 開始，差 3 天」 */
+export function ganttConflictText(
+  c: { blockerTitle: string | null; blockerEnd: string | null; planned: string | null; shortByDays: number },
+  today?: string,
+): string {
+  const who = c.blockerTitle ? `「${c.blockerTitle}」` : '前置任務';
+  const end = c.blockerEnd ? `預計 ${shortDate(c.blockerEnd, today)} 完成` : '還沒有完成日';
+  const planned = c.planned ? `，這個任務原定 ${shortDate(c.planned, today)} 開始` : '';
+  return `${who}${end}${planned}，差 ${c.shortByDays} 天`;
+}
+
+/** 長條外的衝突說明：「 · 預計延後 N 天」（沒有延後天數時「 · 時程衝突」） */
+export const ganttConflictNote = (delayDays: number | null | undefined) =>
+  delayDays != null && delayDays > 0 ? ` · 預計延後 ${delayDays} 天` : ' · 時程衝突';

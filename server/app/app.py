@@ -28,6 +28,7 @@ from .features import task_checklist
 from .features import audit_log
 from .features import task_comments
 from .features import site_pack
+from .features import insights
 
 #: 不需登入的路由。/api/eng/worktrees/report 由端點自行以 WORKTREE_REPORT_TOKEN 驗證（仍受 CSRF 檢查約束）
 PUBLIC_PATHS = {
@@ -121,6 +122,7 @@ def create_app(
     app.include_router(sync.changes_router, prefix="/api/changes")
     app.include_router(sync.events_router, prefix="/api/events")
     app.include_router(presence.router, prefix="/api/presence")
+    app.include_router(insights.router, prefix="/api/insights")
 
     # 未知的 /api/* 一律回 JSON 404（放在所有 API 之後、SPA fallback 之前）
     async def api_not_found() -> JSONResponse:

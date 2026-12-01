@@ -136,7 +136,7 @@ function StatsRow({ data }: { data: OverviewResponse }) {
       <div className="ov-stat" data-testid="stat-overdue">
         <span className="ov-stat-label">逾期</span>
         <span className={`ov-stat-value${totals.overdue > 0 ? ' is-danger' : ''}`}>{totals.overdue} 筆</span>
-        <Link to="/tasks/list" className="ov-stat-hint ov-link">
+        <Link to="/tasks/list?focus=overdue" className="ov-stat-hint ov-link">
           查看 →
         </Link>
       </div>

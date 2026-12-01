@@ -1,0 +1,76 @@
+@layer theme, base, components, utilities;
+/*
+ * 甘特圖依賴顯示（docs/design/admin-oversight.md §A6–A7）。只用既有 token；依賴相關一律琥珀（warning），不用紅色。
+ * 層次：.gantt-deps 與 .gantt-overlay 同層（z-index 1）→ 在列底色之上、長條（z 2）與 sticky 左欄（z 3）之下。
+ */
+@layer components {
+  .gantt-deps {
+    position: absolute;
+    top: 0;
+    left: var(--gantt-left);
+    z-index: 1;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .gantt-dep-line {
+    fill: none;
+    stroke: var(--color-text-tertiary);
+    stroke-width: 1.5px;
+    stroke-linejoin: round;
+    transition:
+      opacity var(--duration-fast) var(--ease-standard),
+      stroke var(--duration-fast) var(--ease-standard);
+  }
+  .gantt-dep-line.is-conflict {
+    stroke: var(--color-warning);
+    stroke-width: 2px;
+  }
+  .gantt-dep-line.is-related:not(.is-conflict) {
+    stroke: var(--color-text-secondary);
+    stroke-width: 2px;
+  }
+  .gantt-dep-line.is-dim {
+    opacity: 0.35;
+  }
+  .gantt-dep-marker path {
+    fill: var(--color-text-tertiary);
+  }
+  .gantt-dep-marker.is-conflict path {
+    fill: var(--color-warning);
+  }
+
+  /* 等待中：起點側內緣 3px 琥珀色條 */
+  .gantt-dep-waitbar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+    background: var(--color-warning);
+    pointer-events: none;
+  }
+  /* 時程衝突：另加 1px 琥珀外框 */
+  .gantt-bar.is-conflict {
+    outline: 1px solid var(--color-warning-border);
+    outline-offset: 1px;
+  }
+  .gantt-dep-note {
+    color: var(--color-warning-text);
+    white-space: pre;
+    flex: none;
+  }
+  .gantt-bar-label--out.gantt-dep-note {
+    font-variant-numeric: tabular-nums;
+  }
+  .gantt-bar.is-dragging .gantt-dep-note {
+    display: none;
+  }
+
+  /* 左欄：標題前的等待中圖示 */
+  .gantt-dep-clock {
+    display: inline-flex;
+    flex: none;
+    color: var(--color-warning-text);
+  }
+}

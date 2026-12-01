@@ -4,7 +4,7 @@
  */
 import type { Status } from '../../../shared/projects.ts';
 import type { Task } from '../../../shared/tasks.ts';
-import type { TaskFilters } from '../../lib/filters.ts';
+import { newTaskMatchesFocus, type TaskFilters } from '../../lib/filters.ts';
 import { todayString } from '../../lib/format.ts';
 
 /** 每欄先渲染的卡片數，其後以「顯示其餘 N 筆」展開 */
@@ -134,6 +134,7 @@ export function matchesFilters(task: Task, f: TaskFilters): boolean {
     const ok = task.assigneeId == null ? f.assignee.includes('none') : f.assignee.includes(task.assigneeId);
     if (!ok) return false;
   }
+  if (!newTaskMatchesFocus(task, f.focus, todayString())) return false;
   return true;
 }
 

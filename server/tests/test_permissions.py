@@ -73,6 +73,7 @@ PROBES = {
     "comments.moderate": lambda api: ("DELETE", _others_comment(api), None),
     "tasks.lock": lambda _api: ("POST", "/api/tasks", {"title": "鎖定測試", "descriptionLocked": True}),
     "audit.view": lambda _api: ("GET", "/api/admin/audit", None),
+    "insights.view": lambda _api: ("GET", "/api/insights", None),
     "audit.revert": lambda _api: ("POST", "/api/admin/audit/999999/revert", {}),
     "audit.view_task_history": lambda _api: ("GET", "/api/tasks/1/history", None),
 }
