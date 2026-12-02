@@ -206,6 +206,7 @@
 | `src/web/features/overview/OverviewPage.tsx`、`MemberCard.tsx`、`sortMembers.ts` | 統計列順序、區段順序、中性標籤、排序對調 |
 | `src/web/features/inbox/InboxPage.tsx`、`InboxBell.tsx` | 通知頁；`InboxPanel` 多一個 `page` 模式給整頁版用 |
 | `server/app/features/overview.py`、`_overview_compute.py` | 成員多帶 `createdAt`；排序對調（進行中在前） |
+| `src/web/features/command/model.ts` | 命令面板（P6）的「前往」清單讀 `NAV_ENTRIES`，會跟著側欄更新；延遲鏈不在側欄，在 `EXTRA_PAGES` 補一筆 |
 | `server/e2e_setup.py` | E2E 固定帳號的建立時間往前推 14 天（否則全部都是「剛加入」） |
 
 新增一個側欄項目：在 `nav.ts` 對應區段的 `entries` 加一筆，在 `routes.tsx` 加路由。需要權限的放 `capability`；管理頁放在 `admin` 區段。
@@ -216,7 +217,7 @@
 
 - vitest：`shell/nav.test.ts`（區段與權限、子項順序、延遲鏈算在甘特圖底下）、`lib/homePref.test.ts`、`features/team/tabs.test.ts`、`features/overview/memberGroups.test.ts`（7 天邊界、分組）、`sortMembers.test.ts`（排序對調）。
 - pytest：`test_overview.py`（成員帶 `createdAt`、排序對調）。
-- E2E 新增 `tests/e2e/ui-nav.spec.ts`（7 個）：
+- E2E 新增 `tests/e2e/ui-nav.spec.ts`（8 個）：
   1. 側欄分三組；管理區依角色顯示、預設收起、記住展開狀態。
   2. 側欄收成圖示（1100 寬）的管理選單；手機（390 寬）漢堡選單。
   3. 登入後與 `/` 落在我的工作；管理者改首頁後生效（含登出再登入、404 的回到首頁）；一般成員沒有這個選項。
@@ -224,6 +225,7 @@
   5. 延遲鏈從甘特圖進得去、帶篩選、回得來；原網址可直接進入。
   6. 「可以接新任務」的位置、中性色、加入未滿 7 天不列。
   7. 通知頁與側欄未讀數。
+  8. 命令面板（Ctrl+K）找得到我的工作、通知、團隊近況、延遲鏈；`G` `O` 到團隊近況。
 - 既有 E2E 依新行為更新（沒有刪）：`core-shell`（走訪項目、檢視順序、回到首頁）、`insights`（入口改為頁籤、舊網址轉址、權限收回後頁籤消失）、`gantt-overview`（可以接新任務的位置與用詞）、`overview-optout`、`gantt-deps`、`eng-worktree-fix`、`delay-link`（頁籤列）、`admin-users`、`audit-log`、`roles`、`perm-config`、`data-export`、`sync-push`（先展開管理區）。
 - `tests/helpers/e2e.ts` 新增 `mainNav()`、`openAdminNav()`、`adminNavLink()`：管理區預設收起，要斷言「看得到 / 看不到某個管理連結」前先展開。
 - 子路徑：用 `BASE_PATH=/easytasks` 另外建置一份，headless 逐項點過側欄每一項、頁籤、舊網址、延遲鏈入口、首頁設定、登出再登入、未登入開分享連結，並確認沒有任何一次導頁跑出 `/easytasks/` 之外或出現 `/easytasks/easytasks`。
