@@ -16,10 +16,17 @@ import {
   type NavSection,
 } from './nav.ts';
 
-/** 任務群組標題：進入上次使用的檢視（預設 List） */
-function lastTaskViewPath(): string {
-  const v = readStorage(LAST_TASK_VIEW_KEY);
-  return `/tasks/${(TASK_VIEWS as readonly string[]).includes(v ?? '') ? v : 'list'}`;
+const isTaskView = (v: string | null | undefined) => (TASK_VIEWS as readonly string[]).includes(v ?? '');
+
+/**
+ * 任務群組標題的去處：人在某個檢視裡就是那個檢視，否則是上次使用的檢視（預設 List）。
+ * 不能只讀 localStorage：「上次使用的檢視」是換頁後才寫入的，側欄這時已經畫完，會慢一拍。
+ */
+function taskHomePath(pathname: string): string {
+  const current = pathname.startsWith('/tasks/') ? pathname.split('/')[2] : null;
+  if (isTaskView(current)) return `/tasks/${current}`;
+  const stored = readStorage(LAST_TASK_VIEW_KEY);
+  return `/tasks/${isTaskView(stored) ? stored : 'list'}`;
 }
 
 function NavItemLink({ entry, collapsed }: { entry: NavEntry; collapsed: boolean }) {
@@ -62,7 +69,7 @@ function TaskGroup({ entry, collapsed }: { entry: NavEntry; collapsed: boolean }
     <div className="nav-group">
       {/* 群組標題不套選取底，只把文字轉為主要色 */}
       <Link
-        to={lastTaskViewPath()}
+        to={taskHomePath(pathname)}
         className="nav-item"
         data-group-active={inGroup || undefined}
         aria-label={collapsed ? entry.label : undefined}
