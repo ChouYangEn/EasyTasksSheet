@@ -402,6 +402,6 @@ fable 三方審查與修正：
 
 測試：vitest 新增 `drawerSections.test.ts`（14 個：展開規則、偏好、各型別自訂欄位的摘要）；E2E 新增 `task-drawer-layout.spec.ts`（6 個：移除最後一筆依賴時區塊留在原地且復原提示不會不見（刻意讓清單回應變慢）；新任務首屏看得到描述且可操作元件 ≤ 30、三種視窗尺寸含 390 寬不破版；更多屬性的摘要與記住展開；有依賴 / 相關任務 / 自動化時自動展開並顯示數量、即時更新；討論區一列 → 展開、草稿；刪除全展開的任務沒有 404）。既有 E2E 依新版面調整 6 個檔（`task-list`、`task-relations`、`delay-link`、`automations`、`task-discussion`、`review-fixes`：要操作收合的區塊時先展開、空討論區改為驗證一列輸入框），沒有刪除任何測試。
 
-驗收數字（實測，已合併最新 main（含 `claude/ui-command`、`claude/ui-mywork`）後重跑）：`npm run check` 全過（lint、typecheck、vitest 670 / 53 檔、pytest 943、build）；`E2E_PORT=4023 npx playwright test` 140/140（retries 0、無 skip）。新任務 1280×900 首屏可操作元件 22 → 18、整個抽屜 32 → 19（提案的驗收條件是 30 個以下），描述從「不在首屏」變成在首屏（1280×720、390×844 亦同）。另以 `BASE_PATH=/easytasks` 建置後 headless 實際操作抽屜（開啟、展開區塊、點抽屜內連結、展開討論區、關閉），網址都在子路徑下、沒有 console error。
+驗收數字（實測，已合併最新 main（含同一波的 `claude/ui-command`、`claude/ui-mywork`、`claude/ui-quickadd`、`claude/ui-nav`）後重跑）：`npm run check` 全過（lint、typecheck、vitest 727 / 58 檔、pytest 943、build）；`E2E_PORT=4023 npx playwright test` 155/155（retries 0、無 skip）。新任務 1280×900 首屏可操作元件 22 → 18、整個抽屜 32 → 19（提案的驗收條件是 30 個以下），描述從「不在首屏」變成在首屏（1280×720、390×844 亦同）。另以 `BASE_PATH=/easytasks` 建置後 headless 實際操作抽屜（開啟、展開區塊、點抽屜內連結、展開討論區、關閉），網址都在子路徑下、沒有 console error。
 
 已知限制：自動化規則列的「已刪除」提示與 (a) 是同一種寫法（清單重抓較慢時提示可能不出現，規則仍會刪除），這次沒有動；有留言時討論區仍固定佔視窗高度的 42%（這一期沒有動討論區本身的大小，留給第 4 期手機全螢幕詳情一起處理）；展開偏好存在瀏覽器，換電腦後回到預設；用 Tab 經過那一列討論輸入框也會展開討論區。

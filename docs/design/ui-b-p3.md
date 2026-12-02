@@ -127,7 +127,7 @@ E2E 另外抓到兩個改版前就有的小問題，一併修掉：
 
 ## 6. 截圖
 
-改版前 / 後（1280×900 與 390×844，headless Chromium）。重新產生：`DRAWER_SHOTS=docs/design/ui-b E2E_PORT=<埠> npx playwright test task-drawer-layout`。
+改版前 / 後（1280×900 與 390×844，headless Chromium）。改版後的截圖是在同一波其他幾期（快速新增、導覽重組、命令面板）合併之後拍的，所以側欄與頂欄也跟著不同；這一期改的只有右側的抽屜。重新產生：`DRAWER_SHOTS=docs/design/ui-b E2E_PORT=<埠> npx playwright test task-drawer-layout`。
 
 | | 改版前 | 改版後 |
 | --- | --- | --- |
