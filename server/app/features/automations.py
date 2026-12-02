@@ -2,8 +2,11 @@
 
 權限：
 - 讀取（規則、執行紀錄）：登入即可。
-- 寫入一律需 `tasks.edit`（permissions.WRITE_GUARDS）；全域規則（scope = global）另需 `automations.manage`。
+- 寫入一律需 `tasks.edit`（permissions.WRITE_GUARDS）；全域規則（scope = global）另需 `automations.manage`
+  （預設全員）。修改 / 停用 / 刪除**別人建立的**全域規則再需 `automations.manage_all`（預設管理者以上）。
 - 單一任務規則（scope = task）的所屬任務必須存在且未刪除。
+- 日期觸發（到期前 N 天、已逾期、開始日到了）：`GET /schedule` 排程設定（登入即可）；`POST /scan`「立即檢查」
+  需 `automations.manage_all`，body 的 `at`（假的現在時間）只有 AUTOMATION_TEST_CLOCK=true（E2E）時接受。
 
 每次寫入：記一筆 `automation` 變更流水（SSE 即時更新）與稽核紀錄（不可還原；task_id = 所屬任務，出現在該任務的活動歷史）。
 """
@@ -14,9 +17,12 @@ import json
 import sqlite3
 from typing import Any, Literal
 
-from fastapi import APIRouter, Request
+from datetime import datetime
 
-from .. import audit
+from fastapi import APIRouter, Request
+from starlette.concurrency import run_in_threadpool
+
+from .. import audit, automation_schedule
 from ..automations import (
     RuleError,
     normalize_actions,
@@ -26,8 +32,9 @@ from ..automations import (
 )
 from ..changes import record_change
 from ..context import Ctx, get_ctx
-from ..errors import bad_request, not_found, validation_error
-from ..permissions import can, denied
+from ..errors import bad_request, forbidden, not_found, validation_error
+from ..permissions import can, check, denied
+from ..timeutil import get_zone
 from ..schemas import _Input
 from ..validate import parse_id, read_json
 
@@ -60,9 +67,19 @@ def _rule_error(e: RuleError) -> Exception:
     return validation_error([{"path": e.path, "message": e.message, "code": "invalid_rule"}])
 
 
-def _check_scope_permission(ctx: Ctx, scope: str) -> None:
-    if scope == "global" and not can(ctx.user, "automations.manage", ctx.db):
+class ScanInput(_Input):
+    #: 僅限 AUTOMATION_TEST_CLOCK=true：假的現在時間（站台時區的 YYYY-MM-DDTHH:MM，或 unix ms）
+    at: str | int | None = None
+
+
+def _check_scope_permission(ctx: Ctx, scope: str, row: sqlite3.Row | None = None) -> None:
+    """全域規則：建立需 automations.manage；修改 / 刪除既有規則時，別人建立的另需 automations.manage_all"""
+    if scope != "global":
+        return
+    if not can(ctx.user, "automations.manage", ctx.db):
         raise denied()
+    if row is not None and row["created_by"] != ctx.user["id"] and not can(ctx.user, "automations.manage_all", ctx.db):
+        raise forbidden("只能修改或刪除自己建立的全域規則（管理他人的規則需要「管理所有全域自動化」權限）")
 
 
 def _task_refs(conn: sqlite3.Connection, ids: set[int]) -> dict[str, dict[str, Any]]:
@@ -220,6 +237,44 @@ def _limit(request: Request) -> int:
     return int(raw)
 
 
+@router.get("/schedule")
+async def schedule_status(request: Request):
+    """日期觸發的排程：是否啟用、每天幾點（站台時區）、最後一次排定掃描的時間與結果"""
+    ctx = get_ctx(request)
+    st = request.app.state
+    out = automation_schedule.status(ctx.db, st.automation_schedule_settings, bool(st.automation_schedule_enabled))
+    out["testClock"] = bool(st.automation_test_clock)
+    return out
+
+
+@router.post("/scan")
+async def scan_now(request: Request):
+    """立即檢查一次日期觸發的規則（不影響每天的排程；同一個日期已觸發過的不會重複）"""
+    ctx = check(get_ctx(request), "automations.manage_all")
+    data = await read_json(request, ScanInput)
+    st = request.app.state
+    settings = st.automation_schedule_settings
+    now = ctx.now()
+    if data.at is not None:
+        if not st.automation_test_clock:
+            raise bad_request("只有測試環境（AUTOMATION_TEST_CLOCK=true）可以指定時間")
+        now = _parse_at(data.at, settings.tz)
+    result = await run_in_threadpool(automation_schedule.scan, ctx.db, now, settings.tz)
+    return result.to_dict()
+
+
+def _parse_at(v: str | int, tz: str) -> int:
+    if isinstance(v, int):
+        return v
+    try:
+        d = datetime.fromisoformat(v)
+    except ValueError:
+        raise bad_request("at 格式須為 YYYY-MM-DDTHH:MM") from None
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=get_zone(tz))
+    return int(d.timestamp() * 1000)
+
+
 @router.get("/{id}")
 async def get_rule(request: Request, id: str):
     ctx = get_ctx(request)
@@ -321,7 +376,7 @@ async def update_rule(request: Request, id: str):
     uid = ctx.user["id"]
     with ctx.db.tx() as conn:
         current = _find(conn, rid)
-        _check_scope_permission(ctx, current["scope"])
+        _check_scope_permission(ctx, current["scope"], current)
         scope = current["scope"]
         sets: dict[str, Any] = {}
         try:
@@ -366,7 +421,7 @@ async def delete_rule(request: Request, id: str):
     uid = ctx.user["id"]
     with ctx.db.tx() as conn:
         current = _find(conn, rid)
-        _check_scope_permission(ctx, current["scope"])
+        _check_scope_permission(ctx, current["scope"], current)
         t = ctx.now()
         _audit_rule(conn, ctx, current, "delete", f"刪除了自動化規則{audit.quote(current['name'])}", _snap(current), None, t)
         conn.execute("DELETE FROM automation_rules WHERE id = ?", (rid,))

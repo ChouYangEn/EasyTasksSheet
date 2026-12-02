@@ -147,10 +147,10 @@ test('單一任務規則：B 完成 → A 審查自動完成，雙方畫面即�
   await expect(sysMsg).toContainText(`自動化「${P} 完成通知」`);
   await expect(sysMsg).toContainText('自動化');
 
-  // 成員看得到頁面，但不能新增全域規則（預設只有管理者以上）
+  // 成員看得到頁面，也可以新增全域規則（只能改自己建立的；詳見 automation-due spec）
   await b.page.goto('/automations');
   await expect(b.page.getByRole('heading', { name: '全域規則' })).toBeVisible();
-  await expect(b.page.getByRole('button', { name: '新增全域規則' })).toHaveCount(0);
+  await expect(b.page.getByRole('button', { name: '新增全域規則' })).toBeVisible();
 
   // 清理：刪除規則
   expect((await a.page.request.delete(`/api/automations/${ruleId}`)).ok()).toBeTruthy();

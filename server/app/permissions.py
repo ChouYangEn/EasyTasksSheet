@@ -50,6 +50,7 @@ CAPABILITIES: dict[str, Role] = {
     "audit.view_task_history": "user",  # 任務詳情的「活動歷史」（不含還原、不含全站稽核頁）
     "comments.write": "user",  # 任務討論區：發表、回覆、編輯 / 刪除自己的訊息、標記自己的討論串已解決
     "insights.view": "user",  # 團隊排程頁（需要留意、每人每週負載；docs/design/admin-oversight.md）
+    "automations.manage": "user",  # 新增全域自動化規則，並修改 / 停用 / 刪除自己建立的全域規則
     # ── manager（danger-command）──
     "audit.view": "manager",  # 後台「稽核紀錄」頁（docs/design/audit-log.md）
     "audit.revert": "manager",  # 從稽核紀錄還原（另需該項目原本的管理權限；root 恆有）
@@ -65,7 +66,7 @@ CAPABILITIES: dict[str, Role] = {
     "sync.resolve": "manager",  # 多台電腦同步：處理待確認衝突、檢視同步紀錄
     "comments.moderate": "manager",  # 任務討論區：刪除他人的訊息、標記任何討論串已解決
     "tasks.lock": "manager",  # 鎖定 / 解鎖任務描述；鎖定後仍可修改描述
-    "automations.manage": "manager",  # 全域自動化規則（任何任務發生事件都會檢查）的新增 / 修改 / 刪除
+    "automations.manage_all": "manager",  # 修改 / 停用 / 刪除任何人建立的全域自動化規則；「立即檢查」日期觸發
     # ── root（damageable-command）──
     "data.backup_db": "root",  # 完整資料庫 .db 備份下載（含密碼雜湊與 session）
     "data.import_replace": "root",  # 匯入「取代全部」模式
@@ -103,8 +104,13 @@ CAPABILITY_INFO: dict[str, tuple[str, str, str]] = {
     "comments.moderate": ("管理任務討論", "刪除他人在任務討論區的訊息、標記任何討論串為已解決", "work"),
     "tasks.lock": ("鎖定任務描述", "鎖定後成員無法修改描述、改在討論區補充；具此權限者仍可修改", "work"),
     "automations.manage": (
-        "管理全域自動化",
-        "新增、修改、停用、刪除套用到所有任務的自動化規則（單一任務的規則只需「編輯任務」）",
+        "建立全域自動化",
+        "新增套用到所有任務的自動化規則，並修改、停用、刪除自己建立的（單一任務的規則只需「編輯任務」）",
+        "work",
+    ),
+    "automations.manage_all": (
+        "管理所有全域自動化",
+        "修改、停用、刪除任何人建立的全域自動化規則，並可「立即檢查」到期 / 逾期規則",
         "work",
     ),
     "insights.view": ("團隊排程", "查看每人每週負載與需要留意的任務", "work"),
@@ -235,7 +241,8 @@ _WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 WRITE_GUARDS: tuple[tuple[frozenset[str], re.Pattern[str], str], ...] = (
     (_WRITE_METHODS, re.compile(r"^/api/tasks/[^/]+/comments(/|$)"), "comments.write"),
     (_WRITE_METHODS, re.compile(r"^/api/tasks(/|$)"), "tasks.edit"),
-    # 自動化規則：一律需 tasks.edit；全域規則另需 automations.manage（features/automations.py 內檢查）
+    # 自動化規則：一律需 tasks.edit；全域規則另需 automations.manage（他人建立的再需 automations.manage_all；
+    # features/automations.py 內檢查）
     (_WRITE_METHODS, re.compile(r"^/api/automations(/|$)"), "tasks.edit"),
     (_WRITE_METHODS, re.compile(r"^/api/feedback(/|$)"), "feedback.edit"),
     (_WRITE_METHODS, re.compile(r"^/api/personal(/|$)"), "personal.edit"),

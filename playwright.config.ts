@@ -50,6 +50,8 @@ export default defineConfig({
       NOTIFY_WEBHOOK_ALLOW_PRIVATE: 'true',
       NOTIFY_COALESCE_SECONDS: '1',
       NOTIFY_SECRET_KEY: 'e2e-notify-secret-key',
+      // 自動化的日期觸發（automation-due spec）：允許「立即檢查」API 指定假的現在時間（僅限 E2E；正式環境維持 false）
+      AUTOMATION_TEST_CLOCK: 'true',
     },
   },
 });

@@ -16,6 +16,7 @@ export const CAPABILITIES = {
   'audit.view_task_history': 'user',
   'comments.write': 'user',
   'insights.view': 'user',
+  'automations.manage': 'user',
   // manager（danger-command）
   'audit.view': 'manager',
   'audit.revert': 'manager',
@@ -31,7 +32,7 @@ export const CAPABILITIES = {
   'sync.resolve': 'manager',
   'comments.moderate': 'manager',
   'tasks.lock': 'manager',
-  'automations.manage': 'manager',
+  'automations.manage_all': 'manager',
   // root（damageable-command）
   'data.backup_db': 'root',
   'data.import_replace': 'root',

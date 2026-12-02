@@ -56,8 +56,19 @@ MAX_ACTIONS_PER_RULE = 10
 NAME_MAX = 100
 COMMENT_MAX = 2000
 
-TRIGGER_TYPES = ("status_changed", "assignee_changed", "task_created")
-TRIGGER_LABELS = {"status_changed": "狀態改變", "assignee_changed": "被指派", "task_created": "建立任務"}
+#: 日期觸發：由每日排程掃描產生事件（automation_schedule.py），不是任務 API 的寫入
+SCHEDULED_TRIGGERS = ("due_soon", "overdue", "start_reached")
+TRIGGER_TYPES = ("status_changed", "assignee_changed", "task_created", *SCHEDULED_TRIGGERS)
+TRIGGER_LABELS = {
+    "status_changed": "狀態改變",
+    "assignee_changed": "被指派",
+    "task_created": "建立任務",
+    "due_soon": "到期前 N 天",
+    "overdue": "已逾期",
+    "start_reached": "開始日到了",
+}
+#: 「到期前 N 天」的 N 上限
+DUE_SOON_MAX_DAYS = 60
 CATEGORIES = ("todo", "doing", "done")
 CATEGORY_LABELS = {"todo": "待處理類", "doing": "進行中類", "done": "完成類"}
 PRIORITIES = ("none", "low", "medium", "high", "urgent")
@@ -91,6 +102,8 @@ class TaskEvent:
     depth: int = 0
     #: 由哪條規則造成（None = 使用者操作）
     rule_id: int | None = None
+    #: 只交給這條規則（日期觸發：排程逐條規則判斷日期，事件只給判斷符合的那一條）
+    only_rule: int | None = None
 
 
 def events_for_write(
@@ -189,6 +202,12 @@ def event_text(conn: sqlite3.Connection, ev: TaskEvent) -> str:
         return f"{title}指派給 {_user_name(conn, ev.after['assignee_id'])}"
     if ev.kind == "task_created":
         return f"建立了{title}"
+    if ev.kind == "due_soon":
+        return f"{title}將於 {ev.after['due_date']} 到期"
+    if ev.kind == "overdue":
+        return f"{title}已逾期（到期日 {ev.after['due_date']}）"
+    if ev.kind == "start_reached":
+        return f"{title}的開始日到了（{ev.after['start_date']}）"
     return f"{title}：{ev.kind}"
 
 
@@ -240,6 +259,9 @@ def trigger_matches(conn: sqlite3.Connection, rule: Rule, ev: TaskEvent) -> bool
     cfg = rule.trigger
     if rule.scope == "task" and cfg.get("taskId") != ev.task_id:
         return False
+    if ev.kind in SCHEDULED_TRIGGERS:
+        # 日期是否符合由排程判斷（automation_schedule.qualifying_date）；事件只會交給判斷過的那條規則
+        return ev.only_rule == rule.id
     if ev.kind == "status_changed":
         before, after = ev.before, ev.after
         if before is None:
@@ -386,13 +408,14 @@ class ActionContext:
         return cid
 
     def render(self, text: str) -> str:
-        """訊息範本：{task} 觸發的任務標題、{status} 觸發任務目前的狀態、{actor} 觸發的人"""
+        """訊息範本：{task} 觸發的任務標題、{status} 觸發任務目前的狀態、{actor} 觸發的人、{due} 到期日"""
         ev = self.event
         actor = _user_name(self.conn, ev.actor_id) if ev.actor_id is not None else "自動化"
         return (
             text.replace("{task}", ev.after["title"])
             .replace("{status}", _status_name(self.conn, ev.after["status_id"]))
             .replace("{actor}", actor)
+            .replace("{due}", ev.after["due_date"] or "（未設定到期日）")
         )
 
     def after_commit(self, fn: AfterCommit) -> None:
@@ -536,7 +559,12 @@ def normalize_trigger(conn: sqlite3.Connection, data: Any, scope: str) -> tuple[
         if kind == "task_created":
             raise RuleError("單一任務規則不能用「建立任務」觸發", ["trigger", "type"])
         cfg["taskId"] = _watched_task(conn, data.get("taskId"), ["trigger", "taskId"])
-    if kind == "status_changed":
+    if kind == "due_soon":
+        days = data.get("days")
+        if isinstance(days, bool) or not isinstance(days, int) or not 0 <= days <= DUE_SOON_MAX_DAYS:
+            raise RuleError(f"天數須為 0–{DUE_SOON_MAX_DAYS} 的整數（0 = 到期當天）", ["trigger", "days"])
+        cfg["days"] = days
+    elif kind == "status_changed":
         for key in ("fromStatusId", "toStatusId"):
             v = data.get(key)
             if v is not None:
@@ -638,6 +666,8 @@ class Outcome:
 
     runs: int = 0
     after_commit: list[AfterCommit] = field(default_factory=list)
+    #: 各結果的執行紀錄筆數（success / failed / skipped）
+    counts: dict[str, int] = field(default_factory=dict)
 
     def run_after_commit(self, db: Database, background: bool = True) -> None:
         for fn in self.after_commit:
@@ -662,6 +692,7 @@ class _Chain:
         self.fired: set[tuple[int, int, str]] = set()
         self.runs = 0
         self.after_commit: list[AfterCommit] = []
+        self.counts: dict[str, int] = {}
 
     def run(self) -> None:
         while self.queue:
@@ -669,6 +700,8 @@ class _Chain:
             if _live_task(self.conn, ev.task_id) is None:
                 continue
             for rule in _candidate_rules(self.conn, ev.kind):
+                if ev.only_rule is not None and rule.id != ev.only_rule:
+                    continue
                 if not trigger_matches(self.conn, rule, ev) or not conditions_match(self.conn, rule.conditions, ev.after):
                     continue
                 key = (rule.id, ev.task_id, ev.kind)
@@ -716,6 +749,7 @@ class _Chain:
         self.conn.execute("RELEASE automation_rule")
 
     def _log(self, rule: Rule, ev: TaskEvent, status: str, message: str) -> None:
+        self.counts[status] = self.counts.get(status, 0) + 1
         log_run(self.conn, rule.id, ev, status, message, self.now)
 
 
@@ -748,6 +782,12 @@ def on_task_written(
     emit_task_events(conn, events, now)
     if conn.execute("SELECT 1 FROM automation_rules WHERE enabled = 1 LIMIT 1").fetchone() is None:
         return Outcome()
+    return run_events(conn, events, now)
+
+
+def run_events(conn: sqlite3.Connection, events: list[TaskEvent], now: int) -> Outcome:
+    """跑一組事件（含連鎖）；同 on_task_written 的保護：引擎本身出錯時撤回自動化的改動、只記 log。
+    任務 API 以外的事件來源（例如每日排程的日期觸發）自行組 TaskEvent 後呼叫這裡（同一個 transaction 內）。"""
     chain = _Chain(conn, now)
     chain.queue.extend(events)
     conn.execute("SAVEPOINT automations")
@@ -759,4 +799,4 @@ def on_task_written(
         conn.execute("RELEASE automations")
         return Outcome()
     conn.execute("RELEASE automations")
-    return Outcome(chain.runs, chain.after_commit)
+    return Outcome(chain.runs, chain.after_commit, chain.counts)
