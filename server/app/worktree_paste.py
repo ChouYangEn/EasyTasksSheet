@@ -15,6 +15,8 @@ import re
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from .worktree_path import is_garbled, repair_mojibake, unquote_c
+
 MAX_BYTES = 200_000
 MAX_ENTRIES = 500
 #: 回傳的無法辨識行上限（避免回應過大）
@@ -41,6 +43,9 @@ class ParsedWorktree:
     prunableReason: str = ""
     #: 可能是暫時性 / 代理產生的原因（提示用，非判決）
     tempReasons: list[str] = field(default_factory=list)
+    #: 路徑編碼：'' 正常；'repaired' 已自動還原亂碼（原文在 originalPath）；'garbled' 可能有亂碼、無法還原
+    pathEncoding: str = ""
+    originalPath: str = ""
 
     @property
     def isTemp(self) -> bool:
@@ -138,6 +143,17 @@ def guess_repo(entries: list[ParsedWorktree]) -> str:
         return ""
     name = folder_name(entries[0].path)
     return name[:-4] if name.lower().endswith(".git") and len(name) > 4 else name
+
+
+def _fix_path(e: ParsedWorktree) -> None:
+    """還原 git 的 `"..."` 八進位跳脫；cp950 / cp1252 亂碼能完整還原就還原，否則標記可能有亂碼"""
+    path = unquote_c(e.path)
+    fixed = repair_mojibake(path)
+    if fixed is not None:
+        e.originalPath, e.pathEncoding, path = path, "repaired", fixed
+    elif is_garbled(path):
+        e.pathEncoding = "garbled"
+    e.path = path
 
 
 def parse_worktree_list(text: str) -> ParseResult:
@@ -251,5 +267,6 @@ def parse_worktree_list(text: str) -> ParseResult:
         bad(no, s)
 
     for e in entries:
+        _fix_path(e)
         e.tempReasons = temp_reasons(e.path, e.branch, e.isDetached)
     return ParseResult(entries, unparsed, unparsed_n, truncated, guess_repo(entries))

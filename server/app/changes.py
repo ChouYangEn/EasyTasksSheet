@@ -18,6 +18,8 @@ EntityType = Literal[
     "task_comment",
     # 自動化規則（entity_id = 規則 id；規則新增 / 修改 / 刪除與每次執行；前端重抓規則與執行紀錄）
     "automation",
+    # 站內通知（entity_id = 收件人的 user id；SSE 只送給收件人本人，前端重抓鈴鐺，見 notify_inbox.py）
+    "notification",
 ]
 ChangeAction = Literal["create", "update", "delete"]
 

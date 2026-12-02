@@ -230,3 +230,55 @@ fable 三方審查與修正：
 驗收數字（實測）：`npm run check` 全過（lint、typecheck、vitest 536 / 46 檔、pytest 895（新增 `test_automation_schedule.py` 17 個）、build）；`E2E_PORT=4012 npx playwright test` 112/112（retries 0、無 skip；新增 `automation-due.spec.ts` 2 個，設 `SHOTS_DIR` 可輸出編輯對話框、自動化頁的 1440 / 768 截圖）。
 
 已知限制 / 待決策：日期觸發一天只檢查一次（不是即時；改了到期日要等下一次檢查或按「立即檢查」）；新建「已逾期」「開始日到了」規則時，目前已符合的任務會在下一次檢查各觸發一次；成員建立的全域規則沒有審核（可用「通知成員」寄給某角色全體，受既有每人每小時 / 全站每日上限保護），若成為問題 root 可在權限設定收回 `automations.manage`；152 上的每日排程尚未實測（需部署後隔天確認「上次檢查」時間）。
+
+## 站內通知中心（2026-12-02，分支 `claude/inbox`）
+
+使用者回饋：不想申請 Gmail 等帳號；實驗室用 Microsoft Teams，但 Teams 的 Workflows webhook 不好用。需要「完全不用外部帳號」的通知方式。規格見 [docs/design/notifications.md](docs/design/notifications.md) §15、§16。
+
+做了什麼：
+1. **頂欄鈴鐺＋未讀數**：通知清單（誰、做了什麼、哪個任務、時間、留言摘錄；全部 / 未讀、全部標為已讀、載入更多）；點一則開啟任務抽屜，同一任務的未讀一併標為已讀。即時更新走現有 SSE（新的 `notification` 流水只送給收件人本人）。
+2. **同一套事件、兩種投遞管道**：新增 `notify.deliver()` 為唯一投遞入口，內建事件（被指派、被 @、相關任務新留言、完成（預設關））與自動化「通知成員」依每個人的偏好分流到「站內」與「Email」；沒有第二套事件定義。同一任務未讀的「新留言」24 小時內合併成一則。
+3. **每日到期 / 逾期提醒**：在個人的提醒時間（預設 9 點）為每個「我負責、今天到期或已逾期、未完成」的任務各一則，舊的未讀提醒被取代；由現有背景工作（通知的 job）每分鐘檢查，不需要寄信設定。
+4. **個人設定「通知方式」**：事件 × 管道表（站內 / Email 分別勾；Email 沒設定 SMTP、自己關閉或沒填 Email 時整欄停用並寫出原因）、每日提醒時間、桌面通知按鈕。
+5. **自動化「通知成員」**：新增「通知方式」（站內 / Email，預設站內；沒設定寄信時 Email 不能勾）；第一期舊規則（沒有 channels）視為兩者都送。站內防洪：同一人一小時最多 50 則自動化通知。
+6. **桌面通知**：用頁面內的 `Notification` API（分頁開著時才有效，分頁在背景才跳）；實測 Chrome / Edge 158 在自簽憑證、已略過警告的 https 頁面 `isSecureContext = true`、授權後能跳出通知，Service Worker 註冊失敗所以不做 Web Push。
+7. **保留期限**：已讀 90 天、未讀 365 天後清除（背景工作每天一次）。成員停用不再收新通知、舊的保留；任務刪除時通知隱藏、還原後重現。JSON 匯出 / 匯入與 sync-push 不帶通知；.db 備份與搬家包是整份資料庫，會帶著。
+8. migration `0025_inbox`（`inbox_notifications`、`notification_prefs.inbox_events` / `inbox_due_on`）；沒有新增套件、沒有新環境變數。手機寬度頂欄隱藏頁面標題與使用者選單箭頭，放得下鈴鐺。
+9. 文件：notifications.md 加 §15 站內通知、§16「為什麼不用 Teams webhook」與「寄到 Teams 頻道信箱」的查證；HANDOFF、permissions、sync 同步更新。
+
+測試：pytest 新增 `test_inbox.py`（收件人、偏好分流、合併、已讀、分頁、只能讀寫自己的、流水只給收件人、刪除 / 還原、保留期限、到期提醒、自動化動作、防洪）；vitest 新增 `inbox/model.test.ts`、補 `integrations/model.test.ts`；E2E 新增 `inbox.spec.ts`（A 指派給 B → B 鈴鐺即時 1 → 點開跳到任務、歸零；@提及同理；全部標為已讀；設定頁與 375px 版面）。
+
+驗收數字（實測）：`npm run check` 全過（lint、typecheck、vitest 545 / 47 檔、pytest 911、build；再合入日期選擇器小優化後 vitest 556、pytest 911）；`E2E_PORT=4011 npx playwright test` 114/114（retries 0、無 skip；合入日期選擇器後相關 8 個 spec 22/22 再跑通過；新增 `inbox.spec.ts` 2 個，設 `SHOTS_DIR` 可輸出鈴鐺面板與設定頁的 1280 / 375 截圖）。開發中曾有一次全套跑時 `undo.spec.ts` 的 Tooltip 斷言失敗，單獨重跑與之後的全套重跑都通過，未再重現。
+
+已知限制 / 待決策：桌面通知的「是否允許通知」詢問框能否在 152 的憑證錯誤頁跳出無法用自動化測試驗證（授權後能跳通知已實測）；桌面通知只在分頁開著時有效（不做 Web Push）；Teams 頻道信箱方案仍需一組 SMTP 帳號（臺大計中帳號即可），要不要做「寄到固定信箱」的頻道種類待使用者決定。
+
+## 日期選擇器小優化：區間看得見（2026-12-02，分支 `claude/date-picker-polish`）
+
+使用者需求：「變好用、變好看、方便選；選範圍的要讓人清楚看見選的範圍；小優化就好」。只調整既有的共用元件（`ui/DatePicker.tsx`、`ui/date.css`、`lib/dates.ts`），沒有改架構、沒有新套件，既有的鍵盤 / ARIA / E2E 定位不變。設計與前後截圖見 [docs/design/date-picker.md](docs/design/date-picker.md) §7、`docs/design/date-picker/`。
+
+做了什麼：
+1. **區間看得見**：開始 / 結束兩端都是實心圓、中間是跨週不中斷的連續色帶；滑鼠停在某天、鍵盤在月曆移動、或在文字框打字時，色帶即時預覽到那一天，移開就復原。
+2. **區間摘要**：面板上方顯示「開始 2026-12-05（六）→ 結束 2026-12-12（六）、8 天」（含頭尾），標出正在編輯的那一端；另一端未設定或順序顛倒也會寫明。任務清單 / 抽屜、甘特排入日期、匯報期間都有，**稽核紀錄自訂區間**本輪補上。
+3. **快捷區間**（一次填好兩端）：甘特「排入日期」本週 / 下週 / 本月 / 下個月；稽核自訂區間 近 7 天 / 本週 / 上週 / 本月。
+4. **好點好掃**：快捷選項改 2 × 2 並附實際日期（「下週一　12/7 週一」）；匯報與稽核這種「查過去」的地方改成 今天 / 昨天 / 一週前 / 一個月前；月份箭頭並排靠右且加大、離開本月時出現「回今天」；日期格整格可點、hover / 選取為圓形；週末與月外日期只用文字深淺區分。
+
+驗收數字（實測，合併最新 `main`（含 `claude/automation-due`）後重跑）：`npm run check` 全過（lint、typecheck、vitest 547 / 46 檔（本輪新增 11 例）、pytest 895、build）；`E2E_PORT=4013 npx playwright test` 114/114（retries 0、無 skip；`date-picker.spec.ts` 新增 2 個區間測試）。
+
+已知限制：任務就地編輯一次只送一個欄位，所以沒有快捷區間；觸控裝置沒有 hover 預覽（仍看得到已存的區間與摘要）；仍是單月曆。
+
+## 工程追蹤：worktree 路徑亂碼、所屬專案、總覽工程問題（2026-12-02，分支 `claude/eng-worktree-fix`）
+
+使用者回報：(1)「編輯 worktree 紀錄」中電腦「629曉恩」的路徑顯示為 `C:/Users/629/Desktop/local?洌???worktrees/pyDMS_ntr`；(2)「worktree 管理那裡沒有顯示專案，不方便」；(3)「工程追蹤的『問題』部分，感覺可以也列在總覽裡面」。規格見 [docs/design/eng-tracking.md](docs/design/eng-tracking.md) §2.1、§16、§17 與 [gantt-overview.md](docs/design/gantt-overview.md) §B6。
+
+做了什麼：
+1. **亂碼根因**：在中文 Windows 的 PowerShell 5.1 執行 `git worktree list | Set-Clipboard`（文件原本就這樣建議），PowerShell 以 cp950 解讀 git 的 UTF-8 輸出，中文變成 `?`，資訊已遺失。已在本機重現（`[Console]::OutputEncoding` 設 950 時 `local 的 worktrees` → `local ??worktrees`）。掃描（伺服器 / CLI）與回報腳本本來就以 UTF-8 讀 git 輸出，實測含中文、空白、全形字元的路徑正確；另外都加上 `-c core.quotepath=false` 並還原 git 的 `"..."` 八進位跳脫。
+2. **貼上對話框**：改為建議 `[Console]::OutputEncoding = [Text.Encoding]::UTF8; git worktree list | Set-Clipboard`（或 Git Bash `> /dev/clipboard`）；沒有遺失的 cp950 / cp1252 亂碼自動還原（「已還原編碼」），已遺失者標「路徑可能有亂碼」、預設不勾並顯示說明。
+3. **以正確路徑覆蓋舊亂碼紀錄**（不產生重複）：同電腦、分支相容、去掉亂碼段後 ASCII 部分依序對得上、且唯一 → 回報自動改正；掃描 / 貼上標「修正亂碼路徑」、登記即改正；頁面上回報已有正確路徑時提示「回報中的正確路徑 → 更新路徑」。紀錄列與編輯對話框顯示「路徑可能有亂碼，請重新掃描或手動修正」。新模組 `server/app/worktree_path.py`。
+4. **所屬專案**：依 repo 名稱（不分大小寫、忽略 `-` `_` 空白）或工程追蹤的 GitHub 連動設定自動對應本系統專案；編輯對話框可改為手動指定 / 不屬於任何專案 / 改回自動；清單分支前顯示專案色點標籤、工具列「依專案篩選」。migration `0024_worktree_project`（`project_id`、`project_set`），匯出入帶 `projectUid` / `projectSet`。
+5. **總覽「工程問題」**：成員卡片之後一張卡片列未結案數與最近更新 5 筆（狀態、標題、專案、負責人、更新時間），點一筆開到 `/eng?issue=<id>`（展開並捲到該列），「查看全部 →」到問題分頁；0 筆時一行精簡顯示。沿用 `GET /api/eng/issues` 與既有 SSE，不新增 API；權限同工程追蹤頁（登入成員）。
+
+測試：pytest 新增 `test_eng_worktree_fix.py`（中文路徑解析、八進位跳脫、cp950 亂碼模擬與比對、回報 / 貼上 / 掃描覆蓋亂碼紀錄、真實 git 中文路徑掃描、專案對應規則與 API、匯出）；vitest 新增 `projectModel.test.ts`、`overview/engIssues.test.ts`，擴充 `model.test.ts`、`pasteModel.test.ts`；E2E 新增 `eng-worktree-fix.spec.ts`（3 個；設 `ENG_SHOT_DIR` 可輸出 1440 / 768 截圖）。
+
+驗收數字（實測，已併入 main 的自動化到期觸發與日期選擇器小優化後重跑）：`npm run check` 全過（lint、typecheck、vitest 557、pytest 917（新增 `test_eng_worktree_fix.py` 22 個）、build）；`E2E_PORT=4014 npx playwright test` 115/115（retries 0、無 skip；併入日期選擇器小優化後重跑 eng 相關 5 個 spec + gantt-overview + date-picker 共 20/20）。
+
+使用者那筆亂碼紀錄怎麼修：`?` 處原字已遺失，無法從資料庫還原。三種方式擇一：(a) 在那台電腦用 UTF-8 重新複製 `git worktree list`（見貼上對話框說明）貼上，該筆會標「修正亂碼路徑」，登記即改正；(b) 在那台電腦執行回報腳本 `node scripts/report-worktrees.mjs --server <網址>`，回報後自動改正；(c) 「⋯ → 編輯」直接把路徑改成正確的中文路徑。

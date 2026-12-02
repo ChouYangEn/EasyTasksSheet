@@ -21,7 +21,7 @@
 **後續（未做）**
 
 - ~~**到期日到達 / 逾期**觸發~~：已做（§13）。
-- ~~寄 Email / 發 webhook 通知動作~~：已依 §12 加上「通知成員（Email）」`notify_users` 與「貼到頻道」`post_to_channel`（[notifications.md](notifications.md)）。
+- ~~寄 Email / 發 webhook 通知動作~~：已依 §12 加上「通知成員」`notify_users`（2026-12-02 起支援站內通知，見 notifications.md §15） 與「貼到頻道」`post_to_channel`（[notifications.md](notifications.md)）。
   通知也訂閱了本引擎的事件匯流（`add_task_listener` / `add_comment_listener`），不另做第二套掛點。
 - 規則複製、規則範本、「立即試跑」。
 

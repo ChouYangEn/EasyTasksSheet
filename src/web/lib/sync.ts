@@ -40,6 +40,8 @@ export const ENTITY_QUERY_KEYS: Record<EntityType, QueryKey[]> = {
   task_comment: [['taskComments'], queryKeys.tasks.lists(), TASK_DETAILS, AUDIT, INSIGHTS],
   // 自動化規則（features/automations）：規則清單、任務詳情的自動化區、執行紀錄
   automation: [['automations'], AUDIT],
+  // 站內通知（features/inbox）：鈴鐺的未讀數與清單
+  notification: [['inbox']],
 };
 
 /** 一批變更需要 invalidate 的查詢鍵（去重；meId 被修改時一併重抓 me） */

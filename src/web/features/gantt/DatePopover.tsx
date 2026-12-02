@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Task } from '../../../shared/tasks.ts';
+import { rangePicks } from '../../lib/dates.ts';
+import { todayString } from '../../lib/format.ts';
 import { Button, DateInput, Field } from '../../ui/index.ts';
 
 export type DatePopoverState = { task: Task; anchor: DOMRect };
@@ -38,6 +40,12 @@ export function DatePopover({
   }, [onClose]);
 
   const invalid = !!start && !!due && due < start;
+  // 快捷區間（本週 / 下週 / 本月 / 下個月）：一次填好開始日與到期日
+  const picks = rangePicks(today ?? todayString(), 'upcoming');
+  const setRange = (a: string, b: string) => {
+    setStart(a);
+    setDue(b);
+  };
   const empty = !start && !due;
   const width = 280;
   const left = Math.max(8, Math.min(anchor.right - width, window.innerWidth - width - 8));
@@ -78,6 +86,9 @@ export function DatePopover({
             max={due || undefined}
             rangeStart={start || undefined}
             rangeEnd={due || undefined}
+            rangePart="start"
+            rangePicks={picks}
+            onRangeChange={setRange}
           />
         </Field>
         <Field label="到期日" error={invalid ? '到期日不可早於開始日' : undefined}>
@@ -89,6 +100,9 @@ export function DatePopover({
             min={start || undefined}
             rangeStart={start || undefined}
             rangeEnd={due || undefined}
+            rangePart="end"
+            rangePicks={picks}
+            onRangeChange={setRange}
           />
         </Field>
         <div className="gantt-popover-actions">

@@ -9,7 +9,8 @@
    套用防洪規則後標成 sending；組好訊息。
 2. **放開資料庫鎖**，在執行緒池送出（SMTP / webhook）。
 3. 再開 transaction 記結果：成功 sent；失敗依 SendError.kind 重試、暫停管道或標 failed。
-另外每分鐘檢查一次每日摘要，每天修剪一次 30 天前的已結束紀錄。
+另外每分鐘檢查一次每日摘要與站內到期提醒（notify_inbox.generate_due，不需要寄信設定），
+每天修剪一次 30 天前的已結束紀錄與過期的站內通知（notify_inbox.prune）。
 啟動時把殘留的 sending 改回 pending（服務在送出途中被重啟時，那一筆可能重寄一次：至少一次送達）。
 """
 
@@ -24,7 +25,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Callable
 
-from . import notify, notify_render as render, notify_secrets
+from . import notify, notify_inbox, notify_render as render, notify_secrets
 from .config import config
 from .db import Database
 from .notify_send import SendError, Senders, SmtpConfig, build_email, signed_headers
@@ -167,6 +168,10 @@ class Dispatcher:
         t = self.now()
         if t - self._last_digest_check >= DIGEST_CHECK_MS:
             self._last_digest_check = t
+            try:
+                self.inbox_due()
+            except Exception:  # noqa: BLE001（站內提醒出錯不影響寄信）
+                log.exception("站內到期提醒產生失敗")
             djobs = self._claim_digests()
             if djobs:
                 self._send_and_record(djobs)
@@ -181,7 +186,16 @@ class Dispatcher:
                 "DELETE FROM notify_outbox WHERE status IN ('sent', 'failed', 'skipped') AND created_at < ?",
                 (t - PRUNE_AFTER_MS,),
             )
-            return cur.rowcount
+            n = cur.rowcount
+            n += notify_inbox.prune(conn, t)
+            return n
+
+    def inbox_due(self) -> int:
+        """站內到期提醒（每人每天一次，在個人的提醒時間之後）"""
+        t = self.now()
+        local = local_now(t, self.settings.tz)
+        with self.db.tx() as conn:
+            return notify_inbox.generate_due(conn, t, local.date().isoformat(), local.hour)
 
     # ── 取出到期的組 ──
 

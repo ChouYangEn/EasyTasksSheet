@@ -18,6 +18,7 @@ import {
   type IssueStatus,
   type ManualIssue,
 } from '../../../shared/engManual.ts';
+import { useSearchParams } from 'react-router';
 import { errorMessage } from '../../lib/api.ts';
 import { formatDateTime } from '../../lib/format.ts';
 import { useUsersById } from '../../lib/hooks.ts';
@@ -69,6 +70,7 @@ import {
   linkedRepo,
   needsGithubSync,
   openIssueCount,
+  readIssueFocus,
   visibleIssues,
 } from './model.ts';
 
@@ -487,12 +489,15 @@ function IssueDetail({ issue }: { issue: ManualIssue }) {
 function IssueRow({
   issue,
   expanded,
+  focused = false,
   onToggle,
   onEdit,
   onDelete,
 }: {
   issue: ManualIssue;
   expanded: boolean;
+  /** 由 ?issue=<id> 開到這一列（總覽「工程問題」）：捲到畫面中並短暫標示 */
+  focused?: boolean;
   onToggle: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -549,6 +554,8 @@ function IssueRow({
         data-status={issue.status}
         data-closed={closed || undefined}
         data-expanded={expanded || undefined}
+        data-focused={focused || undefined}
+        data-issue-id={issue.id}
       >
         <td className="eng-col-expand">
           <button
@@ -660,12 +667,19 @@ export function IssuesTab({
   names: string[];
 }) {
   const listId = useId();
-  const [showClosed, setShowClosed] = useState(false);
   const [editing, setEditing] = useState<ManualIssue | null>(null);
   const [deleting, setDeleting] = useState<ManualIssue | null>(null);
   const [githubOpen, setGithubOpen] = useState(false);
   const statuses = useStatusList('issue');
   const all = query.data?.issues;
+  // ?issue=<id>（從總覽點進來）：該問題預設展開（已結案時一併顯示已結案），並捲到畫面中
+  const [searchParams] = useSearchParams();
+  const focusId = readIssueFocus(searchParams);
+  const focusTarget = focusId != null ? all?.find((i) => i.id === focusId) : undefined;
+  const [focusDismissed, setFocusDismissed] = useState(false);
+  /** null = 使用者尚未切換：開到已結案的問題時預設顯示已結案 */
+  const [showClosedPick, setShowClosed] = useState<boolean | null>(null);
+  const showClosed = showClosedPick ?? (focusTarget != null && isClosedIssue(statuses, focusTarget.status));
   const issues = all ? visibleIssues(all, showClosed, statuses) : undefined;
   const closedCount = all ? all.length - openIssueCount(all, statuses) : 0;
 
@@ -675,13 +689,36 @@ export function IssuesTab({
   );
   useBeforeUnloadWhileUploading(store);
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set());
-  const toggle = (id: number) =>
+  const focusOpen = focusTarget != null && !focusDismissed;
+  const isOpen = (id: number) => expanded.has(id) || (focusOpen && id === focusId);
+  const scrolledTo = useRef<number | null>(null);
+  useEffect(() => {
+    if (!focusTarget || scrolledTo.current === focusTarget.id) return;
+    scrolledTo.current = focusTarget.id;
+    const id = focusTarget.id;
+    window.requestAnimationFrame(() => {
+      document
+        .querySelector(`[data-issue-id="${id}"]`)
+        ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+  }, [focusTarget]);
+  const toggle = (id: number) => {
+    if (focusOpen && id === focusId) {
+      setFocusDismissed(true);
+      setExpanded((s) => {
+        const next = new Set(s);
+        next.delete(id);
+        return next;
+      });
+      return;
+    }
     setExpanded((s) => {
       const next = new Set(s);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
+  };
   const extras: ExtrasCtx = {
     attachments: query.data?.attachments ?? {},
     previews: query.data?.previews ?? {},
@@ -793,7 +830,8 @@ export function IssuesTab({
                         <IssueRow
                           key={i.id}
                           issue={i}
-                          expanded={expanded.has(i.id)}
+                          expanded={isOpen(i.id)}
+                          focused={i.id === focusId}
                           onToggle={() => toggle(i.id)}
                           onEdit={() => setEditing(i)}
                           onDelete={() => setDeleting(i)}

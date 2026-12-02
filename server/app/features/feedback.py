@@ -4,7 +4,7 @@
 「轉成任務」需 `feedback.manage` 與 `tasks.edit`：同一個 transaction 建立任務、寫稽核、把回報標記為已轉任務並連到該任務。
 
 status 由後端推導：resolved 優先；否則有關聯任務（task_id）即 converted，其餘 open。
-舊版的排程日（scheduled_date）保留不動，只用來顯示「原排程」與轉任務時預填到期日；舊的 scheduled 狀態由 0024 改為 open。
+舊版的排程日（scheduled_date）保留不動，只用來顯示「原排程」與轉任務時預填到期日；舊的 scheduled 狀態由 0026 改為 open。
 刪除為實際刪除。
 """
 

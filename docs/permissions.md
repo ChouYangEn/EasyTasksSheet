@@ -98,6 +98,7 @@ root 在「權限設定」頁勾選 / 取消 manager 與 user 的各項權限，
 | `GET /api/insights`                                            | `insights.view`（只讀）                                   |
 | `/api/admin/integrations*`（寄信設定、頻道、測試、發送紀錄、重送） | `integrations.manage`（預設只有 root；受保護）；API 永遠不回傳 SMTP 密碼與 webhook 網址 |
 | `GET / PATCH /api/notifications/prefs`、`POST /api/notifications/test` | 登入即可，只能讀寫自己的 Email 與通知偏好（測試信每人 10 分鐘 3 次） |
+| `GET /api/inbox`、`GET /api/inbox/summary`、`POST /api/inbox/read` | 登入即可，**只能讀寫自己的**站內通知（沒有讀別人通知的 API，管理員也一樣）；標為已讀不受協作權限的寫入守門。SSE / `GET /api/changes` 的 `notification` 流水只送給收件人本人 |
 | `GET /api/notifications/channels`                              | 登入即可；只有頻道名稱與種類（給自動化規則的「貼到頻道」選單），不含網址 |
 | `PATCH /api/admin/users/:id`、`POST /api/admin/users` 帶 `email` | `members.manage`（管理者可代填成員的通知 Email）；`GET /api/users`（全員可見）**不含** email |
 | `GET /api/tasks/dependency-edges`、`GET /api/tasks?focus=`      | 登入即可（與其他任務讀取相同）                            |

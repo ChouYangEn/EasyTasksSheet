@@ -167,7 +167,7 @@ SPECS: tuple[Spec, ...] = (
             F("kind", "kind", "str", extra=("problem", "feedback")),
             F("title", "title", "str", extra=500),
             F("body", "body", "str", extra=100_000),
-            # scheduled 為 0024 之前的舊狀態：讀入時由 normalize_feedback_items 改為 open（排程日照常保留）
+            # scheduled 為 0026 之前的舊狀態：讀入時由 normalize_feedback_items 改為 open（排程日照常保留）
             F("status", "status", "str", extra=("open", "scheduled", "converted", "resolved")),
             F("scheduledDate", "scheduled_date", "date", True),
             F("reporterUsername", "reporter_id", "user", True),
@@ -175,7 +175,7 @@ SPECS: tuple[Spec, ...] = (
             F("updatedByUsername", "updated_by", "user", True),
             _CREATED,
             _UPDATED,
-            # 回報箱「轉成任務」（0024）：以任務 uid 關聯；舊匯出檔沒有時為未轉換
+            # 回報箱「轉成任務」（0026）：以任務 uid 關聯；舊匯出檔沒有時為未轉換
             F("taskUid", "task_id", "ref", True, "tasks", default=None),
             _ts_default("convertedAt", "converted_at"),
             F("convertedByUsername", "converted_by", "user", True, default=None),
@@ -247,10 +247,13 @@ SPECS: tuple[Spec, ...] = (
             _UPDATED,
             # eng-v2（0011）新增欄位：舊匯出檔沒有時用預設值
             F("machineId", "machine_id", "str", True, 64, default=None),
-            F("source", "source", "str", extra=("manual", "report", "scan"), default="manual"),
+            F("source", "source", "str", extra=("manual", "report", "scan", "paste"), default="manual"),
             F("repo", "repo", "str", extra=200, default=""),
             F("headSha", "head_sha", "str", True, 64, default=None),
             F("deletedAt", "deleted_at", "int", True, default=None),
+            # 所屬專案（0024）：projectSet = false 為自動對應（projectUid 不使用）
+            F("projectUid", "project_id", "ref", True, "projects", default=None),
+            F("projectSet", "project_set", "bool", default=False),
         ),
         title="path",
     ),

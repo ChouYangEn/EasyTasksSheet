@@ -2,7 +2,7 @@
 
 - 狀態：已實作（2026-12-02，分支 `claude/calendar-reportbox`）；取代「問題回饋 + 月曆」（舊規格見 [feedback-calendar.md](feedback-calendar.md) 的說明）
 - 相關：[task-calendar.md](task-calendar.md)（排程改到任務月曆）、[../permissions.md](../permissions.md)、[undo.md](undo.md)、[audit-log.md](audit-log.md)、[../sync.md](../sync.md)
-- 程式：後端 `server/app/features/feedback.py`、migration `0024_report_box.sql`；前端 `src/web/features/feedback/`（`FeedbackPage`、`FeedbackList`、`FeedbackCard`、`FeedbackDialogs`、`SourceReportLink`、`model.ts`）、`src/shared/feedback.ts`
+- 程式：後端 `server/app/features/feedback.py`、migration `0026_report_box.sql`；前端 `src/web/features/feedback/`（`FeedbackPage`、`FeedbackList`、`FeedbackCard`、`FeedbackDialogs`、`SourceReportLink`、`model.ts`）、`src/shared/feedback.ts`
 
 ## 1. 為什麼改
 
@@ -30,7 +30,7 @@
 
 ## 4. 既有資料（不做破壞性 migration）
 
-`0024_report_box.sql`（取號時 main 上已有 0023）：
+`0026_report_box.sql`（合併時 main 上已有 0025）：
 
 - 新增 `task_id`（→ `tasks.id`，`ON DELETE SET NULL`）、`converted_at`、`converted_by` 與索引 `feedback_task_idx`。
 - 舊的 `status = 'scheduled'` 改為 `'open'`；**`scheduled_date` 原封保留**，`updated_at` 不動（多台電腦同步不會誤判成新的修改）。沒有刪除任何欄位或資料列。

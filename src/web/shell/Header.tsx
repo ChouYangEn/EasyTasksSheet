@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { InboxBell } from '../features/inbox/InboxBell.tsx';
 import { PresenceStack } from '../features/presence/PresenceStack.tsx';
 import { QuickAdd } from '../features/tasks/QuickAdd.tsx';
 import { UndoButtons } from '../features/undo/UndoButtons.tsx';
@@ -8,7 +9,7 @@ import { ROLE_BADGE_TONES, ROLE_LABELS } from '../lib/permissions.ts';
 import { Avatar, Badge, Button, Icon, Menu } from '../ui/index.ts';
 import { ChangePasswordDialog } from './ChangePasswordDialog.tsx';
 
-/** 頂欄：頁面標題、全域 QuickAdd、復原 / 重做、使用者選單（變更密碼、登出） */
+/** 頂欄：頁面標題、全域 QuickAdd、復原 / 重做、在線成員、通知鈴鐺、使用者選單（變更密碼、登出） */
 export function Header({
   title,
   onOpenMenu,
@@ -37,6 +38,7 @@ export function Header({
       </div>
       {user && <UndoButtons />}
       {user && <PresenceStack title={title} />}
+      {user && <InboxBell />}
       {user && (
         <Menu
           align="end"
@@ -51,7 +53,7 @@ export function Header({
             >
               <Avatar user={user} size="md" tooltip={false} />
               <span className="user-trigger-name">{user.displayName}</span>
-              <Icon name="chevronDown" className="text-tertiary" />
+              <Icon name="chevronDown" className="user-trigger-chevron text-tertiary" />
             </button>
           )}
           items={[

@@ -179,7 +179,7 @@ test('設定 SMTP → 寄測試信 → 成員被指派任務時收到 Email', as
 
     // ── 成員在個人設定填 Email ──
     const m = await openAs(browser, E2E_USERS.member, '/settings');
-    await expect(m.page.getByRole('heading', { name: 'Email 通知' })).toBeVisible();
+    await expect(m.page.getByRole('heading', { name: '通知方式' })).toBeVisible();
     await m.page.getByLabel('Email', { exact: true }).fill('Member@Example.com');
     await m.page.getByRole('button', { name: '儲存通知設定' }).click();
     await expect(toasts(m.page).getByText('通知設定已儲存')).toBeVisible();

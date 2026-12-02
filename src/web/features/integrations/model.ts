@@ -40,11 +40,18 @@ export type PrefsDraft = {
   email: string;
   emailMode: EmailMode;
   events: Record<NotifyEvent, boolean>;
+  inboxEvents: Record<NotifyEvent, boolean>;
   digestHour: number;
 };
 
 export function prefsDraft(p: NotificationPrefs): PrefsDraft {
-  return { email: p.email ?? '', emailMode: p.emailMode, events: { ...p.events }, digestHour: p.digestHour };
+  return {
+    email: p.email ?? '',
+    emailMode: p.emailMode,
+    events: { ...p.events },
+    inboxEvents: { ...p.inboxEvents },
+    digestHour: p.digestHour,
+  };
 }
 
 /** 只送有變動的欄位 */
@@ -55,9 +62,26 @@ export function prefsPatch(draft: PrefsDraft, p: NotificationPrefs): Notificatio
   if (draft.emailMode !== p.emailMode) out.emailMode = draft.emailMode;
   if (draft.digestHour !== p.digestHour) out.digestHour = draft.digestHour;
   const events: Partial<Record<NotifyEvent, boolean>> = {};
-  for (const e of NOTIFY_EVENTS) if (draft.events[e] !== p.events[e]) events[e] = draft.events[e];
+  const inbox: Partial<Record<NotifyEvent, boolean>> = {};
+  for (const e of NOTIFY_EVENTS) {
+    if (draft.events[e] !== p.events[e]) events[e] = draft.events[e];
+    if (draft.inboxEvents[e] !== p.inboxEvents[e]) inbox[e] = draft.inboxEvents[e];
+  }
   if (Object.keys(events).length) out.events = events;
+  if (Object.keys(inbox).length) out.inboxEvents = inbox;
   return out;
+}
+
+/** Email 欄為什麼不能勾（null = 可以勾） */
+export function emailUnavailableReason(
+  p: Pick<NotificationPrefs, 'enabled' | 'emailConfigured'>,
+  draft: Pick<PrefsDraft, 'email' | 'emailMode'>,
+): string | null {
+  if (!p.enabled) return '伺服器已關閉通知功能';
+  if (!p.emailConfigured) return '管理員尚未設定寄信（SMTP），Email 暫時不能用';
+  if (draft.emailMode === 'off') return 'Email 寄送方式是「關閉」';
+  if (!draft.email.trim()) return '先在下方填寫你的 Email';
+  return null;
 }
 
 export const HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => ({

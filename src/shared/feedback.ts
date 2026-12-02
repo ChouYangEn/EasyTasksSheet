@@ -31,7 +31,7 @@ export const feedbackItem = z.object({
   reporterName: z.string().nullable().optional(),
   assigneeId: z.number().int().nullable(),
   updatedBy: z.number().int().nullable(),
-  /** 轉成的任務（0024）；taskDeleted = 任務已被刪除（可重新轉換） */
+  /** 轉成的任務（0026）；taskDeleted = 任務已被刪除（可重新轉換） */
   taskId: z.number().int().nullable().optional(),
   taskTitle: z.string().nullable().optional(),
   taskDeleted: z.boolean().optional(),

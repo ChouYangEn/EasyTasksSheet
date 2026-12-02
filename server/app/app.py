@@ -33,6 +33,7 @@ from .features import site_pack
 from .features import automations
 from .features import insights
 from .features import notifications
+from .features import inbox
 from . import automation_schedule, background as background_jobs, notify_dispatch
 from .notify_send import Senders, origin_hosts
 
@@ -171,6 +172,8 @@ def create_app(
     app.include_router(presence.router, prefix="/api/presence")
     app.include_router(insights.router, prefix="/api/insights")
     app.include_router(notifications.router, prefix="/api/notifications")
+    # 站內通知中心（只讀寫自己的通知）
+    app.include_router(inbox.router, prefix="/api/inbox")
 
     # 未知的 /api/* 一律回 JSON 404（放在所有 API 之後、SPA fallback 之前）
     async def api_not_found() -> JSONResponse:

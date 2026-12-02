@@ -7,6 +7,7 @@ import { useStatusesById, useTasks } from '../../lib/hooks.ts';
 import { Alert, EmptyState, ErrorState, Skeleton } from '../../ui/index.ts';
 import { Gantt } from '../gantt/Gantt.tsx';
 import { isScheduled } from '../gantt/timeline.ts';
+import { EngIssuesSection } from './EngIssues.tsx';
 import { MemberCard, UnassignedCard } from './MemberCard.tsx';
 import { teamMax } from './activity.ts';
 import { formatWeekRange, useOverview, useOverviewActivity } from './useOverview.ts';
@@ -15,7 +16,7 @@ import './overview.css';
 
 const IDLE_SECTION_ID = 'overview-idle';
 
-/** 總覽主畫面（/）：統計列、成員卡片（目前無任務者在前）、精簡甘特圖 */
+/** 總覽主畫面（/）：統計列、成員卡片（目前無任務者在前）、工程問題、精簡甘特圖 */
 export function OverviewPage() {
   const overview = useOverview();
 
@@ -28,6 +29,7 @@ export function OverviewPage() {
       ) : (
         <OverviewBody data={overview.data!} />
       )}
+      <EngIssuesSection />
       <CompactGantt members={overview.data?.members} />
     </div>
   );

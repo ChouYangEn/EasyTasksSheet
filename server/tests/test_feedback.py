@@ -11,7 +11,7 @@ from .helpers import FakeClock, client, create_test_app, create_test_user, login
 
 
 #: 本功能的 migration 編號（與其他分支合併時可能改號）
-MIGRATION_PREFIX = "0024_"
+MIGRATION_PREFIX = "0026_"
 
 
 def setup():
@@ -289,7 +289,7 @@ def test_get_and_delete_single():
 
 
 def test_migration_keeps_scheduled_data(tmp_path):
-    """0024 升級：舊的「已排程」改為待處理，排程日、更新時間與其他欄位原封保留；新增欄位為空"""
+    """0026 升級：舊的「已排程」改為待處理，排程日、更新時間與其他欄位原封保留；新增欄位為空"""
     old = tmp_path / "migrations"
     old.mkdir()
     for f in Path(MIGRATIONS_DIR).glob("*.sql"):

@@ -29,7 +29,7 @@ from ..context import get_ctx
 from ..db import Database
 from ..errors import validation_error
 from ..presence import PresenceEvent, registry_for
-from ..sync_hub import Change, changes_since, first_change_id, hub_for, latest_change_id, sync_options
+from ..sync_hub import Change, changes_since, first_change_id, hub_for, latest_change_id, sync_options, visible_to
 from ..validate import ID_MAX
 
 changes_router = APIRouter()
@@ -71,8 +71,9 @@ def _read_since(request: Request) -> int | None:
 # ── 讀流水 ──
 
 
-def read_changes(db: Database, since: int | None) -> dict[str, Any]:
-    """取 since 之後的流水；since 未給時只回 latestId（用來取得起點）"""
+def read_changes(db: Database, since: int | None, user_id: int | None = None) -> dict[str, Any]:
+    """取 since 之後的流水；since 未給時只回 latestId（用來取得起點）。
+    站內通知的流水只留給 user_id 本人（latestId 照常前進，前端不會因此重抓）"""
     latest_id = latest_change_id(db)
     if since is None or since >= latest_id:
         return {"changes": [], "latestId": latest_id, "hasMore": False, "reset": False}
@@ -82,7 +83,7 @@ def read_changes(db: Database, since: int | None) -> dict[str, Any]:
     has_more = len(rows) > sync_options.max_batch
     lst = rows[: sync_options.max_batch] if has_more else rows
     return {
-        "changes": lst,
+        "changes": [c for c in lst if visible_to(c, user_id)],
         "latestId": lst[-1]["id"] if has_more else latest_id,
         "hasMore": has_more,
         "reset": reset,
@@ -92,7 +93,8 @@ def read_changes(db: Database, since: int | None) -> dict[str, Any]:
 @changes_router.get("")
 async def get_changes(request: Request) -> dict[str, Any]:
     since = _read_since(request)
-    return await to_thread.run_sync(read_changes, get_ctx(request).db, since)
+    ctx = get_ctx(request)
+    return await to_thread.run_sync(read_changes, ctx.db, since, ctx.user["id"])
 
 
 # ── SSE ──
@@ -157,6 +159,7 @@ async def events(request: Request) -> SSEResponse:
     since = min(int(leid), ID_MAX) if math.isfinite(leid) and leid == int(leid) and leid > 0 else since_param
     ctx = get_ctx(request)
     db, now, idle_ms, session_id = ctx.db, ctx.now, ctx.settings.idle_timeout_ms, ctx.session.id
+    user_id = ctx.user["id"]
 
     async def stream() -> AsyncIterator[bytes]:
         queue: asyncio.Queue[list[Change] | PresenceEvent] = asyncio.Queue()
@@ -173,7 +176,7 @@ async def events(request: Request) -> SSEResponse:
             raise
         try:
             latest_id = await to_thread.run_sync(latest_change_id, db)
-            replay = await to_thread.run_sync(read_changes, db, since) if since is not None else None
+            replay = await to_thread.run_sync(read_changes, db, since, user_id) if since is not None else None
             complete = replay is not None and not replay["reset"] and not replay["hasMore"]
             yield sse_event(
                 "ready", _json({"latestId": latest_id, "reset": replay is not None and not complete}), retry=3000
@@ -187,7 +190,8 @@ async def events(request: Request) -> SSEResponse:
                 for row in pending:
                     if row["id"] > sent:
                         sent = row["id"]
-                        yield sse_event("change", _json(row), id=row["id"])
+                        if visible_to(row, user_id):
+                            yield sse_event("change", _json(row), id=row["id"])
                 pending = []
                 try:
                     item = await asyncio.wait_for(queue.get(), max(0.0, deadline - loop.time()))

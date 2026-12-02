@@ -7,11 +7,16 @@ import {
   dueState,
   formatLongDate,
   formatShortYmd,
+  inclusiveDayCount,
   isCompleteDateText,
   monthMatrix,
   parseDateText,
   parseYmd,
+  pastQuickPicks,
   quickPicks,
+  rangePicks,
+  rangeSummaryText,
+  rangeView,
   relativeLabel,
   weekdayLabel,
 } from './dates.ts';
@@ -131,5 +136,95 @@ describe('到期日語意', () => {
     });
     expect(dueAttrs(TODAY, false, TODAY).note).toBe('今天到期');
     expect(dueAttrs('2026-12-09', false, TODAY).title).toBeUndefined();
+  });
+});
+
+describe('區間（開始 ↔ 結束）', () => {
+  it('rangeView：沒有候選時是已存的區間；候選代入正在編輯的一端', () => {
+    expect(rangeView('end', '2026-12-05', '2026-12-12')).toEqual({
+      start: '2026-12-05',
+      end: '2026-12-12',
+      valid: true,
+      preview: false,
+    });
+    // 編輯結束日，滑鼠停在 12/15 → 預覽 12/05 ~ 12/15
+    expect(rangeView('end', '2026-12-05', '2026-12-12', '2026-12-15')).toEqual({
+      start: '2026-12-05',
+      end: '2026-12-15',
+      valid: true,
+      preview: true,
+    });
+    // 編輯開始日
+    expect(rangeView('start', '2026-12-05', '2026-12-12', '2026-12-01')).toMatchObject({
+      start: '2026-12-01',
+      end: '2026-12-12',
+      preview: true,
+    });
+    // 候選就是目前的值：不算預覽
+    expect(rangeView('end', '2026-12-05', '2026-12-12', '2026-12-12').preview).toBe(false);
+    // 另一端還沒設定：候選成為單獨一端，畫不出色帶
+    expect(rangeView('end', undefined, undefined, '2026-12-15')).toEqual({
+      start: '',
+      end: '2026-12-15',
+      valid: false,
+      preview: true,
+    });
+    // 順序顛倒（打字可以打出早於開始日的結束日）
+    expect(rangeView('end', '2026-12-05', '2026-12-12', '2026-12-01').valid).toBe(false);
+    // 沒有指定哪一端：不預覽
+    expect(rangeView(undefined, '2026-12-05', '2026-12-12', '2026-12-20')).toMatchObject({
+      end: '2026-12-12',
+      preview: false,
+    });
+  });
+  it('天數含頭尾；跨月、跨年、同一天', () => {
+    expect(inclusiveDayCount('2026-12-05', '2026-12-12')).toBe(8);
+    expect(inclusiveDayCount('2026-12-05', '2026-12-05')).toBe(1);
+    expect(inclusiveDayCount('2026-12-28', '2027-01-03')).toBe(7);
+    expect(inclusiveDayCount('2028-02-28', '2028-03-01')).toBe(3); // 閏年
+    expect(inclusiveDayCount('2026-12-12', '2026-12-05')).toBeNull();
+    expect(inclusiveDayCount('', '2026-12-05')).toBeNull();
+  });
+  it('摘要文字', () => {
+    expect(rangeSummaryText('2026-12-05', '2026-12-12')).toBe('2026-12-05（六）→ 2026-12-12（六）· 8 天');
+    expect(rangeSummaryText('', '2026-12-12')).toBe('未設定 → 2026-12-12（六）');
+    expect(rangeSummaryText('2026-12-05', '')).toBe('2026-12-05（六）→ 未設定');
+    expect(rangeSummaryText('2026-12-12', '2026-12-05')).toBe(
+      '2026-12-12（六）→ 2026-12-05（六）· 結束早於開始',
+    );
+  });
+  it('快捷區間：週一起始的整週、整月；回顧用的近 7 天含今天', () => {
+    expect(rangePicks(TODAY, 'upcoming')).toEqual([
+      { label: '本週', start: '2026-11-30', end: '2026-12-06' },
+      { label: '下週', start: '2026-12-07', end: '2026-12-13' },
+      { label: '本月', start: '2026-12-01', end: '2026-12-31' },
+      { label: '下個月', start: '2027-01-01', end: '2027-01-31' },
+    ]);
+    expect(rangePicks(TODAY, 'past')).toEqual([
+      { label: '近 7 天', start: '2026-11-25', end: '2026-12-01' },
+      { label: '本週', start: '2026-11-30', end: '2026-12-06' },
+      { label: '上週', start: '2026-11-23', end: '2026-11-29' },
+      { label: '本月', start: '2026-12-01', end: '2026-12-31' },
+    ]);
+    // 週日當天：本週仍是週一 ~ 當天
+    expect(rangePicks('2026-12-06', 'upcoming')[0]).toEqual({
+      label: '本週',
+      start: '2026-11-30',
+      end: '2026-12-06',
+    });
+    // 月底往下個月：2 月不會溢位
+    expect(rangePicks('2027-01-31', 'upcoming')[3]).toEqual({
+      label: '下個月',
+      start: '2027-02-01',
+      end: '2027-02-28',
+    });
+  });
+  it('回顧用的快捷日期', () => {
+    expect(pastQuickPicks(TODAY)).toEqual([
+      { label: '今天', value: '2026-12-01' },
+      { label: '昨天', value: '2026-11-30' },
+      { label: '一週前', value: '2026-11-24' },
+      { label: '一個月前', value: '2026-11-01' },
+    ]);
   });
 });
