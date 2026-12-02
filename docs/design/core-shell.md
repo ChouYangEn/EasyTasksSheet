@@ -266,6 +266,7 @@ Badge 的狀態版：`--radius-full`、高 22、內距 0 8px、前置 6px 圓點
 - 行為：輸入標題 → Enter 建立（只送 `title`，可由 props 帶 `defaults` 如 `status_id`、`project_id`）→ 成功後清空並**保持 focus** 以連續新增；空白或僅空白字元時 Enter 無作用；Esc 清空並失焦。
 - 狀態：預設／focus／送出中（尾端 Spinner，輸入框唯讀，約 <300ms）／成功（尾端綠色勾勾 1.2 秒，並在輸入框下方以 `--text-xs` success-text 顯示「已建立」；`aria-live="polite"`）／失敗（danger 邊框 + 下方錯誤訊息，保留輸入內容）。
 - 建立成功即 invalidate 任務查詢，不需重整。
+- 2026-12 介面大更新第 1 期：頂欄的全域實例預設指派給自己，並解析開頭 / 結尾的日期、@人、#專案（標籤面板），規格見 [ui-b-p1.md](ui-b-p1.md)。
 
 ### 7.2 TaskDrawer（`features/tasks/TaskDrawer.tsx`，`openTask(id)` 寫入 `?task=<id>`）
 ```

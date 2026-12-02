@@ -58,6 +58,7 @@ TasksSheets 是給實驗室內部用的多人任務 / 專案管理網站。本�
 | 全站日期選擇 / 到期日顏色             | 所有日期欄位共用 `ui/DatePicker`（可打「明天」「下週五」「+3」、快捷選項、週一起始月曆、鍵盤操作；開始 / 到期成對的欄位標出區間：兩端實心、中間連續色帶、滑鼠 / 鍵盤 / 打字即時預覽、上方「開始 → 結束 · N 天」摘要，甘特與稽核另有一次填兩端的快捷區間）；到期日在清單、看板、抽屜、個人清單、甘特、總覽統一標色：逾期＝overdue 色、今天到期＝warning 色、已完成不標（`ui/DueDate`、`lib/dates.ts`，[design/date-picker.md](design/date-picker.md)） |
 | 命令面板 / 快捷鍵說明                 | `Ctrl+K`（頂欄「搜尋或跳到…」）：依標題或編號找任務（狀態、負責人、到期提示）、跳到任何看得到的頁面（清單取自 `shell/nav.ts`，依權限過濾）、「新增任務並指派給我」；`?` 顯示全站與各頁的快捷鍵說明表。純前端、不改資料表（[design/ui-b-p6.md](design/ui-b-p6.md)）。**新增或修改快捷鍵時同步更新 `features/command/helpModel.ts`** |
 | 全站復原 / 重做                       | `Ctrl+Z` / `Ctrl+Shift+Z`（頂欄按鈕）：任務編輯 / 拖曳 / 新增 / 刪除（含月曆改日期）、個人待辦、回報新增與轉成任務；純記憶體（[design/undo.md](design/undo.md)） |
+| 頂欄快速新增（`N`）                   | 預設指派給自己；看得懂寫在開頭或結尾的日期（明天、下週五、+3、12/5…，重用日期選擇器的解析）、`@人`、`#專案`，解析結果以標籤顯示在輸入框下方、可點 × 拿掉（解析出來的字留回標題；預設的「指派給 我」變未指派）；`@` / `#` 不唯一時給候選、不猜；專案預設＝頁面篩選 → 上次使用的專案 → 系統預設；輸入法組字中的 Enter 不送出。清單插入列與看板欄尾維持照群組 / 欄帶入；命令面板（Ctrl+K）的「新增任務」用同一套解析（`lib/quickParse.ts`、`features/tasks/QuickAdd.tsx`，[design/ui-b-p1.md](design/ui-b-p1.md)；介面大更新方向 B 第 1 期） |
 
 ## 2. 技術架構與目錄地圖
 
@@ -90,7 +91,7 @@ src/
   web/styles/            全站樣式：tokens.css（設計 token）、fonts.css（隨站附帶的 Inter）、components.css（共用元件）、shell.css、motion.css
   web/ui/                共用元件（Button、Input、Select、Dialog、Badge、DatePicker、DueDate…），外觀規格見 design/core-shell.md；日期輸入一律用 DateInput / DatePanel
   web/assets/fonts/      Inter 字型檔與 OFL 授權（只供英數使用，中文用系統字型）
-  web/lib/               auth、sync（SSE）、permissions（useCan）、dates（純日期運算 / 解析 / 到期語意）
+  web/lib/               auth、sync（SSE）、permissions（useCan）、dates（純日期運算 / 解析 / 到期語意）、quickParse（快速新增的文字解析：開頭 / 結尾的日期、@人、#專案）
 deploy/                  Caddyfile、systemd、Dockerfile、docker-compose（皆未實測）
 tests/e2e/               Playwright；tests/helpers/e2eUsers.ts 固定帳號
 docs/                    規格與說明；docs/design/ 為各頁面介面規格

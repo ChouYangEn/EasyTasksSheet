@@ -25,7 +25,7 @@ Button、Input、Textarea、Field、Select、MultiSelect、Menu、Dialog、Badge
 - `<ViewTabsActions>` 把任務檢視控制項放到 ViewTabs 右側；`<NoFilterResults />`；FilterBar 由 TaskAreaLayout 自動顯示於三個任務檢視。
 
 ## 插槽
-- `<QuickAdd defaults? fullWidth? placeholder? global? onCreated? />`（features/tasks，T1 升級）；defaults 可含 statusId、projectId、assigneeId、sortOrder。
+- `<QuickAdd defaults? fullWidth? placeholder? global? smart? onCreated? />`（features/tasks，T1 升級）；defaults 可含 statusId、projectId、assigneeId、sortOrder。`smart`（預設等於 `global`）：預設指派給自己、解析開頭 / 結尾的日期、@人、#專案並以標籤顯示（[design/ui-b-p1.md](design/ui-b-p1.md)）。
 - `<TaskDrawer />` 全域掛載，由 ?task=<id> 驅動（T1 升級）。
 - `<PinButton taskId size? />`（features/personal，T5 實作；core 版回傳 null）。
 
