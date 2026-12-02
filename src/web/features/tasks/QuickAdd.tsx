@@ -19,13 +19,7 @@ import { notifyError } from '../../lib/errorToast.ts';
 import { todayString } from '../../lib/format.ts';
 import { useProjects, useStatuses, useUsers } from '../../lib/hooks.ts';
 import { openTask } from '../../lib/openTask.ts';
-import {
-  dueChipText,
-  parseQuickAdd,
-  pickDefaultProject,
-  type QuickMatch,
-  type QuickTokenKind,
-} from '../../lib/quickParse.ts';
+import { dueChipText, parseQuickAdd, pickDefaultProject, type QuickMatch } from '../../lib/quickParse.ts';
 import { GLOBAL_QUICKADD_ATTR } from '../../lib/shortcuts.ts';
 import { notifyTaskCreated } from '../../lib/toast.ts';
 import { useTaskFilters } from '../../lib/useTaskFilters.ts';
@@ -62,8 +56,8 @@ export type QuickAddProps = {
 
 type Notice = { kind: 'outside'; id: number } | { kind: 'error'; message: string } | null;
 
-/** 一次輸入的內容：文字、使用者點掉的類別（留在標題）、從候選點選的對象 */
-type Draft = { text: string; literal: QuickTokenKind[]; picks: { assignee?: number; project?: number } };
+/** 一次輸入的內容：文字、使用者點掉的那幾段字（留在標題）、從候選點選的對象 */
+type Draft = { text: string; literal: string[]; picks: { assignee?: number; project?: number } };
 const EMPTY_DRAFT: Draft = { text: '', literal: [], picks: {} };
 
 const PANEL_MAX_WIDTH = 560;
@@ -328,8 +322,8 @@ export function QuickAdd({
   };
 
   // ── 標籤的動作（做完把焦點放回輸入框，可以直接按 Enter）──
-  const makeLiteral = (kind: QuickTokenKind) => {
-    setDraft((d) => ({ ...d, literal: d.literal.includes(kind) ? d.literal : [...d.literal, kind] }));
+  const makeLiteral = (raw: string) => {
+    setDraft((d) => ({ ...d, literal: d.literal.includes(raw) ? d.literal : [...d.literal, raw] }));
     clearError();
     focusInput();
   };
@@ -404,7 +398,7 @@ export function QuickAdd({
                 value={dueChipText(parsed.date.value, today)}
                 title={parsed.date.value}
                 removeLabel={`不要到期日，把「${parsed.date.raw}」留在標題`}
-                onRemove={() => makeLiteral('date')}
+                onRemove={() => makeLiteral(parsed.date!.raw)}
               />
             )}
             {typedAssignee ? (
@@ -412,7 +406,7 @@ export function QuickAdd({
                 name="指派給"
                 value={assigneeName(typedAssignee.id)}
                 removeLabel={`不要照這個指派，把「${parsed.assignee!.raw}」留在標題`}
-                onRemove={() => makeLiteral('assignee')}
+                onRemove={() => makeLiteral(parsed.assignee!.raw)}
               />
             ) : unresolved?.kind === 'assignee' ? null : selfDefault ? (
               <Chip
@@ -439,7 +433,7 @@ export function QuickAdd({
                 name="專案"
                 value={typedProject.name}
                 removeLabel={`不要照這個專案，把「${parsed.project!.raw}」留在標題`}
-                onRemove={() => makeLiteral('project')}
+                onRemove={() => makeLiteral(parsed.project!.raw)}
               />
             ) : unresolved?.kind === 'project' ? null : defaultProject && defaultProjectName ? (
               <Chip
@@ -473,7 +467,7 @@ export function QuickAdd({
             nameOf={(m) => m.displayName}
             detailOf={(m) => `@${m.username}`}
             onPick={(m) => pick('assignee', m.id)}
-            onLiteral={() => makeLiteral('assignee')}
+            onLiteral={() => makeLiteral(parsed.assignee!.raw)}
           />
         )}
         {active && parsed.project && !parsed.project.picked && (
@@ -483,7 +477,7 @@ export function QuickAdd({
             unit="個"
             nameOf={(p) => p.name}
             onPick={(p) => pick('project', p.id)}
-            onLiteral={() => makeLiteral('project')}
+            onLiteral={() => makeLiteral(parsed.project!.raw)}
           />
         )}
         {active &&
@@ -521,7 +515,12 @@ export function QuickAdd({
         className="ui-input--keep-border"
         invalid={isError}
         onChange={(e) => {
-          setDraft({ ...draft, text: e.target.value });
+          // 整個清空 = 重新開始：之前點掉的字、點選的候選都不再保留
+          setDraft(
+            e.target.value.trim()
+              ? { ...draft, text: e.target.value }
+              : { ...EMPTY_DRAFT, text: e.target.value },
+          );
           if (notice?.kind === 'error') setNotice(null);
         }}
         onPaste={onPaste}

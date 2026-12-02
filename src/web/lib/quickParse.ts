@@ -4,14 +4,12 @@
  * 規則：
  * - 以空白（含全形空白）切成一段一段，只從兩端往內剝；一遇到看不懂的就停，所以標題中間的字不會被吃掉
  *   （「跟廠商確認明天的會議」「確認 明天 的會議」都維持原樣）。
- * - 每一類（日期 / 人 / 專案）最多取一個；同一端出現第二個同類就停，留在標題。
+ * - 每一類（日期 / 人 / 專案）最多取一個；再遇到同類就停，留在標題。
  * - 日期一律交給日期選擇器的 parseDateText（lib/dates.ts），這裡只多擋掉幾種在標題裡容易誤判的寫法。
  * - @人、#專案 比對不唯一時不猜：回傳候選（picked = null），由畫面請使用者點選；完全對不到就留在標題。
  * - 純函式：今天、成員、專案都由呼叫端傳入，方便測試，也方便手機新增面板 / 命令面板重用。
  */
 import { diffDays, formatShortYmd, parseDateText, relativeLabel, weekdayLabel } from './dates.ts';
-
-export type QuickTokenKind = 'date' | 'assignee' | 'project';
 
 export type QuickMember = { id: number; username: string; displayName: string };
 export type QuickProject = { id: number; name: string };
@@ -46,8 +44,8 @@ export type QuickParseContext = {
   projects: readonly QuickProject[];
   /** 目前使用者：「@我」「@me」「@自己」指向這個人 */
   meId?: number | null;
-  /** 使用者已點掉的類別：該類不再解析，文字留在標題 */
-  literal?: Iterable<QuickTokenKind>;
+  /** 使用者已點掉的那幾段字（原文，例如「明天」「@peer」）：不再解析，留在標題 */
+  literal?: Iterable<string>;
   /** 使用者從候選點選的對象 id */
   picks?: { assignee?: number; project?: number };
 };
@@ -138,11 +136,12 @@ export function parseQuickAdd(raw: string, ctx: QuickParseContext): QuickParseRe
   /** 這一段是不是可以剝掉的指令；是的話記到 out 並回傳 true */
   const take = (index: number): boolean => {
     const text = tokens[index]!.text;
+    if (literal.has(text)) return false;
     const s = text.normalize('NFKC');
     const sigil = s[0];
     if ((sigil === '@' || sigil === '#') && s.length > 1) {
       const kind = sigil === '@' ? 'assignee' : 'project';
-      if (literal.has(kind) || out[kind]) return false;
+      if (out[kind]) return false;
       const query = norm(s.slice(1));
       if (!query) return false;
       if (kind === 'assignee') {
@@ -164,7 +163,7 @@ export function parseQuickAdd(raw: string, ctx: QuickParseContext): QuickParseRe
       }
       return false;
     }
-    if (literal.has('date') || out.date) return false;
+    if (out.date) return false;
     const value = parseQuickDate(text, ctx.today);
     if (!value) return false;
     out.date = { raw: text, value };

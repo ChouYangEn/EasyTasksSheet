@@ -253,20 +253,34 @@ describe('parseQuickAdd：多個指令、空白與全形符號', () => {
     expect(parse('交週報 １２／５').date?.value).toBe('2026-12-05');
   });
 
-  it('使用者點掉的類別留在標題', () => {
-    expect(parse('明天 交週報 @peer', { literal: ['date'] })).toMatchObject({
+  it('使用者點掉的那段字留在標題；之後再打別的仍會解析', () => {
+    expect(parse('明天 交週報 @peer', { literal: ['明天'] })).toMatchObject({
       title: '明天 交週報',
       date: null,
       assignee: { picked: { id: 3 } },
     });
-    expect(parse('交週報 @peer #感測', { literal: ['assignee'] })).toMatchObject({
+    expect(parse('交週報 @peer #感測', { literal: ['@peer'] })).toMatchObject({
       title: '交週報 @peer',
       assignee: null,
       project: { picked: { id: 13 } },
     });
-    expect(parse('交週報 #感測', { literal: ['project'] })).toMatchObject({
+    expect(parse('交週報 #感測', { literal: ['#感測'] })).toMatchObject({
       title: '交週報 #感測',
       project: null,
+    });
+    // 點掉結尾的「下週五」之後又補了一個日期：新的那個照常解析
+    expect(parse('交報告 下週五 12/5', { literal: ['下週五'] })).toMatchObject({
+      title: '交報告 下週五',
+      date: { value: '2026-12-05' },
+    });
+    // 開頭的被點掉後，結尾的同類接手
+    expect(parse('明天 交報告 下週五', { literal: ['明天'] })).toMatchObject({
+      title: '明天 交報告',
+      date: { value: '2026-12-11' },
+    });
+    expect(parse('明天 交報告 下週五', { literal: ['明天', '下週五'] })).toMatchObject({
+      title: '明天 交報告 下週五',
+      date: null,
     });
   });
 });
