@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router';
 import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES, type AuditEntry } from '../../../shared/audit.ts';
 import { ApiError } from '../../lib/api.ts';
 import { useCurrentUser } from '../../lib/auth.ts';
-import { formatDateTime, formatRelative } from '../../lib/format.ts';
+import { pastQuickPicks, rangePicks } from '../../lib/dates.ts';
+import { formatDateTime, formatRelative, todayString } from '../../lib/format.ts';
 import { useUsers } from '../../lib/hooks.ts';
 import { openTask } from '../../lib/openTask.ts';
 import { useCan } from '../../lib/permissions.ts';
@@ -149,6 +150,7 @@ function FilterBar({ filters, onChange }: { filters: AuditFilters; onChange: (f:
   const users = useUsers().data ?? [];
   const [q, setQ] = useState(filters.q);
   const [taskId, setTaskId] = useState(filters.taskId != null ? String(filters.taskId) : '');
+  const today = todayString();
   const fromId = useId();
   const toId = useId();
   const latest = useRef(filters);
@@ -225,6 +227,12 @@ function FilterBar({ filters, onChange }: { filters: AuditFilters; onChange: (f:
             className="aud-date"
             value={filters.fromDate}
             max={filters.toDate || undefined}
+            rangeStart={filters.fromDate || undefined}
+            rangeEnd={filters.toDate || undefined}
+            rangePart="start"
+            quick={pastQuickPicks(today)}
+            rangePicks={rangePicks(today, 'past')}
+            onRangeChange={(a, b) => set({ fromDate: a, toDate: b })}
             onChange={(v) => set({ fromDate: v })}
           />
           <label htmlFor={toId} className="aud-date-label">
@@ -236,6 +244,12 @@ function FilterBar({ filters, onChange }: { filters: AuditFilters; onChange: (f:
             className="aud-date"
             value={filters.toDate}
             min={filters.fromDate || undefined}
+            rangeStart={filters.fromDate || undefined}
+            rangeEnd={filters.toDate || undefined}
+            rangePart="end"
+            quick={pastQuickPicks(today)}
+            rangePicks={rangePicks(today, 'past')}
+            onRangeChange={(a, b) => set({ fromDate: a, toDate: b })}
             onChange={(v) => set({ toDate: v })}
           />
         </div>

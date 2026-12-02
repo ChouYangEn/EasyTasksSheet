@@ -45,7 +45,7 @@
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
     overflow: auto;
-    padding: 8px;
+    padding: 10px;
     background: var(--color-surface);
     color: var(--color-text);
     border: 1px solid var(--color-border);
@@ -58,7 +58,7 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    min-width: 256px;
+    min-width: 272px;
   }
   .ui-datepanel-preview {
     font-size: var(--text-xs);
@@ -68,26 +68,104 @@
   .ui-datepanel-preview.is-error {
     color: var(--color-danger-text);
   }
+
+  /* 區間摘要：開始 → 結束 · N 天（正在編輯的一端以 accent 底線標出） */
+  .ui-datepanel-range {
+    padding: 6px 8px;
+    border-radius: var(--radius-md);
+    background: var(--color-surface-hover);
+  }
+  .ui-datepanel-range-body {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: end;
+    gap: 6px;
+  }
+  .ui-datepanel-range-side {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding-bottom: 2px;
+    border-bottom: 2px solid transparent;
+  }
+  .ui-datepanel-range-side[data-part='end'] {
+    align-items: flex-end;
+  }
+  .ui-datepanel-range-side.is-editing {
+    border-bottom-color: var(--color-accent);
+  }
+  .ui-datepanel-range-cap {
+    font-size: 11px;
+    line-height: 14px;
+    color: var(--color-text-tertiary);
+  }
+  .ui-datepanel-range-side.is-editing .ui-datepanel-range-cap {
+    color: var(--color-accent-text);
+    font-weight: var(--font-medium);
+  }
+  .ui-datepanel-range-date {
+    font-size: var(--text-xs);
+    line-height: 18px;
+    font-weight: var(--font-semibold);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--color-text);
+  }
+  .ui-datepanel-range-side.is-empty .ui-datepanel-range-date {
+    font-weight: var(--font-regular);
+    color: var(--color-text-tertiary);
+  }
+  .ui-datepanel-range[data-preview] .is-editing .ui-datepanel-range-date {
+    color: var(--color-accent-text);
+  }
+  .ui-datepanel-range-mid {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-bottom: 4px;
+    color: var(--color-text-tertiary);
+    font-size: 11px;
+    line-height: 14px;
+    white-space: nowrap;
+  }
+  .ui-datepanel-range-days {
+    min-height: 14px;
+    font-weight: var(--font-semibold);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-accent-text);
+  }
+  .ui-datepanel-range-mid.is-error .ui-datepanel-range-days {
+    color: var(--color-danger-text);
+  }
+  .ui-datepanel-range-arrow {
+    line-height: 18px;
+  }
+
+  /* 快捷選項：2 × 2，左邊名稱、右邊日期與星期，一眼掃完 */
   .ui-datepanel-quick {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 4px;
   }
   .ui-datepanel-chip {
-    display: inline-flex;
-    flex-direction: column;
+    display: flex;
     align-items: center;
-    padding: 4px 2px;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 30px;
+    padding: 4px 8px;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);
     color: var(--color-text);
-    font-size: var(--text-xs);
-    line-height: var(--text-xs--line-height);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    white-space: nowrap;
     cursor: pointer;
   }
   .ui-datepanel-chip:hover:not(:disabled) {
     background: var(--color-surface-hover);
+    border-color: var(--color-border-strong);
   }
   .ui-datepanel-chip[aria-pressed='true'] {
     border-color: var(--color-accent);
@@ -97,21 +175,65 @@
   .ui-datepanel-chip:disabled {
     cursor: not-allowed;
     color: var(--color-text-disabled);
+    background: transparent;
   }
   .ui-datepanel-chip-sub {
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
     color: var(--color-text-tertiary);
+  }
+  .ui-datepanel-chip[aria-pressed='true'] .ui-datepanel-chip-sub {
+    color: inherit;
+  }
+  .ui-datepanel-chip:disabled .ui-datepanel-chip-sub {
+    color: inherit;
+  }
+  /* 快捷區間（一次設定兩端）：一列膠囊 */
+  .ui-datepanel-ranges {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 4px;
+  }
+  .ui-datepanel-pill {
+    min-height: 28px;
+    padding: 2px 4px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-full);
+    background: var(--color-surface-hover);
+    color: var(--color-text-secondary);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .ui-datepanel-pill:hover {
+    background: var(--color-surface-active);
+    color: var(--color-text);
+  }
+  .ui-datepanel-pill[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    background: var(--color-accent-soft);
+    color: var(--color-accent-text);
+  }
+  .ui-datepanel-chip:focus-visible,
+  .ui-datepanel-pill:focus-visible,
+  .ui-cal-nav:focus-visible,
+  .ui-cal-today:focus-visible,
+  .ui-datepanel-clear:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
   }
   .ui-datepanel-foot {
     display: flex;
     justify-content: flex-end;
     gap: 8px;
-    padding-top: 4px;
+    padding-top: 6px;
     border-top: 1px solid var(--color-border-subtle);
   }
   .ui-datepanel-clear {
     border: none;
     background: transparent;
-    padding: 2px 6px;
+    padding: 4px 8px;
     border-radius: var(--radius-sm);
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
@@ -127,21 +249,42 @@
   }
 
   /* ── Calendar ── */
+  .ui-cal {
+    --ui-cal-cell: 32px; /* 日期格高度 = 圓形標記直徑 = 區間色帶高度 */
+  }
   .ui-cal-head {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 2px;
     margin-bottom: 4px;
+    padding-left: 6px;
   }
   .ui-cal-title {
+    flex: 1;
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: var(--font-semibold);
+    font-variant-numeric: tabular-nums;
+  }
+  .ui-cal-today {
+    height: 24px;
+    margin-right: 2px;
+    padding: 0 8px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-full);
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
+    font-size: var(--text-xs);
+    cursor: pointer;
+  }
+  .ui-cal-today:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
   }
   .ui-cal-nav {
     display: inline-grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
+    width: 32px;
+    height: 32px;
     border: none;
     border-radius: var(--radius-md);
     background: transparent;
@@ -156,53 +299,86 @@
     display: grid;
     grid-template-columns: repeat(7, 1fr);
   }
+  .ui-cal-row + .ui-cal-row {
+    margin-top: 2px;
+  }
   .ui-cal-wd {
     text-align: center;
-    font-size: var(--text-xs);
+    font-size: 11px;
     line-height: 24px;
     color: var(--color-text-tertiary);
   }
+  /* 整格都是點擊區；數字外的圓（.ui-cal-num）負責 hover / 選取，格子本身的背景只用來畫區間色帶 */
   .ui-cal-day {
-    position: relative;
-    height: 32px;
+    display: grid;
+    place-items: center;
+    height: var(--ui-cal-cell);
+    padding: 0;
     border: none;
-    border-radius: var(--radius-md);
     background: transparent;
     color: var(--color-text);
     font-size: var(--text-sm);
     font-variant-numeric: tabular-nums;
     cursor: pointer;
   }
-  .ui-cal-day:hover:not([aria-disabled]) {
-    background: var(--color-surface-hover);
+  .ui-cal-num {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: var(--ui-cal-cell);
+    height: var(--ui-cal-cell);
+    border-radius: var(--radius-full);
+  }
+  .ui-cal-day:hover:not([aria-disabled]) .ui-cal-num {
+    background: var(--color-surface-active);
   }
   .ui-cal-day:focus-visible {
+    outline: none;
+  }
+  .ui-cal-day:focus-visible .ui-cal-num {
     outline: 2px solid var(--color-accent);
-    outline-offset: -2px;
+    outline-offset: 1px;
   }
   .ui-cal-wd.is-weekend,
   .ui-cal-day.is-weekend {
-    color: var(--color-text-secondary);
-  }
-  .ui-cal-day.is-weekend:not(.is-selected) {
-    background: var(--color-surface-hover);
-  }
-  .ui-cal-day.is-outside {
     color: var(--color-text-tertiary);
   }
-  .ui-cal-day.is-in-range:not(.is-selected) {
-    background: var(--color-accent-soft);
-    border-radius: 0;
+  .ui-cal-day.is-outside {
+    color: var(--color-text-disabled);
   }
-  .ui-cal-day.is-range-edge:not(.is-selected) {
-    box-shadow: inset 0 0 0 1px var(--color-accent);
-    border-radius: var(--radius-md);
+  /* 區間：中間連續色帶（跨格不中斷，每週頭尾收圓），兩端只畫半格接到實心圓 */
+  .ui-cal-day.is-in-range {
+    background: linear-gradient(var(--color-accent-soft), var(--color-accent-soft)) no-repeat center / 100%
+      100%;
+    color: var(--color-accent-text);
+  }
+  .ui-cal-day.is-in-range:first-child {
+    border-top-left-radius: var(--radius-full);
+    border-bottom-left-radius: var(--radius-full);
+  }
+  .ui-cal-day.is-in-range:last-child {
+    border-top-right-radius: var(--radius-full);
+    border-bottom-right-radius: var(--radius-full);
+  }
+  .ui-cal-day.is-range-start {
+    background-size: 50% 100%;
+    background-position: right center;
+  }
+  .ui-cal-day.is-range-end {
+    background-size: 50% 100%;
+    background-position: left center;
+  }
+  .ui-cal-day.is-range-start.is-range-end {
+    background: transparent;
+  }
+  .ui-cal-day.is-in-range:hover:not([aria-disabled]):not(.is-range-edge):not(.is-selected) .ui-cal-num {
+    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
   }
   .ui-cal-day.is-today {
     font-weight: 700;
     color: var(--color-accent-text);
   }
-  .ui-cal-day.is-today::after {
+  .ui-cal-day.is-today .ui-cal-num::after {
     content: '';
     position: absolute;
     left: 50%;
@@ -213,16 +389,34 @@
     border-radius: var(--radius-full);
     background: currentColor;
   }
-  .ui-cal-day.is-preview {
-    box-shadow: inset 0 0 0 1px var(--color-accent);
-  }
-  .ui-cal-day.is-selected {
+  /* 兩端與選取：實心圓 */
+  .ui-cal-day.is-selected .ui-cal-num,
+  .ui-cal-day.is-range-edge .ui-cal-num,
+  .ui-cal-day.is-selected:hover:not([aria-disabled]) .ui-cal-num,
+  .ui-cal-day.is-range-edge:hover:not([aria-disabled]) .ui-cal-num {
     background: var(--color-accent);
     color: var(--color-text-on-accent);
+    font-weight: var(--font-semibold);
+  }
+  /* 預覽（滑鼠停留 / 鍵盤移動 / 打字解析出的日期）：空心圓；原本的值退成虛線圈 */
+  .ui-cal-day.is-preview .ui-cal-num,
+  .ui-cal-day.is-preview:hover:not([aria-disabled]) .ui-cal-num {
+    background: var(--color-surface);
+    color: var(--color-accent-text);
+    box-shadow: inset 0 0 0 2px var(--color-accent);
+    font-weight: var(--font-semibold);
+  }
+  .ui-cal-grid.is-previewing .ui-cal-day.is-selected:not(.is-range-edge) .ui-cal-num {
+    background: transparent;
+    color: var(--color-accent-text);
+    box-shadow: inset 0 0 0 1px var(--color-accent);
+    opacity: 0.7;
   }
   .ui-cal-day[aria-disabled] {
     color: var(--color-text-disabled);
     cursor: not-allowed;
+  }
+  .ui-cal-day[aria-disabled]:not(.is-in-range) {
     background: transparent;
   }
 
@@ -244,8 +438,14 @@
   }
 
   @media (max-width: 480px) {
-    .ui-cal-day {
-      height: 40px; /* 觸控目標 */
+    .ui-cal {
+      --ui-cal-cell: 40px; /* 觸控目標 */
+    }
+    .ui-datepanel-chip {
+      min-height: 36px;
+    }
+    .ui-datepanel-pill {
+      min-height: 32px;
     }
   }
 }

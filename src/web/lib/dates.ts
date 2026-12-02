@@ -246,6 +246,110 @@ export function quickPicks(today: string): QuickPick[] {
   ];
 }
 
+/** 回顧情境（匯報期間、稽核紀錄的自訂區間）：今天、昨天、一週前、一個月前 */
+export function pastQuickPicks(today: string): QuickPick[] {
+  return [
+    { label: '今天', value: today },
+    { label: '昨天', value: addDaysYmd(today, -1) },
+    { label: '一週前', value: addDaysYmd(today, -7) },
+    { label: '一個月前', value: addMonthsYmd(today, -1) },
+  ];
+}
+
+// ── 區間（開始 ↔ 結束成對的欄位）─────────────────────────────────
+
+/** 正在編輯區間的哪一端 */
+export type RangePart = 'start' | 'end';
+
+export type RangeView = {
+  /** 月曆上要標示的區間（任一端可能未設定） */
+  start: string;
+  end: string;
+  /** 兩端都有且順序正確：可畫出連續色帶 */
+  valid: boolean;
+  /** 目前顯示的是「如果選這一天」的預覽，而不是已存的值 */
+  preview: boolean;
+};
+
+/**
+ * 月曆 / 摘要要顯示的區間：把候選日期（滑鼠停留、鍵盤焦點或打字解析出的日期）代入正在編輯的那一端。
+ * 沒有候選、或候選等於目前的值時，回傳已存的區間。
+ */
+export function rangeView(
+  part: RangePart | undefined,
+  rangeStart: string | undefined,
+  rangeEnd: string | undefined,
+  candidate?: string | null,
+): RangeView {
+  let start = rangeStart ?? '';
+  let end = rangeEnd ?? '';
+  let preview = false;
+  if (part && candidate) {
+    const current = part === 'start' ? start : end;
+    if (candidate !== current) {
+      preview = true;
+      if (part === 'start') start = candidate;
+      else end = candidate;
+    }
+  }
+  return { start, end, valid: !!start && !!end && start <= end, preview };
+}
+
+/** 區間含頭尾的天數（12/05 → 12/12 = 8 天）；任一端不合法或順序顛倒回傳 null */
+export function inclusiveDayCount(start: string, end: string): number | null {
+  if (!parseYmd(start) || !parseYmd(end) || start > end) return null;
+  return diffDays(start, end) + 1;
+}
+
+/** 摘要用的日期：2026-12-05（六） */
+export function formatRangeDate(s: string): string {
+  return parseYmd(s) ? `${s}（${weekdayLabel(s).slice(1)}）` : s;
+}
+
+/** 「2026-12-05（六）→ 2026-12-12（六）· 8 天」；未設定的一端寫「未設定」 */
+export function rangeSummaryText(start: string, end: string): string {
+  const days = inclusiveDayCount(start, end);
+  const side = (s: string) => (s ? formatRangeDate(s) : '未設定');
+  // 全形括號後不再加空格（「（六）→ 」），「未設定」後補一個空格
+  const join = (left: string, right: string) => `${left}${left.endsWith('）') ? '' : ' '}${right}`;
+  const tail = days != null ? `· ${days} 天` : start && end ? '· 結束早於開始' : '';
+  const body = join(side(start), `→ ${side(end)}`);
+  return tail ? join(body, tail) : body;
+}
+
+export type RangePick = { label: string; start: string; end: string };
+
+/** 一週（週一 ~ 週日），offset = 0 本週、1 下週、-1 上週 */
+function weekRange(today: string, offset: number): { start: string; end: string } {
+  return { start: weekdayOf(today, 1, offset), end: weekdayOf(today, 0, offset) };
+}
+
+function monthRange(today: string, offset: number): { start: string; end: string } {
+  const first = `${addMonthsYmd(`${today.slice(0, 7)}-01`, offset).slice(0, 7)}-01`;
+  return { start: first, end: lastDayOfMonth(first) };
+}
+
+/**
+ * 一次設定兩端的快捷區間。
+ * - upcoming（排程用）：本週、下週、本月、下個月
+ * - past（回顧用，例如稽核紀錄）：近 7 天、本週、上週、本月
+ */
+export function rangePicks(today: string, kind: 'upcoming' | 'past'): RangePick[] {
+  if (kind === 'upcoming')
+    return [
+      { label: '本週', ...weekRange(today, 0) },
+      { label: '下週', ...weekRange(today, 1) },
+      { label: '本月', ...monthRange(today, 0) },
+      { label: '下個月', ...monthRange(today, 1) },
+    ];
+  return [
+    { label: '近 7 天', start: addDaysYmd(today, -6), end: today },
+    { label: '本週', ...weekRange(today, 0) },
+    { label: '上週', ...weekRange(today, -1) },
+    { label: '本月', ...monthRange(today, 0) },
+  ];
+}
+
 // ── 到期日狀態 ─────────────────────────────────
 
 export type DueTone = 'overdue' | 'today' | 'normal';
