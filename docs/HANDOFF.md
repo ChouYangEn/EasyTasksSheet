@@ -34,7 +34,7 @@ TasksSheets 是給實驗室內部用的多人任務 / 專案管理網站。本�
 | 頁面（路由）                          | 功能                                                                                                                 |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | 總覽 `/`                              | 每位成員的進行中任務卡、近三週完成 / 處理件數；語氣中性、不排名（[product-principles.md](product-principles.md)）；「工程問題」區塊（未結案數 + 最近更新 5 筆，點一筆開到 `/eng?issue=<id>`，[design/gantt-overview.md §B6](design/gantt-overview.md)）   |
-| 任務 `/tasks/list` `kanban` `gantt` `calendar` | 清單（就地編輯、快速新增、自訂欄位、拖曳列換群組 / 排序；標題旁徽章放不下時收成「+N」）、看板（拖曳改狀態與排序）、甘特圖；可直接管理狀態與專案。詳情抽屜：相關任務（`task_relations`，0013）與複製任務（`features/task_relations.py`，[design/task-list.md §13](design/task-list.md)）、待辦清單 checklist（`task_checklist_items` 0014，列表 / 看板顯示 ☑ 3/5 徽章，[design/task-list.md §16](design/task-list.md)）、下方討論區（討論串、@提及、未讀徽章）與描述鎖定（[task-discussion.md](design/task-discussion.md)） |
+| 任務 `/tasks/list` `kanban` `gantt` `calendar` | 清單（就地編輯、快速新增、自訂欄位、拖曳列換群組 / 排序；標題旁徽章放不下時收成「+N」）、看板（拖曳改狀態與排序）、甘特圖；可直接管理狀態與專案。詳情抽屜：相關任務（`task_relations`，0013）與複製任務（`features/task_relations.py`，[design/task-list.md §13](design/task-list.md)）、待辦清單 checklist（`task_checklist_items` 0014，列表 / 看板顯示 ☑ 3/5 徽章，[design/task-list.md §16](design/task-list.md)）、下方討論區（討論串、@提及、未讀徽章）與描述鎖定（[task-discussion.md](design/task-discussion.md)）。抽屜版面（2026-12 減量）：屬性只留負責人 / 到期日 / 專案三列，其餘在「更多屬性」（收合時一行摘要）；描述與待辦清單緊接在後；依賴 / 相關任務 / 自動化 / 活動歷史收進「更多」，有內容的自動展開並顯示數量；沒有留言時討論區只有一列輸入框（[design/ui-b-p3.md](design/ui-b-p3.md)） |
 | 延遲鏈 `/tasks/delay-link`          | 任務依賴（前置任務 → 等待中的任務，禁止循環）、看板琥珀色「等待中 · 預計延後 N 天」、整條依賴鏈與最長延遲路徑（[design/delay-link.md](design/delay-link.md)） |
 | 甘特圖依賴 / 任務「只看」             | 甘特圖畫依賴箭頭、等待中與時程衝突標示（琥珀色、提示寫出兩個日期與差幾天），右上「顯示依賴」開關記住選擇；任務區 FilterBar「只看」條件（網址 `focus`：時程衝突 / 關鍵前置任務 / 逾期 / 7 天內到期 / 一陣子沒更新 / 尚未排程），清單 / 看板 / 甘特圖共用；總覽「逾期 查看 →」帶 `focus=overdue`（[design/admin-oversight.md](design/admin-oversight.md)） |
 | 團隊排程 `/insights`                  | 「需要留意」六類任務（數字與「只看」筆數一致、可在清單開啟）＋每人每週負載表（件數、剩餘工時、中性色「偏滿」、點格看明細）；`insights.view`（預設全員）；不發通知、不自動改日期（[design/admin-oversight.md](design/admin-oversight.md)） |
@@ -318,6 +318,7 @@ npx prettier --check .
 6. **介面規格**：先在 `docs/design/<name>.md` 寫規格（現有 19 份可參考）。
 7. **測試**：後端 `server/tests/test_<name>.py`（pytest，共用設定在 `server/tests/conftest.py`、`helpers.py`）；前端純邏輯 vitest；關鍵流程加 `tests/e2e/<name>.spec.ts`，帳號用 `tests/helpers/e2eUsers.ts`。新增的環境變數要同時寫進 `config.py`、`.env.example`、README 的環境變數表。
 8. 新增功能前先對照 [product-principles.md](product-principles.md)（尤其總覽相關：不排名、不比較）。
+9. **任務詳情抽屜加新區塊**：查詢鍵放在 `['tasks','detail',id,…]` 之下（或在 `src/web/lib/sync.ts` 的 `isTaskDetailOf` 登記），hook 接 `useDrawerActive()`（否則刪除任務後會重抓到 404）；少用的區塊包進 `TaskDrawer.tsx` 的 `MoreSection` 並把筆數傳給 `count`（有內容才自動展開）。規則見 [design/ui-b-p3.md](design/ui-b-p3.md) §2.3、§3；E2E 要操作收合的區塊用 `tests/helpers/drawer.ts`。
 
 ## 14. 開發流程紀錄
 
@@ -341,6 +342,7 @@ npx prettier --check .
 | [design/date-picker.md](design/date-picker.md)  | 共用日期選擇器、文字解析、到期日語意顏色     |
 | [design/admin-oversight.md](design/admin-oversight.md) | 甘特圖依賴顯示、任務「只看」條件、團隊排程（需要留意、每週負載） |
 | [research/admin-oversight.md](research/admin-oversight.md) | 管理視角研究報告全文（ClickUp / monday / Notion 等做法與口碑、第二期候選） |
+| [design/ui-b-p3.md](design/ui-b-p3.md) | 任務詳情抽屜減量（UI 大更新方向 B 第 3 期）：三列屬性 +「更多屬性」、「更多」的自動展開規則、討論區一列輸入框、查詢時機、前後截圖與元件數 |
 | [design/task-calendar.md](design/task-calendar.md) | 任務月曆檢視：版面、色條排版、拖曳改日期、鍵盤替代、響應式 |
 | [design/report-box.md](design/report-box.md) | 回報箱（原問題回饋）：名稱、狀態、轉成任務、權限、既有排程資料、匯出入與同步 |
 | [design/notifications.md](design/notifications.md) | 通知：站內通知中心（§15，不需外部帳號）、Email（SMTP）、聊天頻道 webhook、每人偏好、自動化通知動作；含 Gmail 應用程式密碼與各聊天工具 webhook 的設定教學、為什麼不用 Teams webhook 與 Teams 頻道信箱（§16） |
