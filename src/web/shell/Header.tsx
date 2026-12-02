@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { SearchButton } from '../features/command/SearchButton.tsx';
 import { InboxBell } from '../features/inbox/InboxBell.tsx';
 import { PresenceStack } from '../features/presence/PresenceStack.tsx';
 import { QuickAdd } from '../features/tasks/QuickAdd.tsx';
@@ -33,6 +34,8 @@ export function Header({
         onClick={onOpenMenu}
       />
       <h1 className="header-title">{title}</h1>
+      {/* 命令面板入口（等同 Ctrl+K；docs/design/ui-b-p6.md） */}
+      {user && <SearchButton />}
       <div className="header-quickadd">
         <QuickAdd global fullWidth />
       </div>

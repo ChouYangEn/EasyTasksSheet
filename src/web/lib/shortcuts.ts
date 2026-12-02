@@ -3,6 +3,7 @@
  *   N 聚焦 Header 的 QuickAdd；/ 聚焦 FilterBar 搜尋框；G 然後 O/L/K/G/C/F/M/E 前往頁面；[ 收合 Sidebar
  *   （G O 原本到總覽「/」；總覽搬進團隊近況後改到 /team，「/」現在是首頁轉址，docs/design/ui-b-p5.md）
  *   Ctrl+Z 復原、Ctrl+Shift+Z / Ctrl+Y 重做（Mac 用 Cmd；docs/design/undo.md）
+ *   Ctrl+K（Mac 用 Cmd）開啟命令面板；? 顯示快捷鍵說明（docs/design/ui-b-p6.md）
  * focus 在輸入框 / 可編輯區時不觸發（保留瀏覽器原生的文字復原）；開著對話框時不觸發；
  * suspendGlobalShortcuts() 可暫停（例如 Kanban 鍵盤拖曳中）。
  */
@@ -55,6 +56,7 @@ export type ShortcutAction =
   | { type: 'focus-quickadd' }
   | { type: 'focus-search' }
   | { type: 'toggle-sidebar' }
+  | { type: 'show-help' }
   | { type: 'goto'; path: string };
 
 /**
@@ -77,6 +79,9 @@ export function resolveShortcut(
       return { action: { type: 'focus-search' }, pendingG: false };
     case '[':
       return { action: { type: 'toggle-sidebar' }, pendingG: false };
+    case '?':
+    case '？':
+      return { action: { type: 'show-help' }, pendingG: false };
     case 'g':
       return { action: null, pendingG: true };
     default:
@@ -100,4 +105,15 @@ export function resolveUndoShortcut(e: UndoKeyInput): 'undo' | 'redo' | null {
   if (k === 'z') return e.shiftKey ? 'redo' : 'undo';
   if (k === 'y' && !e.shiftKey) return 'redo';
   return null;
+}
+
+/** 命令面板快捷鍵用到的按鍵資訊（KeyboardEvent 的子集，方便測試） */
+export type PaletteKeyInput = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>;
+
+/**
+ * 是否為開啟命令面板的快捷鍵（純函式）：Ctrl+K 或 Cmd+K（不含 Shift / Alt）。
+ * 與復原不同，焦點在輸入框裡也要能開（Ctrl+K 在輸入框沒有原生的文字編輯功能）。
+ */
+export function isPaletteShortcut(e: PaletteKeyInput): boolean {
+  return (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k';
 }
