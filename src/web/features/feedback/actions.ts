@@ -1,36 +1,23 @@
 import { createContext, useContext } from 'react';
 import type { FeedbackItem } from '../../../shared/feedback.ts';
 import type { MenuItem } from '../../ui/index.ts';
+import { canConvert, canModify } from './model.ts';
 
 export const kindTone = (kind: FeedbackItem['kind']) => (kind === 'problem' ? 'orange' : 'blue');
 
-/** 項目的 ⋯ 選單：編輯、排入日期…、取消排程、標記已解決 / 重新開啟、刪除 */
-export function itemMenu(item: FeedbackItem, actions: FeedbackActions): MenuItem[] {
-  const resolved = item.status === 'resolved';
-  const items: MenuItem[] = [{ key: 'edit', label: '編輯', onSelect: () => actions.edit(item) }];
-  if (!resolved) items.push({ key: 'date', label: '排入日期…', onSelect: () => actions.pickDate(item) });
-  if (!resolved && item.scheduledDate)
-    items.push({ key: 'unschedule', label: '取消排程', onSelect: () => actions.unschedule(item) });
-  items.push(
-    {
-      key: 'resolve',
-      label: resolved ? '重新開啟' : '標記已解決',
-      onSelect: () => actions.toggleResolved(item),
-    },
-    { key: 'sep', separator: true },
-    { key: 'delete', label: '刪除', danger: true, onSelect: () => actions.remove(item) },
-  );
-  return items;
-}
-
-/** 卡片、月曆 chip、+N Popover 共用的項目動作（由 FeedbackPage 提供） */
+/** 卡片共用的項目動作（由 FeedbackPage 提供） */
 export type FeedbackActions = {
+  /** 開啟詳情（可修改者為編輯，否則唯讀） */
   edit: (item: FeedbackItem) => void;
-  /** 開啟「排入日期…」（拖曳的非指標替代路徑） */
-  pickDate: (item: FeedbackItem) => void;
-  unschedule: (item: FeedbackItem) => void;
+  /** 開啟「轉成任務」對話框 */
+  convert: (item: FeedbackItem) => void;
   toggleResolved: (item: FeedbackItem) => void;
   remove: (item: FeedbackItem) => void;
+  /** 目前使用者 id 與是否有 feedback.manage（決定能否修改他人的回報） */
+  meId: number | null;
+  canManage: boolean;
+  /** 可轉成任務：feedback.manage 且 tasks.edit */
+  mayConvert: boolean;
 };
 
 export const FeedbackActionsContext = createContext<FeedbackActions | null>(null);
@@ -41,17 +28,30 @@ export function useFeedbackActions(): FeedbackActions {
   return ctx;
 }
 
-/** 拖曳資料：來源為清單卡片或月曆 chip（含 +N Popover） */
-export type DragData = { item: FeedbackItem; source: 'list' | 'calendar' };
-/** 放置目標：某一天或清單面板 */
-export type DropData = { type: 'day'; date: string } | { type: 'list' };
-
-export const LIST_DROP_ID = 'feedback-list';
-export const dayDropId = (date: string) => `day-${date}`;
+/** 項目的 ⋯ 選單：編輯 / 查看、轉成任務…、標記已解決 / 重新開啟、刪除（依權限） */
+export function itemMenu(item: FeedbackItem, actions: FeedbackActions): MenuItem[] {
+  const resolved = item.status === 'resolved';
+  const mine = canModify(item, actions.meId, actions.canManage);
+  const items: MenuItem[] = [
+    { key: 'edit', label: mine ? '編輯' : '查看', onSelect: () => actions.edit(item) },
+  ];
+  if (canConvert(item, actions.mayConvert))
+    items.push({ key: 'convert', label: '轉成任務…', onSelect: () => actions.convert(item) });
+  if (mine)
+    items.push(
+      {
+        key: 'resolve',
+        label: resolved ? '重新開啟' : '標記已解決',
+        onSelect: () => actions.toggleResolved(item),
+      },
+      { key: 'sep', separator: true },
+      { key: 'delete', label: '刪除', danger: true, onSelect: () => actions.remove(item) },
+    );
+  return items;
+}
 
 /**
- * 卡片 / chip 的單鍵操作（focus 在項目本身時）：
- * Enter 編輯、R 解決 / 重新開啟、S 排入日期、U 取消排程。回傳是否已處理。
+ * 卡片的單鍵操作（focus 在卡片本身時）：Enter 開啟、R 解決 / 重新開啟、T 轉成任務。回傳是否已處理。
  */
 export function handleItemKey(key: string, item: FeedbackItem, actions: FeedbackActions): boolean {
   switch (key.length === 1 ? key.toLowerCase() : key) {
@@ -59,15 +59,12 @@ export function handleItemKey(key: string, item: FeedbackItem, actions: Feedback
       actions.edit(item);
       return true;
     case 'r':
+      if (!canModify(item, actions.meId, actions.canManage)) return false;
       actions.toggleResolved(item);
       return true;
-    case 's':
-      if (item.status === 'resolved') return false;
-      actions.pickDate(item);
-      return true;
-    case 'u':
-      if (!item.scheduledDate || item.status === 'resolved') return false;
-      actions.unschedule(item);
+    case 't':
+      if (!canConvert(item, actions.mayConvert)) return false;
+      actions.convert(item);
       return true;
     default:
       return false;

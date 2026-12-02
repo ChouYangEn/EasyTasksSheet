@@ -30,6 +30,7 @@ import { DependenciesSection } from '../delay-link/DependenciesSection.tsx';
 import { TaskAutomationsSection } from '../automations/TaskAutomationsSection.tsx';
 import { lastAutomation } from '../automations/model.ts';
 import { TaskPresenceHint } from '../presence/TaskPresence.tsx';
+import { SourceReportLink } from '../feedback/SourceReportLink.tsx';
 import { reportEditing } from '../../lib/presence.ts';
 import { useDeleteTaskOptimistic, useOptimisticUpdate } from './data.ts';
 import { DrawerActiveContext } from './drawerActive.ts';
@@ -358,6 +359,7 @@ function TaskDetail({ task, titleId }: { task: Task; titleId: string }) {
         {field(TITLE, 'tl-drawer-title-field', null)}
       </h2>
       <div {...fxAttr(fieldFx('status'))}>{field(STATUS, 'tl-drawer-status')}</div>
+      <SourceReportLink taskId={task.id} />
       <div className="task-drawer-section" style={{ marginTop: 16 }}>
         {FIELDS.map((f) => (
           <FieldRow key={f.key} label={f.label} fx={fieldFx(f.key)}>

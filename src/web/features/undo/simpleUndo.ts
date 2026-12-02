@@ -1,5 +1,5 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
-import type { FeedbackCreateInput, FeedbackItem } from '../../../shared/feedback.ts';
+import type { FeedbackConvertInput, FeedbackCreateInput, FeedbackItem } from '../../../shared/feedback.ts';
 import {
   PERSONAL_STATUS_LABEL,
   type PersonalCreateInput,
@@ -12,7 +12,7 @@ import { toast } from '../../lib/toast.ts';
 import { registerUndoable, type UndoOutcome } from '../../lib/undo.ts';
 
 /*
- * 個人待辦（自由待辦）與問題回饋的復原（docs/design/undo.md「其他功能」）。
+ * 個人待辦（自由待辦）與回報箱的復原（docs/design/undo.md「其他功能」）。
  * 這兩者後端為硬刪除，因此「復原刪除 / 重做新增」是以相同內容重新建立（會得到新的 id，
  * 以閉包內的 ref 追蹤最新 id）。不做衝突檢查（自由待辦只有本人能改）。
  */
@@ -124,11 +124,11 @@ export function recordTodoUpdate(
   });
 }
 
-// ── 問題回饋 ─────────────────────────────────────────
+// ── 回報箱（docs/design/report-box.md） ───────────────────
 
 const FEEDBACK_ALL = ['feedback'] as const;
 
-/** 新增回饋成功後登記：復原 = 刪除；重做 = 以相同內容重新建立。key 為回饋清單的查詢鍵 */
+/** 新增回報成功後登記：復原 = 刪除；重做 = 以相同內容重新建立。key 為回報清單的查詢鍵 */
 export function recordFeedbackCreate(
   qc: QueryClient,
   key: QueryKey,
@@ -136,7 +136,7 @@ export function recordFeedbackCreate(
   input: FeedbackCreateInput,
 ) {
   const ref = { id: item.id };
-  const label = `新增${item.kind === 'problem' ? '問題' : '回饋'}${quote(item.title)}`;
+  const label = `新增${item.kind === 'problem' ? '問題回報' : '建議'}${quote(item.title)}`;
   registerUndoable({
     label,
     undo: () =>
@@ -152,5 +152,41 @@ export function recordFeedbackCreate(
       ref.id = (await api.post<FeedbackItem>('/feedback', input)).id;
       await qc.invalidateQueries({ queryKey: FEEDBACK_ALL });
     },
+  });
+}
+
+/**
+ * 轉成任務成功後登記：復原 = 取消轉換並軟刪除轉出的任務（POST /feedback/:id/unconvert）；
+ * 重做 = 以相同內容再轉一次（會建立新的任務 id）。
+ */
+export function recordFeedbackConvert(
+  qc: QueryClient,
+  item: Pick<FeedbackItem, 'id' | 'title'>,
+  input: FeedbackConvertInput,
+) {
+  const label = `把回報${quote(item.title)}轉成任務`;
+  const refresh = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: FEEDBACK_ALL }),
+      qc.invalidateQueries({ queryKey: ['tasks'] }),
+    ]);
+  registerUndoable({
+    label,
+    undo: () =>
+      orDrop(async () => {
+        try {
+          await api.post(`/feedback/${item.id}/unconvert`, { deleteTask: true });
+        } finally {
+          await refresh();
+        }
+      }, label),
+    redo: () =>
+      orDrop(async () => {
+        try {
+          await api.post(`/feedback/${item.id}/convert`, input);
+        } finally {
+          await refresh();
+        }
+      }, label),
   });
 }

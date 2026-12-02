@@ -1,21 +1,38 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { FeedbackCreateInput, FeedbackItem, FeedbackUpdateInput } from '../../../shared/feedback.ts';
+import type {
+  FeedbackConvertInput,
+  FeedbackCreateInput,
+  FeedbackItem,
+  FeedbackUpdateInput,
+} from '../../../shared/feedback.ts';
+import type { Task } from '../../../shared/tasks.ts';
 import { api } from '../../lib/api.ts';
-import { LIST_POLL_MS } from '../../lib/queryClient.ts';
-import { recordFeedbackCreate } from '../undo/simpleUndo.ts';
+import { LIST_POLL_MS, queryKeys } from '../../lib/queryClient.ts';
+import { recordFeedbackConvert, recordFeedbackCreate } from '../undo/simpleUndo.ts';
 import { applyPatch } from './model.ts';
 
 export const feedbackKeys = {
   all: ['feedback'] as const,
   list: () => ['feedback', 'list'] as const,
+  /** 任務詳情「來自回報箱」：['feedback', 'task', taskId]（lib/sync.ts 的 isTaskDetailOf 認得） */
+  byTask: (taskId: number) => ['feedback', 'task', taskId] as const,
 };
 
-/** 全部問題 / 回饋（篩選在前端進行，清單與月曆共用同一份資料） */
+/** 全部回報（篩選在前端進行） */
 export function useFeedbackItems() {
   return useQuery({
     queryKey: feedbackKeys.list(),
     queryFn: ({ signal }) => api.get<FeedbackItem[]>('/feedback', { signal }),
     refetchInterval: LIST_POLL_MS,
+  });
+}
+
+/** 由某任務轉出的回報（任務詳情抽屜用；抽屜非使用中時 enabled = false） */
+export function useFeedbackForTask(taskId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: feedbackKeys.byTask(taskId),
+    queryFn: ({ signal }) => api.get<FeedbackItem[]>(`/feedback?taskId=${taskId}`, { signal }),
+    enabled,
   });
 }
 
@@ -71,6 +88,26 @@ export function useDeleteFeedback() {
     onSuccess: (_res, id) => {
       qc.setQueryData<FeedbackItem[]>(feedbackKeys.list(), (list) => list?.filter((i) => i.id !== id));
       return qc.invalidateQueries({ queryKey: feedbackKeys.all });
+    },
+  });
+}
+
+/** 轉成任務（feedback.manage）：成功後更新回報、重抓任務清單，並登記復原 */
+export function useConvertFeedback() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { errorToast: false },
+    mutationFn: ({ id, ...input }: FeedbackConvertInput & { id: number }) =>
+      api.post<{ feedback: FeedbackItem; task: Task }>(`/feedback/${id}/convert`, input),
+    onSuccess: ({ feedback }, { id: _id, ...input }) => {
+      qc.setQueryData<FeedbackItem[]>(feedbackKeys.list(), (list) =>
+        list?.map((i) => (i.id === feedback.id ? feedback : i)),
+      );
+      recordFeedbackConvert(qc, feedback, input);
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: feedbackKeys.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.tasks.lists() }),
+      ]);
     },
   });
 }

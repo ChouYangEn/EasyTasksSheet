@@ -87,7 +87,7 @@ export type PresenceText = {
   doing: string;
   /** 次要：剛剛 / 3 分鐘前；離線為「最後上線 3 小時前」 */
   when: string;
-  /** 「最後打開：問題回饋」——只在閒置 / 離線時出現 */
+  /** 「最後打開：回報箱」——只在閒置 / 離線時出現 */
   lastOpened: string | null;
 };
 
@@ -141,7 +141,7 @@ const VIEW_BY_PATH: Record<string, string> = {
   '/tasks/gantt': '甘特圖',
   '/tasks/calendar': '月曆',
   '/tasks/delay-link': '延遲鏈',
-  '/feedback': '問題回饋',
+  '/feedback': '回報箱',
   '/me': '個人清單',
   '/eng': '工程追蹤',
   '/automations': '自動化',

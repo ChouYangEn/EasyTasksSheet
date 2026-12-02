@@ -31,7 +31,8 @@ export const NAV_ENTRIES: NavEntry[] = [
       { key: 'delay-link', label: '延遲鏈', to: '/tasks/delay-link' },
     ],
   },
-  { key: 'feedback', label: '問題回饋', to: '/feedback', icon: 'chat' },
+  // 回報箱（docs/design/report-box.md）：路由沿用 /feedback，舊連結不失效
+  { key: 'feedback', label: '回報箱', to: '/feedback', icon: 'chat' },
   { key: 'me', label: '個人清單', to: '/me', icon: 'user' },
   { key: 'eng', label: '工程追蹤', to: '/eng', icon: 'branch' },
   // 自動化規則（docs/design/automations.md）：全員可看；全域規則的新增需 automations.manage（預設全員，只能改自己建立的），管理全部需 automations.manage_all

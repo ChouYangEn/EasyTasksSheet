@@ -68,7 +68,7 @@ function ExportSection({ canBackup }: { canBackup: boolean }) {
         匯出
       </h2>
       <p className="dat-desc">
-        <strong>JSON 匯出檔</strong>：全部任務、專案、狀態、自訂欄位、問題回饋、個人清單、工程追蹤與 GitHub
+        <strong>JSON 匯出檔</strong>：全部任務、專案、狀態、自訂欄位、回報箱、個人清單、工程追蹤與 GitHub
         連動設定，可匯入另一套系統；不含密碼與登入紀錄。
       </p>
       {canBackup && (
@@ -276,7 +276,7 @@ function ImportSection({ canReplace }: { canReplace: boolean }) {
             取代全部資料
           </h2>
           <p className="dat-desc">
-            先刪除本機所有任務、專案、狀態、自訂欄位、問題回饋、個人清單與工程追蹤資料，再匯入檔案內容（成員帳號保留）。
+            先刪除本機所有任務、專案、狀態、自訂欄位、回報箱、個人清單與工程追蹤資料，再匯入檔案內容（成員帳號保留）。
             此操作會先自動備份，但仍請謹慎使用。
           </p>
           {preview ? (

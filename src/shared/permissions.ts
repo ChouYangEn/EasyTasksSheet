@@ -34,7 +34,7 @@ export const CAPABILITIES = {
   'tasks.lock': 'manager',
   'automations.manage_all': 'manager',
   'feedback.manage': 'manager',
-  // root（damageable-command）
+  // root（damageable-command）
   'data.backup_db': 'root',
   'data.import_replace': 'root',
   'roles.assign_root': 'root',

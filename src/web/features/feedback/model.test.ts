@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { FeedbackItem } from '../../../shared/feedback.ts';
-import { buildMonthGrid, parseMonthKey, shiftMonth, toMonthKey, WEEKDAY_LABELS } from '../calendar/dates.ts';
-import { applyFilters, applyPatch, groupItems, itemsByDate, readFilters, writeFilters } from './model.ts';
+import { dayLabel, monthDay, WEEKDAY_LABELS } from '../calendar/dates.ts';
+import {
+  applyFilters,
+  applyPatch,
+  canConvert,
+  canModify,
+  convertDescription,
+  groupItems,
+  readFilters,
+  writeFilters,
+} from './model.ts';
 
 let seq = 0;
 const mk = (over: Partial<FeedbackItem> = {}): FeedbackItem => {
@@ -24,78 +33,82 @@ const mk = (over: Partial<FeedbackItem> = {}): FeedbackItem => {
 };
 
 describe('URL 篩選', () => {
-  it('讀取時忽略無效值、去重；寫回時保留其他參數', () => {
-    const f = readFilters(new URLSearchParams('kind=bug&status=open,zzz,open,resolved&month=2026-11'));
+  it('讀取時忽略無效值（含舊的 scheduled）、去重；寫回時保留其他參數', () => {
+    const f = readFilters(new URLSearchParams('kind=bug&status=open,zzz,open,resolved,scheduled&task=3'));
     expect(f).toEqual({ kind: null, status: ['open', 'resolved'] });
     expect(readFilters(new URLSearchParams('kind=feedback')).kind).toBe('feedback');
-    const sp = writeFilters(new URLSearchParams('month=2026-11'), { kind: 'problem', status: ['scheduled'] });
-    expect(sp.toString()).toBe('month=2026-11&kind=problem&status=scheduled');
-    expect(writeFilters(sp, { kind: null, status: [] }).toString()).toBe('month=2026-11');
+    const sp = writeFilters(new URLSearchParams('task=3'), { kind: 'problem', status: ['converted'] });
+    expect(sp.toString()).toBe('task=3&kind=problem&status=converted');
+    expect(writeFilters(sp, { kind: null, status: [] }).toString()).toBe('task=3');
   });
 
   it('applyFilters 同時依類型與狀態', () => {
     const a = mk({ kind: 'problem', status: 'open' });
-    const b = mk({ kind: 'feedback', status: 'scheduled', scheduledDate: '2026-11-02' });
+    const b = mk({ kind: 'feedback', status: 'converted', taskId: 9 });
     const c = mk({ kind: 'problem', status: 'resolved' });
     expect(applyFilters([a, b, c], { kind: null, status: [] })).toEqual([a, b, c]);
     expect(applyFilters([a, b, c], { kind: 'problem', status: [] })).toEqual([a, c]);
-    expect(applyFilters([a, b, c], { kind: null, status: ['scheduled', 'resolved'] })).toEqual([b, c]);
+    expect(applyFilters([a, b, c], { kind: null, status: ['converted', 'resolved'] })).toEqual([b, c]);
   });
 });
 
 describe('分群與排序', () => {
-  it('未排程建立新→舊、已排程排程日近→遠、已解決更新新→舊', () => {
+  it('待處理建立新→舊、已轉任務轉換新→舊、已解決更新新→舊', () => {
     const o1 = mk();
     const o2 = mk();
-    const s1 = mk({ status: 'scheduled', scheduledDate: '2026-11-20' });
-    const s2 = mk({ status: 'scheduled', scheduledDate: '2026-11-05' });
+    const c1 = mk({ status: 'converted', taskId: 1, convertedAt: 10 });
+    const c2 = mk({ status: 'converted', taskId: 2, convertedAt: 20 });
     const r1 = mk({ status: 'resolved', updatedAt: 99_000 });
     const r2 = mk({ status: 'resolved', updatedAt: 1 });
-    const g = groupItems([o1, s1, r2, o2, s2, r1]);
+    const g = groupItems([o1, c1, r2, o2, c2, r1]);
     expect(g.open.map((i) => i.id)).toEqual([o2.id, o1.id]);
-    expect(g.scheduled.map((i) => i.id)).toEqual([s2.id, s1.id]);
+    expect(g.converted.map((i) => i.id)).toEqual([c2.id, c1.id]);
     expect(g.resolved.map((i) => i.id)).toEqual([r1.id, r2.id]);
-  });
-
-  it('itemsByDate 依排程日分組，已解決排在後面', () => {
-    const r = mk({ status: 'resolved', scheduledDate: '2026-11-03' });
-    const s = mk({ status: 'scheduled', scheduledDate: '2026-11-03' });
-    const map = itemsByDate([r, s, mk()]);
-    expect([...map.keys()]).toEqual(['2026-11-03']);
-    expect(map.get('2026-11-03')!.map((i) => i.id)).toEqual([s.id, r.id]);
   });
 });
 
 describe('樂觀更新 applyPatch（與後端相同的狀態推導）', () => {
-  it('排入 → scheduled、清空 → open、resolved 保留排程日、重新開啟依排程日', () => {
+  it('排程日不影響狀態；解決 / 重新開啟依是否已轉任務', () => {
     const item = mk();
     const s = applyPatch(item, { scheduledDate: '2026-11-26' }, 5);
-    expect(s).toMatchObject({ status: 'scheduled', scheduledDate: '2026-11-26', updatedAt: 5 });
-    expect(applyPatch(s, { scheduledDate: null }).status).toBe('open');
+    expect(s).toMatchObject({ status: 'open', scheduledDate: '2026-11-26', updatedAt: 5 });
     const r = applyPatch(s, { resolved: true });
     expect(r).toMatchObject({ status: 'resolved', scheduledDate: '2026-11-26' });
     expect('resolved' in r).toBe(false);
-    expect(applyPatch(r, { scheduledDate: '2026-11-27' }).status).toBe('resolved');
-    expect(applyPatch(r, { resolved: false }).status).toBe('scheduled');
+    expect(applyPatch(r, { resolved: false }).status).toBe('open');
+    const conv = mk({ status: 'resolved', taskId: 7 });
+    expect(applyPatch(conv, { resolved: false }).status).toBe('converted');
   });
 });
 
-describe('月曆日期', () => {
-  it('週一起始；2026 年 11 月為 6 週，首格 10/26、末格 12/6', () => {
-    expect(WEEKDAY_LABELS).toEqual(['一', '二', '三', '四', '五', '六', '日']);
-    const weeks = buildMonthGrid(parseMonthKey('2026-11')!);
-    expect(weeks).toHaveLength(6);
-    expect(weeks[0]![0]).toMatchObject({ key: '2026-10-26', inMonth: false });
-    expect(weeks.at(-1)!.at(-1)).toMatchObject({ key: '2026-12-06', inMonth: false, weekend: true });
-    expect(weeks.flat().filter((d) => d.inMonth)).toHaveLength(30);
+describe('權限與轉任務', () => {
+  it('回報者本人或管理者可修改', () => {
+    const item = mk({ reporterId: 5 });
+    expect(canModify(item, 5, false)).toBe(true);
+    expect(canModify(item, 6, false)).toBe(false);
+    expect(canModify(item, 6, true)).toBe(true);
+    expect(canModify(mk({ reporterId: null }), null, false)).toBe(false);
   });
+  it('可轉成任務：有權限、未轉換（或任務已刪除）、未解決', () => {
+    expect(canConvert(mk(), true)).toBe(true);
+    expect(canConvert(mk(), false)).toBe(false);
+    expect(canConvert(mk({ status: 'converted', taskId: 3 }), true)).toBe(false);
+    expect(canConvert(mk({ status: 'converted', taskId: 3, taskDeleted: true }), true)).toBe(true);
+    expect(canConvert(mk({ status: 'resolved' }), true)).toBe(false);
+  });
+  it('預填描述帶入回報內容與回報人', () => {
+    const at = new Date(2026, 11, 1, 10).getTime();
+    expect(convertDescription(mk({ body: ' 讀數偏高 ', createdAt: at }), 'Alice')).toBe(
+      '讀數偏高\n\n（來自回報箱，回報人：Alice，2026/12/1 回報）',
+    );
+    expect(convertDescription(mk({ createdAt: at }), null)).toBe('（來自回報箱，回報人：—，2026/12/1 回報）');
+  });
+});
 
-  it('2021 年 2 月剛好 4 週；月份參數解析與切換', () => {
-    expect(buildMonthGrid(parseMonthKey('2021-02')!)).toHaveLength(4);
-    expect(parseMonthKey('2026-13')).toBeNull();
-    expect(parseMonthKey('abc')).toBeNull();
-    expect(parseMonthKey(null)).toBeNull();
-    expect(toMonthKey(shiftMonth(parseMonthKey('2026-12')!, 1))).toBe('2027-01');
-    expect(toMonthKey(shiftMonth(parseMonthKey('2026-01')!, -1))).toBe('2025-12');
+describe('日期文字（任務月曆共用）', () => {
+  it('週一起始；日期說明', () => {
+    expect(WEEKDAY_LABELS).toEqual(['一', '二', '三', '四', '五', '六', '日']);
+    expect(dayLabel('2026-11-24')).toBe('11 月 24 日 星期二');
+    expect(monthDay('2026-01-05')).toBe('1/5');
   });
 });

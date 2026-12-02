@@ -933,3 +933,21 @@
     opacity: 1;
   }
 }
+
+/* 任務詳情：「來自回報箱」（features/feedback/SourceReportLink.tsx；docs/design/report-box.md） */
+.fb-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+.fb-source-link {
+  color: var(--color-accent-text);
+  font-weight: var(--font-medium);
+}
+.fb-source-meta {
+  color: var(--color-text-tertiary);
+}

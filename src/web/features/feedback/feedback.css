@@ -1,22 +1,33 @@
-/* 問題回饋 + 月曆（docs/design/feedback-calendar.md）；只使用 core token */
+/* 回報箱（docs/design/report-box.md）；只使用 core token */
 
 .fb-page {
-  flex: 1;
-  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  --cal-cell-min: 96px;
+  width: 100%;
+  max-width: 880px;
+}
+
+.fb-intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.fb-intro h1 {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--font-semibold);
+}
+.fb-intro p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
 }
 
 .fb-layout {
-  flex: 1;
+  display: flex;
+  flex-direction: column;
   min-height: 0;
-  display: grid;
-  grid-template-columns: 360px minmax(0, 1fr);
-  gap: var(--space-6);
-  height: calc(100vh - var(--header-height) - 2 * var(--space-6));
-  min-height: 560px;
 }
 
 .fb-panel {
@@ -151,7 +162,7 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  cursor: grab;
+  cursor: pointer;
   touch-action: manipulation;
   transition: border-color var(--duration-fast) var(--ease-standard);
 }
@@ -164,14 +175,6 @@
 }
 .fb-card[data-resolved] {
   cursor: pointer;
-}
-.fb-card[data-dragging] {
-  opacity: 0.4;
-}
-.fb-card--overlay {
-  width: 280px;
-  box-shadow: var(--shadow-sm);
-  cursor: grabbing;
 }
 .fb-card--skeleton {
   flex-direction: column;
@@ -232,6 +235,7 @@
 }
 .fb-card-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   min-width: 0;
@@ -260,273 +264,6 @@
 .fb-card:focus-within .fb-card-more,
 .fb-card-more:has([aria-expanded='true']) {
   opacity: 1;
-}
-
-/* 拖曳月曆 chip 時：清單面板成為「取消排程」放置區 */
-.fb-list-dropzone {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px dashed var(--color-accent);
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--color-accent-soft) 85%, transparent);
-  color: var(--color-accent-text);
-  font-weight: var(--font-medium);
-  pointer-events: none;
-  z-index: 2;
-}
-.fb-list-panel[data-drop-over] .fb-list-dropzone {
-  background: var(--color-accent-soft);
-}
-
-/* ── 月曆面板 ─────────────────────────── */
-.cal-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 48px;
-  flex: none;
-  padding: 0 var(--space-4);
-  border-bottom: 1px solid var(--color-border-subtle);
-}
-.cal-title {
-  margin: 0 var(--space-2);
-  font-size: var(--text-lg);
-  line-height: var(--text-lg--line-height);
-  font-weight: var(--font-semibold);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.cal-head-spacer {
-  flex: 1;
-}
-.cal-task-toggle {
-  white-space: nowrap;
-}
-.cal-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-}
-.cal-body {
-  display: flex;
-  flex-direction: column;
-  min-height: 100%;
-  animation: cal-fade var(--duration-base) var(--ease-standard);
-}
-@keyframes cal-fade {
-  from {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cal-body {
-    animation: none;
-  }
-}
-.cal-weekdays {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  height: 28px;
-  align-items: center;
-  flex: none;
-  border-bottom: 1px solid var(--color-border-subtle);
-  font-size: var(--text-xs);
-  font-weight: var(--font-medium);
-  color: var(--color-text-tertiary);
-  text-align: center;
-}
-.cal-grid {
-  flex: 1;
-  display: grid;
-}
-.cal-row {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  border-bottom: 1px solid var(--color-border-subtle);
-}
-.cal-row:last-child {
-  border-bottom: 0;
-}
-.cal-cell {
-  position: relative;
-  min-width: 0;
-  min-height: var(--cal-cell-min);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px 8px;
-  background: var(--color-surface);
-  border-right: 1px solid var(--color-border-subtle);
-  outline: none;
-}
-.cal-cell:last-child {
-  border-right: 0;
-}
-.cal-cell[data-weekend],
-.cal-cell[data-outside] {
-  background: var(--color-bg);
-}
-.cal-cell:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--color-accent);
-}
-.cal-cell[data-over] {
-  background: var(--color-accent-soft);
-  box-shadow: inset 0 0 0 2px var(--color-accent);
-}
-.cal-date {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  align-self: flex-start;
-  min-width: 20px;
-  height: 20px;
-  font-size: var(--text-xs);
-  font-weight: var(--font-medium);
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text-secondary);
-}
-.cal-cell[data-outside] .cal-date {
-  color: var(--color-text-disabled);
-}
-.cal-date[data-today] {
-  border-radius: var(--radius-full);
-  background: var(--color-accent);
-  color: var(--color-text-on-accent);
-}
-.cal-chips {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.cal-chips > .ui-tooltip-anchor {
-  display: flex;
-  min-width: 0;
-}
-.cal-chip {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 6px;
-  border-radius: var(--radius-sm);
-  border: 1px solid transparent;
-  border-left: 3px solid var(--chip-color);
-  background: var(--chip-soft);
-  color: var(--color-text);
-  font-size: var(--text-xs);
-  cursor: grab;
-  touch-action: manipulation;
-  --chip-color: var(--color-tag-orange);
-  --chip-soft: var(--color-tag-orange-soft);
-}
-.cal-chip[data-kind='feedback'] {
-  --chip-color: var(--color-tag-blue);
-  --chip-soft: var(--color-tag-blue-soft);
-}
-.cal-chip:hover {
-  border-color: var(--chip-color);
-}
-.cal-chip:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 1px;
-}
-.cal-chip[data-dragging] {
-  opacity: 0.4;
-}
-.cal-chip[data-resolved] {
-  --chip-soft: var(--color-surface-active);
-  color: var(--color-text-tertiary);
-  text-decoration: line-through;
-  cursor: pointer;
-}
-.cal-chip--overlay {
-  width: 180px;
-  box-shadow: var(--shadow-sm);
-  cursor: grabbing;
-}
-.cal-chip-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cal-task-chip {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 22px;
-  min-width: 0;
-  padding: 0 6px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: var(--text-xs);
-  text-align: left;
-  cursor: pointer;
-}
-.cal-task-chip svg {
-  flex: none;
-}
-.cal-task-chip[data-done] .cal-chip-text {
-  text-decoration: line-through;
-}
-.cal-task-chip[data-overdue] {
-  color: var(--color-status-overdue-text);
-}
-.cal-task-chip:focus-visible,
-.cal-more:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 1px;
-}
-.cal-more {
-  align-self: flex-start;
-  padding: 0 2px;
-  border: 0;
-  background: transparent;
-  color: var(--color-accent-text);
-  font-size: var(--text-xs);
-  cursor: pointer;
-}
-.cal-more:hover {
-  text-decoration: underline;
-}
-.cal-more-panel {
-  top: 28px;
-  left: 4px;
-  width: 260px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.cal-more-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 4px;
-}
-.cal-more-chip {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-}
-.cal-more-chip > .ui-tooltip-anchor {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-}
-.cal-hint {
-  margin: 0;
-  padding: var(--space-2) var(--space-4);
-  border-top: 1px solid var(--color-border-subtle);
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
 }
 
 /* ── Dialog ──────────────────────────── */
@@ -566,28 +303,69 @@
   color: var(--color-text-secondary);
 }
 
-/* ── 響應式 ─────────────────────────── */
-@media (max-width: 1279px) {
-  .fb-layout {
-    grid-template-columns: 300px minmax(0, 1fr);
-  }
+button.fb-resolve:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
+
+/* 已轉任務：連到任務；原排程（舊資料） */
+.fb-card-task {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+.fb-card-task:hover {
+  text-decoration: underline;
+}
+.fb-card-task:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+.fb-card-task span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fb-card-task[data-deleted] {
+  background: var(--color-surface-active);
+  color: var(--color-text-tertiary);
+  cursor: default;
+  text-decoration: line-through;
+}
+.fb-card-legacy {
+  color: var(--color-text-secondary);
+}
+.fb-convert-source {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+.fb-readonly-note {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+/* ── 響應式 ─────────────────────────── */
 @media (max-width: 1023px) {
-  .fb-page {
-    --cal-cell-min: 80px;
-  }
-  .fb-layout {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 280px auto;
-    height: auto;
-  }
   .fb-resolve {
     width: 20px;
     height: 20px;
   }
-}
-@media (max-width: 767px) {
-  .cal-body {
-    min-width: 560px;
+  .fb-form-row {
+    grid-template-columns: 1fr;
   }
 }

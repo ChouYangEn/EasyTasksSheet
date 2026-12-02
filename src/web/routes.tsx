@@ -40,7 +40,7 @@ export const routes: RouteObject[] = [
         element: <PageLayout />,
         children: [
           { index: true, element: <OverviewPage />, handle: h('總覽') },
-          { path: 'feedback', element: <FeedbackPage />, handle: h('問題回饋') },
+          { path: 'feedback', element: <FeedbackPage />, handle: h('回報箱') },
           { path: 'me', element: <PersonalPage />, handle: h('個人清單') },
           { path: 'settings', element: <SettingsPage />, handle: h('個人設定') },
           { path: 'eng', element: <EngPage />, handle: h('工程追蹤') },
