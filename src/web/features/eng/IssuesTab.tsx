@@ -22,6 +22,7 @@ import { useSearchParams } from 'react-router';
 import { errorMessage } from '../../lib/api.ts';
 import { formatDateTime } from '../../lib/format.ts';
 import { useUsersById } from '../../lib/hooks.ts';
+import { useCan } from '../../lib/permissions.ts';
 import { notifySuccess, toast } from '../../lib/toast.ts';
 import {
   Alert,
@@ -670,6 +671,8 @@ export function IssuesTab({
   const [editing, setEditing] = useState<ManualIssue | null>(null);
   const [deleting, setDeleting] = useState<ManualIssue | null>(null);
   const [githubOpen, setGithubOpen] = useState(false);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const canEdit = useCan('eng.edit');
   const statuses = useStatusList('issue');
   const all = query.data?.issues;
   // ?issue=<id>（從總覽點進來）：該問題預設展開（已結案時一併顯示已結案），並捲到畫面中
@@ -765,7 +768,7 @@ export function IssuesTab({
     <UploadContext.Provider value={store}>
       <ExtrasContext.Provider value={extras}>
         <GithubContext.Provider value={github}>
-          <section className="eng-section" aria-label="問題">
+          <section className="eng-section" aria-label="問題" ref={sectionRef}>
             <NameList id={listId} names={names} />
             <AddIssueForm listId={listId} />
 
@@ -803,7 +806,23 @@ export function IssuesTab({
                 <EmptyState
                   icon="checkCircle"
                   title={all && all.length > 0 ? '沒有未結案的問題' : '尚未記錄任何問題'}
-                  description="在上方輸入標題即可新增"
+                  description={canEdit ? '遇到的工程問題記在這裡，可以指派負責人、貼截圖與連結。' : undefined}
+                  action={
+                    canEdit && !(all && all.length > 0) ? (
+                      <Button
+                        variant="primary"
+                        icon="plus"
+                        data-testid="eng-empty-add-issue"
+                        onClick={() => {
+                          const el = sectionRef.current?.querySelector<HTMLElement>('.eng-add input');
+                          el?.scrollIntoView({ block: 'nearest' });
+                          el?.focus();
+                        }}
+                      >
+                        新增問題
+                      </Button>
+                    ) : undefined
+                  }
                 />
               </div>
             ) : (

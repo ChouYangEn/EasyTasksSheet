@@ -1185,8 +1185,20 @@ export function WorktreesTab({
               readOnly
                 ? undefined
                 : canEdit
-                  ? '在上方填入電腦與路徑，或按「貼上 git worktree list」一次登記'
-                  : '在上方填入電腦與路徑即可新增'
+                  ? '在上方填入電腦與路徑，或貼上 git worktree list 的輸出一次登記。'
+                  : '有人登記後會列在這裡。'
+            }
+            action={
+              canEdit && !readOnly ? (
+                <Button
+                  variant="primary"
+                  icon="plus"
+                  data-testid="eng-empty-paste"
+                  onClick={() => setPasteOpen(true)}
+                >
+                  從 git worktree list 登記
+                </Button>
+              ) : undefined
             }
           />
         </div>

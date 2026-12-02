@@ -13,6 +13,7 @@ import { teamMax } from './activity.ts';
 import { groupMembers, NEW_MEMBER_DAYS, type MemberGroups } from './memberGroups.ts';
 import { formatWeekRange, useOverview, useOverviewActivity } from './useOverview.ts';
 import { TeamWeeks } from './WeeksActivity.tsx';
+import { NoTasksYet } from '../tasks/NoTasksYet.tsx';
 import './overview.css';
 
 const AVAILABLE_SECTION_ID = 'overview-available';
@@ -70,7 +71,7 @@ function OverviewBody({ data, now }: { data: OverviewResponse; now: number }) {
       <StatsRow data={data} groups={groups} canJump={totalTasks > 0} />
       {activity && <TeamWeeks data={activity} />}
       {totalTasks === 0 ? (
-        <EmptyState title="還沒有任務" description="按 N 快速新增任務" />
+        <NoTasksYet description="新增任務並指派給成員後，這裡會顯示每個人手上的工作。" />
       ) : members.length === 0 ? (
         <>
           <EmptyState title="還沒有列入統計的成員" description="可在成員管理開啟「列入總覽統計」" />

@@ -41,6 +41,7 @@ import {
 import { ScheduleDnd, UnscheduledRow } from './ScheduleDnd.tsx';
 import { useScheduleDnd } from './useScheduleDnd.ts';
 import { autoScale, isScheduled, parseScale, SCALE_LABEL, SCALES, type Scale } from './timeline.ts';
+import { NoTasksYet } from '../tasks/NoTasksYet.tsx';
 import './gantt.css';
 
 const UNSCHEDULED_KEY = 'gantt.unscheduled.collapsed';
@@ -348,7 +349,7 @@ export function GanttPage() {
         {hasActiveFilters(filters) ? (
           <NoFilterResults />
         ) : (
-          <EmptyState icon="gantt" title="還沒有任務" description="按 N 快速新增任務" />
+          <NoTasksYet icon="gantt" description="新增任務並設定開始日與到期日後，會出現在時間軸上。" />
         )}
       </div>
     );

@@ -11,14 +11,16 @@ import {
   useUsersById,
 } from '../../lib/hooks.ts';
 import { readTaskParam } from '../../lib/openTask.ts';
+import { useCan } from '../../lib/permissions.ts';
 import { readStorage, writeStorage } from '../../lib/storage.ts';
 import { useTaskFilters } from '../../lib/useTaskFilters.ts';
 import { NoFilterResults } from '../../shell/FilterBar.tsx';
 import { ViewTabsActions } from '../../shell/ViewTabs.tsx';
-import { EmptyState, ErrorState, Skeleton } from '../../ui/index.ts';
+import { ErrorState, Skeleton } from '../../ui/index.ts';
 import { ListDnd } from './ListDnd.tsx';
 import { ListTable } from './ListTable.tsx';
 import { ListToolbar } from './ListToolbar.tsx';
+import { NoTasksYet } from './NoTasksYet.tsx';
 import {
   allColumns,
   groupTasks,
@@ -55,6 +57,8 @@ export function ListPage() {
   const [announce, setAnnounce] = useState('');
   const [deleting, setDeleting] = useState<PropertyDef | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const emptyInsertRef = useRef<HTMLDivElement | null>(null);
+  const canEdit = useCan('tasks.edit');
   const selectedId = readTaskParam(sp);
 
   const columns = useMemo(() => allColumns(properties ?? []), [properties]);
@@ -129,17 +133,19 @@ export function ListPage() {
   else if (count === 0)
     body = (
       <div className="tl-block">
-        <EmptyState
-          title="還沒有任務"
+        <NoTasksYet
           description={
             <>
-              按 <kbd className="ui-kbd">N</kbd> 或在下方輸入標題開始新增
+              在下方輸入標題按 Enter 就能建立，也可以隨時按 <kbd className="ui-kbd">N</kbd> 新增。
             </>
           }
+          onAdd={() => emptyInsertRef.current?.querySelector('input')?.focus()}
         />
-        <div className="tl-empty-insert">
-          <QuickAdd fullWidth bare label="新增任務" />
-        </div>
+        {canEdit && (
+          <div className="tl-empty-insert" ref={emptyInsertRef}>
+            <QuickAdd fullWidth bare label="新增任務" />
+          </div>
+        )}
       </div>
     );
   else
