@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { AutomationRule } from '../../../shared/automations.ts';
 import { useCurrentUser } from '../../lib/auth.ts';
 import { formatDateTime, formatRelative } from '../../lib/format.ts';
@@ -46,7 +46,8 @@ export function AutomationsPage() {
             <span className="auto-muted">任何任務發生這件事都會檢查</span>
             {canAdd && (
               <Button
-                variant="primary"
+                // 還沒有規則時，主要按鈕是下面空畫面的「新增規則」，這顆退為次要
+                variant={global.length === 0 ? 'secondary' : 'primary'}
                 size="sm"
                 icon="plus"
                 className="auto-page-add"
@@ -66,9 +67,24 @@ export function AutomationsPage() {
             }
             showCreator
             empty={
-              canAdd
-                ? '還沒有全域規則。例如：「任何任務變成完成時，在討論區留言通知」「任務到期前 1 天且未完成，就通知負責人」。'
-                : '還沒有全域規則。'
+              <div className="adm-card auto-card" data-testid="auto-global-empty">
+                <EmptyState
+                  icon="zap"
+                  title="還沒有全域規則"
+                  description={
+                    canAdd
+                      ? '例如：「任何任務變成完成時，在討論區留言通知」「任務到期前 1 天且未完成，就通知負責人」。'
+                      : '有人建立規則後會列在這裡。'
+                  }
+                  action={
+                    canAdd ? (
+                      <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>
+                        新增規則
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              </div>
             }
           />
         </section>
@@ -84,7 +100,11 @@ export function AutomationsPage() {
             lk={lk}
             canEdit={() => canEditTasks}
             showOwner
-            empty="還沒有任務設定自動化。打開任務詳情，在「自動化」區按「當其他任務完成時，自動完成本任務」就能建立。"
+            empty={
+              <p className="auto-muted auto-empty">
+                還沒有任務設定自動化。打開任務詳情，在「自動化」區按「當其他任務完成時，自動完成本任務」就能建立。
+              </p>
+            }
           />
         </section>
         <RecentRuns />
@@ -118,9 +138,9 @@ function RuleList({
   canEdit: (rule: AutomationRule) => boolean;
   showOwner?: boolean;
   showCreator?: boolean;
-  empty: string;
+  empty: ReactNode;
 }) {
-  if (rules.length === 0) return <p className="auto-muted auto-empty">{empty}</p>;
+  if (rules.length === 0) return empty;
   return (
     <ul className="auto-rules adm-card auto-card">
       {rules.map((r) => (

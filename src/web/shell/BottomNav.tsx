@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router';
 import { useInboxSummary } from '../features/inbox/api.ts';
 import { badgeText } from '../features/inbox/model.ts';
 import { Icon, type IconName } from '../ui/index.ts';
-import { openAddSheet } from './addSheet.ts';
+import { openAddSheet } from '../lib/addSheet.ts';
 import { bottomTabFor, type BottomTab } from './bottomTabs.ts';
 import { taskHomePath } from './taskHome.ts';
 

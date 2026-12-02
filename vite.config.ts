@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => {
   return {
     base,
     plugins: [react(), tailwindcss()],
-    build: { outDir: 'dist/web', emptyOutDir: true },
+    build: { outDir: 'dist/web', emptyOutDir: true, cssCodeSplit: false },
     server: {
       port: Number(env.WEB_PORT || 5173),
       strictPort: true,

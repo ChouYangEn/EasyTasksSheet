@@ -1,23 +1,7 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
-import { AdminUsersPage } from './features/admin/AdminUsersPage.tsx';
-import { DataPage } from './features/admin/DataPage.tsx';
-import { DelayLinkPage } from './features/delay-link/DelayLinkPage.tsx';
-import { PermissionsPage } from './features/admin/PermissionsPage.tsx';
-import { IntegrationsPage } from './features/integrations/IntegrationsPage.tsx';
-import { SyncPage } from './features/admin/SyncPage.tsx';
-import { AuditPage } from './features/audit/AuditPage.tsx';
-import { AutomationsPage } from './features/automations/AutomationsPage.tsx';
 import { LoginPage } from './features/auth/LoginPage.tsx';
-import { EngPage } from './features/eng/EngPage.tsx';
-import { FeedbackPage } from './features/feedback/FeedbackPage.tsx';
-import { GanttPage } from './features/gantt/GanttPage.tsx';
 import { InboxPage } from './features/inbox/InboxPage.tsx';
-import { InsightsPage } from './features/insights/InsightsPage.tsx';
-import { KanbanPage } from './features/kanban/KanbanPage.tsx';
-import { OverviewPage } from './features/overview/OverviewPage.tsx';
 import { PersonalPage } from './features/personal/PersonalPage.tsx';
-import { SettingsPage } from './features/settings/SettingsPage.tsx';
-import { CalendarPage } from './features/task-calendar/CalendarPage.tsx';
 import { HomeRedirect, LegacyRedirect } from './features/team/redirects.tsx';
 import { LEGACY_REDIRECTS } from './features/team/tabs.ts';
 import { TeamLayout } from './features/team/TeamLayout.tsx';
@@ -27,6 +11,92 @@ import { NotFoundPage } from './shell/NotFoundPage.tsx';
 import { RequireAuth } from './shell/RequireAuth.tsx';
 import { TaskAreaLayout, TaskIndexRedirect } from './shell/TaskAreaLayout.tsx';
 import { BASE_PATH } from './lib/base.ts';
+import { lazyPage } from './lib/lazyPage.tsx';
+
+/*
+ * 進入時才載入的頁面（docs/design/ui-b-p7.md）。首頁那一包只留登入、我的工作、通知、任務清單與外框；
+ * 其餘頁面點進去才下載：載入中顯示骨架，載入失敗（例如網站剛更新）顯示「重新整理」。
+ * 側欄與命令面板的頁面清單在 shell/nav.ts，只記路徑與名稱，不受影響。
+ */
+const PRELOAD = { preload: true };
+
+// 一般成員會用到的頁面：開站後閒下來時先在背景抓好（lib/lazyPage.tsx 的 preloadLazyPages）
+const AutomationsPage = lazyPage(
+  () => import('./features/automations/AutomationsPage.tsx'),
+  (m) => m.AutomationsPage,
+  PRELOAD,
+);
+const DelayLinkPage = lazyPage(
+  () => import('./features/delay-link/DelayLinkPage.tsx'),
+  (m) => m.DelayLinkPage,
+  PRELOAD,
+);
+const EngPage = lazyPage(
+  () => import('./features/eng/EngPage.tsx'),
+  (m) => m.EngPage,
+  PRELOAD,
+);
+const FeedbackPage = lazyPage(
+  () => import('./features/feedback/FeedbackPage.tsx'),
+  (m) => m.FeedbackPage,
+  PRELOAD,
+);
+const GanttPage = lazyPage(
+  () => import('./features/gantt/GanttPage.tsx'),
+  (m) => m.GanttPage,
+  PRELOAD,
+);
+const InsightsPage = lazyPage(
+  () => import('./features/insights/InsightsPage.tsx'),
+  (m) => m.InsightsPage,
+  PRELOAD,
+);
+const KanbanPage = lazyPage(
+  () => import('./features/kanban/KanbanPage.tsx'),
+  (m) => m.KanbanPage,
+  PRELOAD,
+);
+const OverviewPage = lazyPage(
+  () => import('./features/overview/OverviewPage.tsx'),
+  (m) => m.OverviewPage,
+  PRELOAD,
+);
+const SettingsPage = lazyPage(
+  () => import('./features/settings/SettingsPage.tsx'),
+  (m) => m.SettingsPage,
+  PRELOAD,
+);
+const CalendarPage = lazyPage(
+  () => import('./features/task-calendar/CalendarPage.tsx'),
+  (m) => m.CalendarPage,
+  PRELOAD,
+);
+
+// 管理頁：只有管理者會進來，不預抓
+const AdminUsersPage = lazyPage(
+  () => import('./features/admin/AdminUsersPage.tsx'),
+  (m) => m.AdminUsersPage,
+);
+const DataPage = lazyPage(
+  () => import('./features/admin/DataPage.tsx'),
+  (m) => m.DataPage,
+);
+const PermissionsPage = lazyPage(
+  () => import('./features/admin/PermissionsPage.tsx'),
+  (m) => m.PermissionsPage,
+);
+const SyncPage = lazyPage(
+  () => import('./features/admin/SyncPage.tsx'),
+  (m) => m.SyncPage,
+);
+const AuditPage = lazyPage(
+  () => import('./features/audit/AuditPage.tsx'),
+  (m) => m.AuditPage,
+);
+const IntegrationsPage = lazyPage(
+  () => import('./features/integrations/IntegrationsPage.tsx'),
+  (m) => m.IntegrationsPage,
+);
 
 const h = (title: string): RouteHandle => ({ title });
 

@@ -42,7 +42,6 @@ import {
   type DueHint,
 } from './model.ts';
 import { closePalette, openHelp, PALETTE_ATTR, takeReturnFocus, useCommandState } from './store.ts';
-import '../../ui/date.css';
 import './command.css';
 
 /*

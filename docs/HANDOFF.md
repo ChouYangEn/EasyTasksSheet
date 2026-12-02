@@ -59,6 +59,7 @@ TasksSheets 是給實驗室內部用的多人任務 / 專案管理網站。本�
 | 命令面板 / 快捷鍵說明                 | `Ctrl+K`（頂欄「搜尋或跳到…」）：依標題或編號找任務（狀態、負責人、到期提示）、跳到任何看得到的頁面（清單取自 `shell/nav.ts`，依權限過濾）、「新增任務並指派給我」；`?` 顯示全站與各頁的快捷鍵說明表。純前端、不改資料表（[design/ui-b-p6.md](design/ui-b-p6.md)）。**新增或修改快捷鍵時同步更新 `features/command/helpModel.ts`** |
 | 全站復原 / 重做                       | `Ctrl+Z` / `Ctrl+Shift+Z`（頂欄按鈕）：任務編輯 / 拖曳 / 新增 / 刪除（含月曆改日期）、個人待辦、回報新增與轉成任務；純記憶體（[design/undo.md](design/undo.md)） |
 | 頂欄快速新增（`N`）                   | 預設指派給自己；看得懂寫在開頭或結尾的日期（明天、下週五、+3、12/5…，重用日期選擇器的解析）、`@人`、`#專案`，解析結果以標籤顯示在輸入框下方、可點 × 拿掉（解析出來的字留回標題；預設的「指派給 我」變未指派）；`@` / `#` 不唯一時給候選、不猜；專案預設＝頁面篩選 → 上次使用的專案 → 系統預設；輸入法組字中的 Enter 不送出。清單插入列與看板欄尾維持照群組 / 欄帶入；命令面板（Ctrl+K）的「新增任務」用同一套解析（`lib/quickParse.ts`、`features/tasks/QuickAdd.tsx`，[design/ui-b-p1.md](design/ui-b-p1.md)；介面大更新方向 B 第 1 期） |
+| 載入速度 / 空畫面（2026-12-02 介面大更新第 7 期） | 首頁那一包只留登入、我的工作、通知、任務清單與外框，其餘 16 頁進入時才載入（`lib/lazyPage.tsx`；常用頁面閒置時背景預抓、管理頁不預抓）；程式檔抓不到時（網站剛更新、舊分頁）顯示「重新整理」而不是空白；清單 / 看板 / 月曆 / 甘特圖 / 團隊近況 / 回報箱 / 自動化 / 工程追蹤的空畫面有一句說明與主要按鈕（依權限）。改前改後的 bundle 數字、樣式順序的規則見 [design/ui-b-p7.md](design/ui-b-p7.md) |
 
 ## 2. 技術架構與目錄地圖
 
@@ -91,7 +92,7 @@ src/
   web/styles/            全站樣式：tokens.css（設計 token）、fonts.css（隨站附帶的 Inter）、components.css（共用元件）、shell.css、motion.css
   web/ui/                共用元件（Button、Input、Select、Dialog、Badge、DatePicker、DueDate…），外觀規格見 design/core-shell.md；日期輸入一律用 DateInput / DatePanel
   web/assets/fonts/      Inter 字型檔與 OFL 授權（只供英數使用，中文用系統字型）
-  web/lib/               auth、sync（SSE）、permissions（useCan）、dates（純日期運算 / 解析 / 到期語意）、quickParse（快速新增的文字解析：開頭 / 結尾的日期、@人、#專案）
+  web/lib/               auth、sync（SSE）、permissions（useCan）、dates（純日期運算 / 解析 / 到期語意）、quickParse（快速新增的文字解析：開頭 / 結尾的日期、@人、#專案）、lazyPage（進入時才載入的頁面：骨架、載入失敗畫面、背景預抓）、quickAddFocus（空畫面的「新增任務」叫出頂欄快速新增）
 deploy/                  Caddyfile、systemd、Dockerfile、docker-compose（皆未實測）
 tests/e2e/               Playwright；tests/helpers/e2eUsers.ts 固定帳號
 docs/                    規格與說明；docs/design/ 為各頁面介面規格
@@ -247,6 +248,8 @@ npx prettier --check .
 - E2E 帳號（由 `server/e2e_setup.py` 建立，同 `tests/helpers/e2eUsers.ts`）：`admin`（root）、`manager`、`member`（user）、`newbie`（首次登入須改密碼）、`bootstrap`（模擬預設管理員，ADMIN_USERNAME）、`peer`。其他 spec 請勿動 `newbie` 與 `bootstrap`。
 - E2E 固定帳號的建立時間是 14 天前（`e2e_setup.py`）：總覽不把加入未滿 7 天的成員列進「可以接新任務」；要測「剛加入」請在 spec 裡用成員管理 API 現建帳號。
 - 側欄「管理」區預設收起：斷言管理連結前先呼叫 `tests/helpers/e2e.ts` 的 `openAdminNav(page)`（等權限即時生效用 `adminNavLink()`）。
+- 只跑一支 spec 時，Playwright 的條件是比對**完整路徑**的正規表示式：worktree 資料夾名稱剛好含同樣的字（例如在 `TasksSheets-wt/ui-perf` 裡下 `npx playwright test ui-perf`）會整套全跑，要寫成 `npx playwright test "ui-perf\.spec"`。
+- 空畫面的 E2E 用 `page.route` 把清單 API 的回應換成空的（測試資料庫裡一定有任務），見 `tests/e2e/ui-perf.spec.ts`。
 - E2E 專用 DB 路徑必須含 `e2e`（`e2e_setup.py` 會拒絕其他路徑，避免誤刪正式資料）。
 
 ## 11. 已知問題與限制
@@ -260,6 +263,8 @@ npx prettier --check .
 3. 僅支援單一 worker；SQLite 不可放網路磁碟；權限覆寫與同步速率限制快取都是單一行程設計。
 4. E2E 在 Windows 偶見 `ConnectionResetError [WinError 10054]` 訊息，不影響結果（未重驗）。
 4a. **子路徑部署的 bug 在本機看不到**（本機掛在根目錄）。2026-12-01 的「開任務跳到 `/easytasks/easytasks/` 找不到頁面」就是這樣漏掉的（`0e4c9e2`、`15af578` 修正）。改到網址或導頁的程式，要用 `BASE_PATH=/easytasks` 建置並實際點過；E2E 目前沒有子路徑的組合。
+4b. **伺服器沒有開壓縮（未確認 152 的實際設定）**：後端不壓縮回應，`deploy/windows/nginx-easytasks.conf` 範例也沒有 `gzip`。若 152 的 nginx 沒有另外開，瀏覽器下載的是未壓縮的前端（首頁約 0.97 MB，壓縮後約 0.31 MB）。確認與設定方式見 [design/ui-b-p7.md §5](design/ui-b-p7.md)。
+4c. **部署後還開著的舊分頁**：延遲載入的頁面檔名每次建置都會換。常用頁面開站後會在背景預抓，所以多半不受影響；沒抓到的（管理頁）會顯示「這個頁面沒有載入成功」＋「重新整理」。
 
 **行為**
 
@@ -321,7 +326,7 @@ npx prettier --check .
 2. **寫入要記變更流水**：在 transaction 內呼叫 `record_change(conn, entity_type, id, action, actor, t)`，SSE 才會推給其他使用者；前端 `src/web/lib/sync.ts` 的 `ENTITY_QUERY_KEYS` 依 `entity_type` 重抓對應查詢（新的 entity_type 要在此登記）。
 3. **migration 編號**：在 `server/migrations/` 新增下一個編號（目前為 `0027_<說明>.sql`）（四位數字連號，**已合併的 migration 不要修改**）。純 SQL，語句可用 `--> statement-breakpoint` 分隔；啟動時自動套用。需要的 trigger / uid 欄位參考 `0005_uid.sql`。
 4. **權限 capability 登錄**：在 `server/app/permissions.py` 的 `CAPABILITIES` 加入 `名稱: 最低角色`，在 `CAPABILITY_INFO` 補中文名稱 / 說明 / 分組；端點用 `Depends(require("名稱"))`；寫入類的一般協作路徑則加進 `WRITE_GUARDS`。受保護項目加進 `PROTECTED_CAPABILITIES`。前端名稱表 `src/shared/permissions.ts` 要同步（pytest 會比對兩邊一致）。新 capability 不需 migration，自動採預設。更新 [permissions.md](permissions.md) 的矩陣。
-5. **前端 feature 資料夾**：`src/web/features/<name>/` 放頁面元件、`api.ts`（fetch 與 TanStack Query hooks）、`model.ts`（純邏輯，附 `model.test.ts`）、`<name>.css`；在 `src/web/routes.tsx` 註冊路由、`src/shared/<name>.ts` 放 zod schema；導覽項目依 capability 以 `useCan()` 顯示。
+5. **前端 feature 資料夾**：`src/web/features/<name>/` 放頁面元件、`api.ts`（fetch 與 TanStack Query hooks）、`model.ts`（純邏輯，附 `model.test.ts`）、`<name>.css`；在 `src/web/routes.tsx` 註冊路由、`src/shared/<name>.ts` 放 zod schema；導覽項目依 capability 以 `useCan()` 顯示。 新頁面用 `lazyPage(() => import(…), (m) => m.XxxPage, PRELOAD)` 註冊（管理頁不加 `PRELOAD`）；`src/web/ui/` 共用元件的 CSS 一律在 `styles/index.css` 匯入、不要在元件檔 import（拆檔後順序會跑到全域樣式前面，[design/ui-b-p7.md §2.4](design/ui-b-p7.md)）；空畫面給一句說明＋一個主要按鈕（任務類用 `features/tasks/NoTasksYet.tsx`），沒有權限就不放按鈕。
 6. **介面規格**：先在 `docs/design/<name>.md` 寫規格（現有 19 份可參考）。
 7. **測試**：後端 `server/tests/test_<name>.py`（pytest，共用設定在 `server/tests/conftest.py`、`helpers.py`）；前端純邏輯 vitest；關鍵流程加 `tests/e2e/<name>.spec.ts`，帳號用 `tests/helpers/e2eUsers.ts`。新增的環境變數要同時寫進 `config.py`、`.env.example`、README 的環境變數表。
 8. 新增功能前先對照 [product-principles.md](product-principles.md)（尤其總覽相關：不排名、不比較）。
@@ -352,6 +357,7 @@ npx prettier --check .
 | [design/ui-b-p3.md](design/ui-b-p3.md) | 任務詳情抽屜減量（UI 大更新方向 B 第 3 期）：三列屬性 +「更多屬性」、「更多」的自動展開規則、討論區一列輸入框、查詢時機、前後截圖與元件數 |
 | [design/ui-b-p5.md](design/ui-b-p5.md) | 介面大更新第 5 期：側欄分組、預設首頁、團隊近況兩頁籤、「可以接新任務」、延遲鏈入口、**新舊網址對照表** |
 | [design/ui-b-p6.md](design/ui-b-p6.md) | 介面大更新第 6 期：命令面板（Ctrl+K）的比對與排序規則、鍵盤與無障礙、快捷鍵說明表（?）、頂欄搜尋鈕 |
+| [design/ui-b-p7.md](design/ui-b-p7.md) | 介面大更新第 7 期：進入時才載入的頁面（改前改後 bundle 數字、背景預抓、載入失敗畫面、樣式順序規則、子路徑實測）、各空畫面的說明與主要按鈕對照表、刪除規則提示的修正 |
 | [design/task-calendar.md](design/task-calendar.md) | 任務月曆檢視：版面、色條排版、拖曳改日期、鍵盤替代、響應式 |
 | [design/ui-b-p2.md](design/ui-b-p2.md) | 介面大更新 B・P2「我的工作」：時間分組規則、摘要句、完成圈與復原、個人待辦混排、等我回覆的推算方式、和提案的差異、截圖 |
 | [design/report-box.md](design/report-box.md) | 回報箱（原問題回饋）：名稱、狀態、轉成任務、權限、既有排程資料、匯出入與同步 |

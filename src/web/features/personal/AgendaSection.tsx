@@ -4,7 +4,7 @@ import type { Status } from '../../../shared/projects.ts';
 import type { Task } from '../../../shared/tasks.ts';
 import { useProjectsById, useStatuses, useStatusesById } from '../../lib/hooks.ts';
 import { openTask } from '../../lib/openTask.ts';
-import { GLOBAL_QUICKADD_ATTR } from '../../lib/shortcuts.ts';
+import { focusGlobalQuickAdd } from '../../lib/quickAddFocus.ts';
 import {
   Badge,
   Button,
@@ -328,13 +328,6 @@ function Group({
   );
 }
 
-/** 把頂欄的快速新增叫出來（與快捷鍵 N 相同；QuickAdd 本身由 P1 負責） */
-function focusQuickAdd() {
-  const el = document.querySelector<HTMLElement>(`[${GLOBAL_QUICKADD_ATTR}]`);
-  el?.scrollIntoView({ block: 'nearest' });
-  el?.focus();
-}
-
 /**
  * 「我的工作」主清單：任務與個人待辦依時間分組（逾期 / 今天 / 本週 / 之後 / 沒有日期）。
  * 每列左邊的圓圈一點就完成（可用 Ctrl+Z 或提示上的「復原」取消）；狀態徽章點開可以直接改。
@@ -423,7 +416,7 @@ export function AgendaSection({
             }
             action={
               readOnly ? undefined : (
-                <Button variant="primary" icon="plus" onClick={focusQuickAdd}>
+                <Button variant="primary" icon="plus" onClick={() => focusGlobalQuickAdd()}>
                   新增任務
                 </Button>
               )

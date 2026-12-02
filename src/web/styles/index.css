@@ -5,3 +5,5 @@
 @import './shell.css';
 @import './mobile.css';
 @import './motion.css';
+/* 共用元件的樣式一律在這裡匯入（排在全域樣式之後、各功能頁之前），見 main.tsx 的說明 */
+@import '../ui/date.css';

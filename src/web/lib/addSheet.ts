@@ -1,6 +1,7 @@
 /**
  * 手機「＋」新增面板的開關（docs/design/ui-b-p4.md §3）。
- * 底部分頁列的「＋」、快捷鍵 N、各頁空畫面的「新增任務」都透過這裡開啟，彼此不互相 import。
+ * 底部分頁列的「＋」直接呼叫 openAddSheet()；快捷鍵 N 與各頁空畫面的「新增任務」
+ * 經由 lib/quickAddFocus.ts 的 focusGlobalQuickAdd()（手機寬度時改開這個面板）。
  */
 import { useSyncExternalStore } from 'react';
 

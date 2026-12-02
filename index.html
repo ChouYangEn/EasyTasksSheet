@@ -11,6 +11,10 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l9 5v10l-9 5-9-5V7z' fill='%232f6feb' stroke='%232f6feb' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E"
     />
     <title>TasksSheets</title>
+    <!-- 固定樣式分層的先後（與 Tailwind 原本輸出的順序相同），不受 CSS 打包順序影響；見 docs/design/ui-b-p7.md -->
+    <style>
+      @layer properties, theme, base, components, utilities;
+    </style>
   </head>
   <body>
     <div id="root"></div>

@@ -509,6 +509,23 @@ test.describe('手機 390 × 844', () => {
     await page.waitForTimeout(300);
     await expect(sheet).toBeHidden();
 
+    // 各頁空畫面的「新增任務」按鈕（lib/quickAddFocus.ts）：手機也是打開這個面板，關閉後焦點回到按鈕。
+    // 這裡把任務清單的回應換成空的，讓月曆顯示「還沒有任務」的空畫面
+    const emptyList = /\/api\/tasks(\?[^/]*)?$/;
+    await page.route(emptyList, (route) =>
+      route.request().method() === 'GET' ? route.fulfill({ json: [] }) : route.fallback(),
+    );
+    await page.goto('/tasks/calendar');
+    const emptyAdd = page.getByTestId('empty-add-task');
+    await expect(page.getByTestId('no-tasks-yet')).toBeVisible();
+    await emptyAdd.click();
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole('textbox', { name: '任務標題' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(emptyAdd).toBeFocused();
+    await page.unroute(emptyList);
+
     expect(errors.filter((e) => !/status of 401/.test(e))).toEqual([]);
   });
 

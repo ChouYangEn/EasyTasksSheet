@@ -202,16 +202,6 @@
   }
 
   /* ── 底部新增面板 ─────────────────────── */
-  /* 看不見的替身：讓「focus 頂欄快速新增」的既有程式在手機改成打開新增面板（shell/AddSheet.tsx） */
-  .add-sheet-proxy {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 1px;
-    height: 1px;
-    opacity: 0;
-    pointer-events: none;
-  }
   .add-sheet {
     position: fixed;
     /* 貼著畫面底部；鍵盤彈出時墊高到鍵盤上緣 */

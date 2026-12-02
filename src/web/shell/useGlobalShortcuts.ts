@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { openHelp, openPalette, PALETTE_ATTR } from '../features/command/store.ts';
+import { focusGlobalQuickAdd } from '../lib/quickAddFocus.ts';
 import {
   FILTER_SEARCH_ATTR,
-  GLOBAL_QUICKADD_ATTR,
   isEditableTarget,
   isPaletteShortcut,
   resolveShortcut,
@@ -58,7 +58,8 @@ export function useGlobalShortcuts(toggleSidebar: () => void) {
       e.preventDefault();
       switch (action.type) {
         case 'focus-quickadd':
-          document.querySelector<HTMLElement>(`[${GLOBAL_QUICKADD_ATTR}]`)?.focus();
+          // 桌面：聚焦頂欄的快速新增；手機：打開底部新增面板
+          focusGlobalQuickAdd();
           break;
         case 'focus-search':
           document.querySelector<HTMLElement>(`[${FILTER_SEARCH_ATTR}]`)?.focus();

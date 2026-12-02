@@ -8,6 +8,7 @@ import {
   type FeedbackStatus,
 } from '../../../shared/feedback.ts';
 import { errorMessage } from '../../lib/api.ts';
+import { useCan } from '../../lib/permissions.ts';
 import { readStorage, writeStorage } from '../../lib/storage.ts';
 import {
   Badge,
@@ -252,12 +253,37 @@ export const FeedbackList = forwardRef<
 >(function FeedbackList(props, inputRef) {
   const { items, total, isLoading, error, onRetry, filters, onFiltersChange, onClearFilters } = props;
   const groups = groupItems(items);
+  const canWrite = useCan('feedback.edit');
 
   let content;
   if (isLoading) content = <ListSkeleton />;
   else if (error) content = <ErrorState error={error} onRetry={onRetry} />;
   else if (total === 0)
-    content = <EmptyState title="回報箱是空的" description="在上方輸入框送出第一則回報" />;
+    content = (
+      <div data-testid="feedback-empty">
+        <EmptyState
+          title="回報箱是空的"
+          description={
+            canWrite
+              ? '發現問題或有建議時寫在這裡，管理者會轉成任務或直接處理。'
+              : '成員送出的問題回報與建議會列在這裡。'
+          }
+          action={
+            canWrite ? (
+              <Button
+                variant="primary"
+                icon="plus"
+                onClick={() => {
+                  if (inputRef && typeof inputRef === 'object') inputRef.current?.focus();
+                }}
+              >
+                寫一則回報
+              </Button>
+            ) : undefined
+          }
+        />
+      </div>
+    );
   else if (items.length === 0)
     content = (
       <EmptyState
