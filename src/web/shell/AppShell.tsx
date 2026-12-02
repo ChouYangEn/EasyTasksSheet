@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Outlet, useLocation, useMatches } from 'react-router';
+import { CommandHost } from '../features/command/CommandHost.tsx';
 import { TaskDrawer } from '../features/tasks/TaskDrawer.tsx';
 import { GlobalOverlays } from '../lib/GlobalOverlays.tsx';
 import { readStorage, useMediaQuery, writeStorage } from '../lib/storage.ts';
@@ -113,6 +114,7 @@ export function AppShell() {
       </div>
       <TaskDrawer />
       <GlobalOverlays />
+      <CommandHost />
     </div>
   );
 }
