@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { E2E_USERS, loginViaUi } from '../helpers/e2e.ts';
+import { adminNavLink, E2E_USERS, loginViaUi, openAdminNav } from '../helpers/e2e.ts';
 import { useDataHygiene } from '../helpers/hygiene.ts';
 
 useDataHygiene();
@@ -27,6 +27,7 @@ test('root 調整成員權限，在線成員即時看到 / 失去入口；受保
   try {
     await resetDefaults(root.page);
     const page = root.page;
+    await openAdminNav(page);
     await nav(page).getByRole('link', { name: '權限設定' }).click();
     await expect(page).toHaveURL(/\/admin\/permissions/);
     await expect(page.getByText('權限設定即時生效；超級管理員永遠擁有全部權限。')).toBeVisible();
@@ -41,7 +42,8 @@ test('root 調整成員權限，在線成員即時看到 / 失去入口；受保
     await expect(page.locator('tr[data-capability="data.backup_db"] .prm-lock')).toBeVisible();
 
     // 成員原本看不到資料管理
-    await expect(nav(member.page).getByRole('link', { name: '總覽' })).toBeVisible();
+    await expect(nav(member.page).getByRole('link', { name: '我的工作' })).toBeVisible();
+    await openAdminNav(member.page);
     await expect(nav(member.page).getByRole('link', { name: '資料管理' })).toHaveCount(0);
 
     // 授予成員「管理狀態」與「JSON 匯出」
@@ -73,8 +75,8 @@ test('root 調整成員權限，在線成員即時看到 / 失去入口；受保
     await expect(bar).toHaveCount(0);
     await expect(page.locator('tr[data-capability="statuses.manage"]')).toContainText('已自訂');
 
-    // 成員：不需重新整理即出現入口，capabilities 含 statuses.manage
-    await expect(nav(member.page).getByRole('link', { name: '資料管理' })).toBeVisible({ timeout: 10_000 });
+    // 成員：不需重新整理即出現入口（側欄多出「管理」區，展開後有資料管理），capabilities 含 statuses.manage
+    await expect(await adminNavLink(member.page, '資料管理', 10_000)).toBeVisible();
     const me = await (await member.page.request.get('/api/auth/me')).json();
     expect(me.capabilities).toContain('statuses.manage');
     expect(
@@ -98,6 +100,7 @@ test('root 調整成員權限，在線成員即時看到 / 失去入口；受保
       .getByRole('region', { name: '未儲存的權限變更' })
       .getByRole('button', { name: '儲存', exact: true })
       .click();
+    // 「管理」區剛才展開過，會記住：再次拿到權限時入口直接出現
     await expect(nav(member.page).getByRole('link', { name: '資料管理' })).toBeVisible({ timeout: 10_000 });
     await page.getByRole('button', { name: '還原為預設' }).click();
     const dialog = page.getByRole('alertdialog', { name: '還原為預設權限？' });
@@ -115,6 +118,7 @@ test('root 調整成員權限，在線成員即時看到 / 失去入口；受保
     expect(res.status()).toBe(400);
 
     // 成員看不到權限設定入口、API 403
+    await openAdminNav(member.page);
     await expect(nav(member.page).getByRole('link', { name: '權限設定' })).toHaveCount(0);
     expect((await member.page.request.get('/api/admin/permissions')).status()).toBe(403);
   } finally {
@@ -133,6 +137,7 @@ test('root 調整成員權限，在線成員即時看到 / 失去入口；受保
 
 test('manager 看不到權限設定', async ({ page }) => {
   await loginViaUi(page, E2E_USERS.manager);
+  await openAdminNav(page);
   await expect(nav(page).getByRole('link', { name: '成員管理' })).toBeVisible();
   await expect(nav(page).getByRole('link', { name: '權限設定' })).toHaveCount(0);
   await page.goto('/admin/permissions');

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { E2E_USERS, loginViaUi } from '../helpers/e2e.ts';
+import { E2E_USERS, loginViaUi, openAdminNav } from '../helpers/e2e.ts';
 import { useDataHygiene } from '../helpers/hygiene.ts';
 
 useDataHygiene();
@@ -18,7 +18,9 @@ async function openCreateRoleOptions(page: Page) {
 
 test('user：看不到成員管理與資料管理', async ({ page }) => {
   await loginViaUi(page, E2E_USERS.member);
-  await expect(nav(page).getByRole('link', { name: '總覽' })).toBeVisible();
+  await expect(nav(page).getByRole('link', { name: '我的工作' })).toBeVisible();
+  // 一般成員沒有任何管理權限：側欄整個「管理」區都不出現
+  await expect(nav(page).getByRole('button', { name: '管理', exact: true })).toHaveCount(0);
   await expect(nav(page).getByRole('link', { name: '成員管理' })).toHaveCount(0);
   await expect(nav(page).getByRole('link', { name: '資料管理' })).toHaveCount(0);
   const me = await (await page.request.get('/api/auth/me')).json();
@@ -28,6 +30,7 @@ test('user：看不到成員管理與資料管理', async ({ page }) => {
 
 test('manager：可進成員管理但不能設 root、不能動 root 帳號；資料管理無完整備份與取代', async ({ page }) => {
   await loginViaUi(page, E2E_USERS.manager);
+  await openAdminNav(page);
   await nav(page).getByRole('link', { name: '成員管理' }).click();
   await expect(page).toHaveURL(/\/admin\/users/);
 

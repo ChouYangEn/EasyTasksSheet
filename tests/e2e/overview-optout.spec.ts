@@ -55,7 +55,7 @@ test('root 不出現在總覽；成員管理可關閉 / 開啟「列入總覽統
   expect(admin.inOverview).toBe(false);
   expect(mine.inOverview).toBe(true);
 
-  // 全站完全沒有任務時，總覽會把「目前無任務」的成員收合成一組（不顯示個別卡片）；
+  // 全站完全沒有任務時，總覽只顯示「還沒有任務」（不顯示個別卡片）；
   // 先指派一筆任務給新成員，讓卡片版面不依賴其他 spec 殘留的資料
   const seed = await page.request.post('/api/tasks', {
     data: { title: `指派給新成員 ${stamp}`, assigneeId: mine.id },
@@ -63,7 +63,7 @@ test('root 不出現在總覽；成員管理可關閉 / 開啟「列入總覽統
   expect(seed.ok()).toBeTruthy();
 
   // 總覽：root 無卡片、新成員有卡片
-  await page.goto('/');
+  await page.goto('/team');
   await expect(page.getByTestId(`member-card-${mine.id}`)).toBeVisible();
   await expect(page.getByTestId(`member-card-${admin.id}`)).toHaveCount(0);
 
@@ -84,8 +84,8 @@ test('root 不出現在總覽；成員管理可關閉 / 開啟「列入總覽統
   await expect(row.getByText('不列入總覽')).toBeVisible();
   await shoot(page, 'admin-users');
 
-  await page.goto('/');
-  await expect(page.getByTestId('stat-idle')).toBeVisible();
+  await page.goto('/team');
+  await expect(page.getByTestId('stat-available')).toBeVisible();
   await expect(page.getByTestId(`member-card-${mine.id}`)).toHaveCount(0);
   await shoot(page, 'overview');
   // 任務仍可指派給他：任務 API 不受影響
@@ -102,7 +102,7 @@ test('root 不出現在總覽；成員管理可關閉 / 開啟「列入總覽統
   await edit.getByRole('button', { name: '儲存' }).click();
   await expect(edit).toBeHidden();
   await expect(row.getByText('不列入總覽')).toHaveCount(0);
-  await page.goto('/');
+  await page.goto('/team');
   await expect(page.getByTestId(`member-card-${mine.id}`)).toBeVisible();
 
   // 還原：停用測試帳號，避免影響他處

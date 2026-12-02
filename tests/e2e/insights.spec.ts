@@ -4,7 +4,8 @@ import { useDataHygiene } from '../helpers/hygiene.ts';
 
 useDataHygiene();
 
-// 團隊排程（/insights；docs/design/admin-oversight.md §4.4）與任務區「只看」條件（focus，§4.3）：
+// 團隊排程（團隊近況的第二個頁籤 /team/schedule，舊網址 /insights 會轉過來；docs/design/admin-oversight.md §4.4、
+// docs/design/ui-b-p5.md）與任務區「只看」條件（focus，§4.3）：
 // 需要留意六類、數字與 GET /api/tasks?focus= 一致、在清單開啟、每週負載與明細、權限、即時更新。
 // 共用資料庫：數量只斷言 ≥ 1 或「與 API 相等」，不斷言絕對值。截圖：設定 SHOTS_DIR 時輸出 1440 / 768。
 test.describe.configure({ mode: 'serial' });
@@ -66,7 +67,10 @@ test('需要留意：六類數量、與「只看」筆數一致、開任務、�
   const errors = collectErrors(page);
   await loginViaUi(page, E2E_USERS.manager, '/');
   const nav = page.getByRole('navigation', { name: '主要導覽' });
-  await expect(nav.getByRole('link', { name: '團隊排程' })).toBeVisible();
+  // 入口：側欄「團隊近況」→ 頁籤「團隊排程」（側欄不再有獨立的團隊排程項目）
+  await expect(nav.getByRole('link', { name: '團隊近況' })).toBeVisible();
+  await expect(nav.getByRole('link', { name: '團隊排程' })).toHaveCount(0);
+  const teamTabs = page.getByRole('navigation', { name: '團隊近況' });
 
   const req = page.request;
   overdue = await createTask(req, { title: T.overdue, dueDate: dayStr(-2) });
@@ -80,8 +84,11 @@ test('需要留意：六類數量、與「只看」筆數一致、開任務、�
   });
   expect(link.status()).toBe(201);
 
-  await nav.getByRole('link', { name: '團隊排程' }).click();
-  await expect(page).toHaveURL(/\/insights$/);
+  await nav.getByRole('link', { name: '團隊近況' }).click();
+  await expect(page).toHaveURL(/\/team$/);
+  await teamTabs.getByRole('link', { name: '團隊排程' }).click();
+  await expect(page).toHaveURL(/\/team\/schedule$/);
+  await expect(teamTabs.getByRole('link', { name: '團隊排程' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { name: '需要留意' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '每週負載' })).toBeVisible();
   for (const key of ['overdue', 'due-soon', 'unscheduled', 'conflict', 'blocking'])
@@ -110,10 +117,10 @@ test('需要留意：六類數量、與「只看」筆數一致、開任務、�
   await page.getByTestId('ins-tab-conflict').click();
   await shoot(page, 'insights');
   await item.getByRole('button', { name: T.b }).click();
-  await expect(page).toHaveURL(new RegExp(`/insights\\?task=${B.id}$`));
+  await expect(page).toHaveURL(new RegExp(`/team/schedule\\?task=${B.id}$`));
   await expect(page.locator('aside.task-drawer')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page).toHaveURL(/\/insights$/);
+  await expect(page).toHaveURL(/\/team\/schedule$/);
 
   // 在清單開啟 → focus=conflict；只看顯示「時程衝突」；看板 / 甘特圖保留 focus；改回不限 → 移除
   await page.getByTestId('ins-open-list').click();
@@ -134,7 +141,7 @@ test('需要留意：六類數量、與「只看」筆數一致、開任務、�
   await expect(page.getByTestId('filter-focus-value')).toHaveText('只看');
 
   // 總覽「逾期 查看 →」帶 focus=overdue
-  await page.goto('/');
+  await page.goto('/team');
   await page.getByTestId('stat-overdue').getByRole('link', { name: '查看 →' }).click();
   await expect(page).toHaveURL(/\/tasks\/list\?focus=overdue$/);
   await expect(page.getByTestId('filter-focus-value')).toHaveText('只看：逾期');
@@ -157,7 +164,9 @@ test('每週負載：本週格顯示件數與工時，明細列出任務與剩�
     progress: 50,
     assigneeId: memberId,
   });
+  // 舊網址 /insights 仍可用：轉到團隊近況的「團隊排程」頁籤
   await page.goto('/insights');
+  await expect(page).toHaveURL(/\/team\/schedule$/);
   const row = page.getByTestId(`ins-row-${memberId}`);
   await expect(row).toBeVisible();
   const cell = page.getByTestId(`ins-cell-${memberId}-0`);
@@ -174,13 +183,13 @@ test('每週負載：本週格顯示件數與工時，明細列出任務與剩�
   await detail.getByTestId('ins-gantt-link').click();
   await expect(page).toHaveURL(new RegExp(`/tasks/gantt\\?assignee=${memberId}&group=assignee$`));
   // 成員名稱連到清單
-  await page.goto('/insights');
+  await page.goto('/team/schedule');
   await page.getByTestId(`ins-row-${memberId}`).getByRole('link').click();
   await expect(page).toHaveURL(new RegExp(`/tasks/list\\?assignee=${memberId}$`));
 });
 
 test('即時更新：另一個人新增逾期任務，不重新整理數量就加 1', async ({ page, browser }) => {
-  await loginViaUi(page, E2E_USERS.manager, '/insights');
+  await loginViaUi(page, E2E_USERS.manager, '/team/schedule');
   await expect(count(page, 'overdue')).toBeVisible();
   const before = await readCount(page, 'overdue');
   const otherCtx = await browser.newContext();
@@ -194,18 +203,17 @@ test('即時更新：另一個人新增逾期任務，不重新整理數量就�
   }
 });
 
-test('權限：收回成員的「團隊排程」後看不到入口、API 403（結尾還原）', async ({ browser }) => {
+test('權限：收回成員的「團隊排程」後看不到頁籤、API 403（結尾還原）', async ({ browser }) => {
   const rootCtx = await browser.newContext();
   const root = await rootCtx.newPage();
   await loginViaUi(root, E2E_USERS.admin, '/');
   const memberCtx = await browser.newContext();
   const member = await memberCtx.newPage();
   try {
-    // 預設全員可看
-    await loginViaUi(member, E2E_USERS.member, '/');
-    await expect(
-      member.getByRole('navigation', { name: '主要導覽' }).getByRole('link', { name: '團隊排程' }),
-    ).toBeVisible();
+    // 預設全員可看：團隊近況有「團隊排程」頁籤
+    await loginViaUi(member, E2E_USERS.member, '/team');
+    const memberTabs = member.getByRole('navigation', { name: '團隊近況' });
+    await expect(memberTabs.getByRole('link', { name: '團隊排程' })).toBeVisible();
     const res = await root.request.put('/api/admin/permissions', {
       headers: json,
       data: { changes: [{ role: 'user', capability: 'insights.view', allowed: false }] },
@@ -213,15 +221,17 @@ test('權限：收回成員的「團隊排程」後看不到入口、API 403（�
     expect(res.status()).toBe(200);
     await member.reload();
     await expect(member.getByRole('navigation', { name: '主要導覽' })).toBeVisible();
-    await expect(
-      member.getByRole('navigation', { name: '主要導覽' }).getByRole('link', { name: '團隊排程' }),
-    ).toHaveCount(0);
+    // 收回後：團隊近況還在（總覽不需要這個權限），但「團隊排程」頁籤不見了
+    await expect(memberTabs.getByRole('link', { name: '總覽' })).toBeVisible();
+    await expect(memberTabs.getByRole('link', { name: '團隊排程' })).toHaveCount(0);
     expect((await member.request.get('/api/insights')).status()).toBe(403);
     let insightsCalls = 0;
     member.on('request', (r) => {
       if (r.url().includes('/api/insights')) insightsCalls++;
     });
+    // 直接開舊網址：轉到 /team/schedule，顯示沒有權限、不打 API
     await member.goto('/insights');
+    await expect(member).toHaveURL(/\/team\/schedule$/);
     await expect(member.getByText('沒有權限')).toBeVisible();
     expect(insightsCalls).toBe(0);
   } finally {
