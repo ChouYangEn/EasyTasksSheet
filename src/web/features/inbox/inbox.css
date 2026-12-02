@@ -70,6 +70,30 @@
     transform-origin: top right;
     animation: ib-pop var(--duration-base) var(--ease-enter);
   }
+  /* 整頁版（/inbox，側欄「通知」）：同一份內容放進一般卡片，不限高度、沒有進場動畫 */
+  .ib-page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    max-width: 720px;
+    min-width: 0;
+  }
+  .ib-page-sub {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+  .ib-panel--page {
+    width: 100%;
+    max-height: none;
+    border-radius: var(--radius-lg);
+    border-color: var(--color-border);
+    box-shadow: var(--shadow-xs);
+    animation: none;
+  }
+  .ib-panel--page .ib-body {
+    overflow: visible;
+  }
   .ib-head {
     display: flex;
     align-items: center;

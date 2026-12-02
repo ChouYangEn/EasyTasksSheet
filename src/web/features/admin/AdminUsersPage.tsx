@@ -62,7 +62,7 @@ export function NoPermission({ description = '此頁面僅限管理者以上使�
       description={description}
       action={
         <Button variant="primary" onClick={() => navigate('/')}>
-          回到總覽
+          回到首頁
         </Button>
       }
     />

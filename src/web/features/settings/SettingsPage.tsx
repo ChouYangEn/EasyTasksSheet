@@ -1,7 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useLocation } from 'react-router';
 import { ApiError, errorMessage } from '../../lib/api.ts';
-import { useChangePassword } from '../../lib/auth.ts';
+import { useChangePassword, useCurrentUser } from '../../lib/auth.ts';
 import { formatDateTime } from '../../lib/format.ts';
+import { canChooseHome, HOME_LABELS, readHome, writeHome, type HomePage } from '../../lib/homePref.ts';
 import { notifySuccess } from '../../lib/toast.ts';
 import { Alert, Badge, Button, ErrorState, Field, Input, Skeleton } from '../../ui/index.ts';
 import { PasswordInput } from '../auth/PasswordInput.tsx';
@@ -24,7 +26,10 @@ import './settings.css';
 const errorField = (err: unknown) =>
   (err instanceof ApiError && (err.details as { field?: string } | undefined)?.field) || '';
 
-/** 個人設定（/settings，docs/design/settings.md）：個人資料、變更密碼、通知（docs/design/notifications.md）、帳號資訊 */
+/**
+ * 個人設定（/settings，docs/design/settings.md）：個人資料、變更密碼、登入後的首頁（管理者以上，
+ * docs/design/ui-b-p5.md §4）、通知（docs/design/notifications.md）、帳號資訊
+ */
 export function SettingsPage() {
   const query = useProfile();
   return (
@@ -38,6 +43,7 @@ export function SettingsPage() {
         <>
           <ProfileCard profile={query.data} />
           <PasswordCard />
+          <HomeCard />
           <NotificationPrefsCard />
           <InfoCard profile={query.data} />
         </>
@@ -225,6 +231,58 @@ function PasswordCard() {
           </Button>
         </div>
       </form>
+    </section>
+  );
+}
+
+const HOME_OPTIONS: { value: HomePage; hint: string }[] = [
+  { value: 'me', hint: '指派給你的任務與個人待辦（預設）' },
+  { value: 'team', hint: '大家在忙什麼、需要留意的任務與每週負載' },
+];
+
+/**
+ * 登入後的首頁（管理者以上才看得到）：我的工作（預設）或團隊近況。
+ * 版面偏好而不是權限，存在這台瀏覽器（lib/homePref.ts），選了立刻生效。
+ */
+function HomeCard() {
+  const me = useCurrentUser();
+  const [home, setHome] = useState<HomePage>(() => readHome(me));
+  const ref = useRef<HTMLElement>(null);
+  const location = useLocation();
+  // 從團隊近況的「設為我的首頁」過來時捲到這張卡片
+  useEffect(() => {
+    if (location.hash === '#home') ref.current?.scrollIntoView({ block: 'start' });
+  }, [location.hash]);
+  if (!me || !canChooseHome(me.role)) return null;
+
+  const choose = (value: HomePage) => {
+    if (value === home) return;
+    setHome(value);
+    writeHome(me, value);
+    notifySuccess(`首頁已改成「${HOME_LABELS[value]}」`);
+  };
+
+  return (
+    <section ref={ref} id="home" className="settings-card" aria-labelledby="settings-home-title">
+      <header className="settings-card-head">
+        <h3 id="settings-home-title">登入後的首頁</h3>
+        <p>登入後先看到哪一頁。這個選擇只記在這台電腦的這個瀏覽器，換一台要再設一次。</p>
+      </header>
+      <div className="ntf-modes settings-home" role="radiogroup" aria-labelledby="settings-home-title">
+        {HOME_OPTIONS.map((o) => (
+          <label key={o.value} className="ntf-mode" data-checked={home === o.value}>
+            <input
+              type="radio"
+              name="settings-home"
+              value={o.value}
+              checked={home === o.value}
+              onChange={() => choose(o.value)}
+            />
+            <span className="ntf-mode-label">{HOME_LABELS[o.value]}</span>
+            <span className="ntf-mode-hint">{o.hint}</span>
+          </label>
+        ))}
+      </div>
     </section>
   );
 }
