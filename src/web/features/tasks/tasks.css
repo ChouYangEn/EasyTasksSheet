@@ -726,6 +726,170 @@
     gap: 4px 16px;
   }
 
+  /* ── Drawer：減量版面（docs/design/ui-b-p3.md） ──
+   * 屬性三列 +「更多屬性」→ 描述 → 待辦清單 →「更多」（依賴 / 相關任務 / 自動化 / 活動歷史）→ 討論。 */
+  /* 可收合列：外觀與活動歷史的收合列（.aud-history-toggle）一致 */
+  .td-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    width: 100%;
+    min-height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--color-text-secondary);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: var(--font-medium);
+    text-align: left;
+    cursor: pointer;
+  }
+  .td-toggle:hover {
+    color: var(--color-text);
+  }
+  .td-toggle:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+  .td-chevron {
+    flex: none;
+    color: var(--color-text-tertiary);
+    transition: transform var(--duration-fast) var(--ease-standard);
+  }
+  .td-toggle[aria-expanded='true'] > .td-chevron {
+    transform: rotate(90deg);
+  }
+  .td-toggle-name {
+    flex: none;
+  }
+  .td-count {
+    min-width: 18px;
+    height: 18px;
+    margin-left: 2px;
+    padding: 0 5px;
+    border-radius: var(--radius-full);
+    background: var(--color-surface-active);
+    color: var(--color-text-secondary);
+    font-size: 11px;
+    line-height: 18px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 屬性區：三列 +「更多屬性」。收合列的箭頭掛在左側留白，文字與上面的欄位名對齊、摘要與欄位值對齊 */
+  .td-props {
+    padding-bottom: 8px;
+  }
+  .td-props > .td-toggle {
+    --td-hang: calc(16px + var(--space-1));
+    width: calc(100% + var(--td-hang));
+    margin-left: calc(-1 * var(--td-hang));
+  }
+  .td-props > .td-toggle > .td-toggle-name {
+    width: 96px;
+  }
+  .td-summary {
+    flex: 1;
+    min-width: 0;
+    padding-left: calc(10px - var(--space-1));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: var(--font-regular);
+    color: var(--color-text);
+  }
+  .td-summary--hint {
+    color: var(--color-text-tertiary);
+  }
+  .td-subtitle {
+    margin-top: 8px;
+    font-size: var(--text-xs);
+    line-height: 24px;
+    color: var(--color-text-tertiary);
+  }
+
+  /* 「更多」：每個區塊一列；展開的內容縮排到標題文字下方 */
+  .td-more {
+    padding-top: 12px;
+  }
+  .td-more-title {
+    font-size: var(--text-xs);
+    line-height: 24px;
+    color: var(--color-text-tertiary);
+  }
+  .td-sec {
+    position: relative;
+  }
+  .td-sec-body {
+    padding: 4px 0 12px calc(16px + var(--space-1));
+  }
+  /* 區塊元件（依賴、相關任務、自動化）內部不改：外框交給 .td-sec；標題文字已經在收合列上，
+     所以藏起元件自己的標題文字，只留標題列右側的動作鈕（自動化的「新增」）並移到收合列右端 */
+  .td-sec-body > .task-drawer-section {
+    padding: 0;
+    border-top: none;
+  }
+  .td-sec-body > .task-drawer-section > .tl-section-title {
+    position: absolute;
+    top: 0;
+    right: 0;
+    height: 32px;
+    margin: 0;
+  }
+  .td-sec-body > .task-drawer-section > .tl-section-title > span:first-child {
+    display: none;
+  }
+  /* 活動歷史（TaskHistorySection 自己有收合列）：排進「更多」時去掉外框、列高對齊 */
+  .td-more > .aud-history {
+    padding: 0;
+    border-top: none;
+  }
+  .td-more > .aud-history > .aud-history-toggle {
+    min-height: 32px;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  /* 討論區還沒有留言：只佔一列輸入框（位置、高度與完整輸入框一致，展開時輸入框不會跳動） */
+  .td-disc-row {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px 8px 16px;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+  /* 窄螢幕的留白跟著完整輸入框（discussion.css 的 .disc-composer） */
+  @media (max-width: 480px) {
+    .td-disc-row {
+      padding: 8px 8px 8px 12px;
+    }
+  }
+  .td-disc-row-input {
+    flex: 1;
+  }
+  .td-disc-row-input > .ui-input {
+    height: 36px;
+  }
+  .td-disc-row-none {
+    font-size: var(--text-sm);
+    line-height: 36px;
+    color: var(--color-text-tertiary);
+  }
+  /* 完整討論區的外層不參與版面（.disc 仍是抽屜的直接 flex 子項目） */
+  .td-disc-full {
+    display: contents;
+  }
+  /* 從一列展開、還沒有留言：載入中就先用「還沒有討論」的高度，避免先變高再縮回（矮視窗照 discussion.css 的規則） */
+  @media (min-height: 641px) {
+    .td-disc-full[data-fresh='true'] > .disc[data-mode='normal']:not([data-empty]) {
+      --disc-height: clamp(200px, 28vh, 240px);
+    }
+  }
+
   /* ── 響應式 ───────────────────────────── */
   /* 抽屜開啟時的右側讓位：預設 --drawer-width，實際值由 useDrawerInset 量測「被蓋住的寬度」覆寫於 .tl-scroll */
   @media (min-width: 1280px) {
