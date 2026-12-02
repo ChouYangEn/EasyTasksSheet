@@ -8,7 +8,7 @@
 
 ## 1. 畫面
 
-1280 寬，在個人清單輸入「明天 交週報 @晴恩 #國科會」：
+1280 寬，在「我的工作」頁輸入「明天 交週報 @晴恩 #國科會」（截圖已含同一波合併的命令面板搜尋鈕與我的工作頁）：
 
 ![1280 寬：三個標籤](ui-b/p1-quickadd-1280.png)
 
@@ -117,11 +117,13 @@ QUICKADD_SHOTS_DIR=docs/design/ui-b E2E_PORT=4021 npx playwright test quick-add
 
 ## 9. 驗收
 
-- `npm run check` 全過：lint、typecheck、vitest 659（本期新增 37）、pytest 943、build。
-- `E2E_PORT=4021 npx playwright test` 134/134（retries 0、無 skip；新增 `quick-add.spec.ts` 6 個，其中 1 個是命令面板的新增任務）。`task-list.spec.ts` 有一處依新行為更新：用頂欄快速新增的任務現在在自己的群組，不再有「未指派」群組。
+- `npm run check` 全過：lint、typecheck、vitest 694（本期新增 37）、pytest 943、build（合併 main 的命令面板與我的工作之後的數字）。
+- `E2E_PORT=4021 npx playwright test` 141/141（retries 0、無 skip；新增 `quick-add.spec.ts` 6 個，其中 1 個是命令面板的新增任務）。`task-list.spec.ts` 有一處依新行為更新：用頂欄快速新增的任務現在在自己的群組，不再有「未指派」群組。
 - 子路徑：以 `BASE_PATH=/easytasks` 建置後 headless 實際走過一次（登入到 `/easytasks/me` → 快速新增 → 面板的「開啟」），網址都是 `/easytasks/…`、前綴沒有重複。本期沒有新增任何導頁程式，「開啟」沿用既有的 `openTask`。
 
 ## 10. 已知限制
+
+- 390 寬的頂欄現在多了命令面板的搜尋圖示，快速新增框只剩約 95px（打字時內容會捲動，面板仍是滿版）。手機頂欄與底部新增面板屬於第 4 期。
 
 - 沒有用空白隔開就不解析（見上表）。
 - 「5號」沿用日期選擇器的意思（本月 5 日），20 號打「5號」會得到已經過去的日期；標籤上看得到實際日期。
