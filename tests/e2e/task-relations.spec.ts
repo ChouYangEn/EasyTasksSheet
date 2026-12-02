@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors, E2E_USERS, loginViaUi } from '../helpers/e2e.ts';
+import { drawerSection, openDrawerSection } from '../helpers/drawer.ts';
 import { useDataHygiene } from '../helpers/hygiene.ts';
 
 useDataHygiene();
@@ -40,6 +41,8 @@ test('相關任務：新增、清單連結數、跳轉、移除', async ({ page 
     await page.goto(`/tasks/list?q=${P}&task=${a.id}`);
     const drawer = page.locator('.task-drawer');
     const section = drawer.getByTestId('related-tasks');
+    // 沒有相關任務時區塊收在「更多」裡，先展開（有相關任務會自動展開）
+    await openDrawerSection(page, 'relations');
     await expect(section.getByText('還沒有相關任務')).toBeVisible();
 
     // 開啟搜尋選單 → 輸入關鍵字 → 鍵盤選取 Enter 加入
@@ -127,7 +130,8 @@ test('複製任務：預設選項 → 新任務在待辦並與原任務相關', 
     await page.setViewportSize({ width, height: 860 });
     await page.goto(`/tasks/list?q=${P}&task=${src.id}`);
     const drawer = page.locator('.task-drawer');
-    await expect(drawer.getByTestId('related-tasks')).toBeVisible();
+    // 「相關任務」區塊的數量載入完代表抽屜就緒（第一輪沒有相關任務、區塊收著；第二輪已有上一輪的複本）
+    await expect(drawerSection(page, 'relations')).toHaveAttribute('data-count', /^\d+$/);
     if (width === 1280) {
       // 選單開啟
       await drawer.getByRole('button', { name: '更多動作' }).click();

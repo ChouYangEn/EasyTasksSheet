@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { collectErrors, E2E_USERS, loginViaUi, type E2EUser } from '../helpers/e2e.ts';
+import { focusDiscussion } from '../helpers/drawer.ts';
 import { useDataHygiene } from '../helpers/hygiene.ts';
 
 useDataHygiene();
@@ -131,7 +132,8 @@ test('m2 快速連送兩則留言都送達；連續勾選兩項都登記復原',
   await post(page, `/api/tasks/${task.id}/checklist`, { items: [{ text: '甲' }, { text: '乙' }] });
   await page.goto(`/tasks/list?q=${P}&task=${task.id}`);
   const disc = page.locator('section.disc');
-  const input = disc.getByRole('combobox', { name: '討論區訊息' });
+  // 還沒有留言：討論區是一列輸入框，聚焦後才是完整輸入框
+  const input = await focusDiscussion(page);
   await input.fill('第一則');
   await input.press('Enter');
   await input.fill('第二則');
@@ -197,6 +199,8 @@ test('m7 送一則留言的請求數（自己的 SSE 回音不再觸發第二輪
   await post(page, `/api/tasks/${task.id}/checklist`, { text: '甲' });
   await page.goto(`/tasks/list?q=${P}&task=${task.id}`);
   await expect(checklistOf(page).getByText('甲')).toBeVisible();
+  // 還沒有留言：先聚焦展開完整討論區（展開時抓一次討論串，不算在「送一則留言」的請求數裡）
+  const input = await focusDiscussion(page);
   await page.waitForTimeout(1500);
   const requests: string[] = [];
   page.on('request', (r) => {
@@ -204,7 +208,6 @@ test('m7 送一則留言的請求數（自己的 SSE 回音不再觸發第二輪
     if (u.pathname.startsWith('/api/') && !/\/api\/(events|presence)/.test(u.pathname))
       requests.push(`${r.method()} ${u.pathname}${u.search}`);
   });
-  const input = page.locator('section.disc').getByRole('combobox', { name: '討論區訊息' });
   await input.fill('計數用的留言');
   await input.press('Enter');
   await expect(page.locator('section.disc .disc-body').filter({ hasText: '計數用的留言' })).toBeVisible();
