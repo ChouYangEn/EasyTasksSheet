@@ -184,3 +184,185 @@ test('對話框內的 DateInput：點開月曆選日、可直接打相對日期�
   await expect(panel).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+// ── 區間顯示（本輪小優化）：摘要、兩端標記、連續色帶、滑鼠 / 鍵盤預覽、快捷區間 ──
+
+const WD = ['日', '一', '二', '三', '四', '五', '六'];
+/** 摘要用的日期：2026-12-05（六） */
+function rangeDate(s: string): string {
+  const [y, m, d] = s.split('-').map(Number) as [number, number, number];
+  return `${s}（${WD[new Date(y, m - 1, d).getDay()]}）`;
+}
+function daysBetween(a: string, b: string): number {
+  const t = (s: string) => {
+    const [y, m, d] = s.split('-').map(Number) as [number, number, number];
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((t(b) - t(a)) / 86_400_000) + 1;
+}
+const summaryOf = (a: string, b: string) => `區間：${rangeDate(a)}→ ${rangeDate(b)}· ${daysBetween(a, b)} 天`;
+/** 週一起始的一週（offset = 0 本週、1 下週、-1 上週） */
+function week(offset: number): { start: string; end: string } {
+  const mon = -((new Date().getDay() + 6) % 7) + offset * 7;
+  return { start: day(mon), end: day(mon + 6) };
+}
+
+test('區間：清單就地編輯到期日時看得到開始 → 到期的摘要、兩端與色帶，滑鼠與鍵盤移動即時預覽', async ({
+  page,
+}) => {
+  await loginViaUi(page, E2E_USERS.admin, '/');
+  const errors = collectErrors(page);
+  const title = `${P} 區間`;
+  const start = day(1);
+  const due = day(4);
+  expect(
+    (
+      await page.request.post('/api/tasks', {
+        headers: json,
+        data: { title, startDate: start, dueDate: due },
+      })
+    ).status(),
+  ).toBe(201);
+  await page.goto(`/tasks/list?q=${encodeURIComponent(title)}`);
+  const row = page.locator('.tl-row--task').filter({ hasText: title }).first();
+  const cell = row.locator('.tl-field--dueDate');
+  const pop = page.getByRole('dialog', { name: '到期日' });
+  const summary = pop.getByRole('group', { name: /^區間：/ });
+
+  await cell.click();
+  // 已存的區間：摘要 + 終點實心標記（終點就是目前的值）+ 中間色帶
+  await expect(summary).toHaveAttribute('aria-label', summaryOf(start, due));
+  await expect(summary.locator('[data-part="end"]')).toHaveClass(/is-editing/);
+  await expect(summary.locator('[data-part="end"]')).toContainText(rangeDate(due));
+  const dueCell = pop.locator(`[data-date="${due}"]`);
+  await expect(dueCell).toHaveClass(/is-range-end/);
+  await expect(dueCell).toHaveAttribute('aria-selected', 'true');
+  await expect(pop.locator(`[data-date="${day(2)}"]`)).toHaveClass(/is-in-range/);
+  // 兩端是實心 accent、中間格是另一種底色（色帶）
+  const bg = (sel: string) => pop.locator(sel).evaluate((el) => getComputedStyle(el).backgroundColor);
+  const edgeBg = await bg(`[data-date="${due}"] .ui-cal-num`);
+  expect(edgeBg).not.toBe('rgba(0, 0, 0, 0)');
+  expect(
+    await pop.locator(`[data-date="${day(2)}"]`).evaluate((el) => getComputedStyle(el).backgroundImage),
+  ).toContain('gradient');
+
+  // 滑鼠停在月曆最後一格（一定晚於到期日）：摘要與色帶預覽新的區間，原值還沒變
+  const last = pop.locator('.ui-cal-day').last();
+  const target = (await last.getAttribute('data-date'))!;
+  expect(target > due).toBe(true);
+  await last.hover();
+  await expect(summary).toHaveAttribute('aria-label', summaryOf(start, target));
+  await expect(summary).toHaveAttribute('data-preview', 'true');
+  await expect(last).toHaveClass(/is-preview/);
+  await expect(last).toHaveClass(/is-range-end/);
+  await expect(dueCell).not.toHaveClass(/is-range-edge/);
+  await expect(dueCell).toHaveClass(/is-in-range/);
+  await expect(dueCell).toHaveAttribute('aria-selected', 'true');
+  // 移開月曆：回到已存的區間
+  await pop.getByRole('textbox', { name: '到期日' }).hover();
+  await expect(summary).toHaveAttribute('aria-label', summaryOf(start, due));
+  await expect(summary).not.toHaveAttribute('data-preview', 'true');
+
+  // 鍵盤：↓ 進月曆、→ 移一天，摘要跟著預覽；Enter 套用
+  await page.keyboard.press('ArrowDown');
+  await expect(pop.getByRole('gridcell', { selected: true })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(summary).toHaveAttribute('aria-label', summaryOf(start, day(5)));
+  await page.keyboard.press('Enter');
+  await expect(pop).toHaveCount(0);
+  await expect(cell).toContainText(short(day(5)));
+
+  // 打字也會預覽
+  await cell.click();
+  await expect(summary).toHaveAttribute('aria-label', summaryOf(start, day(5)));
+  await pop.getByRole('textbox', { name: '到期日' }).fill('+10');
+  await expect(summary).toHaveAttribute('aria-label', summaryOf(start, day(10)));
+  await page.keyboard.press('Escape');
+  await expect(pop).toHaveCount(0);
+
+  // 編輯開始日：標出的是「開始」那一端，晚於到期日的日期不可點
+  const startCell = row.locator('.tl-field--startDate');
+  await startCell.click();
+  const startPop = page.getByRole('dialog', { name: '開始日' });
+  const startSummary = startPop.getByRole('group', { name: /^區間：/ });
+  await expect(startSummary).toHaveAttribute('aria-label', summaryOf(start, day(5)));
+  await expect(startSummary.locator('[data-part="start"]')).toHaveClass(/is-editing/);
+  await expect(startPop.locator(`[data-date="${start}"]`)).toHaveClass(/is-range-start/);
+  await page.keyboard.press('Escape');
+  expect(errors).toEqual([]);
+});
+
+test('區間：甘特「排入日期」的快捷區間一次填好兩端；稽核自訂區間顯示摘要與色帶', async ({ page }) => {
+  await loginViaUi(page, E2E_USERS.admin, '/');
+  const errors = collectErrors(page);
+  const title = `${P} 未排程`;
+  const me = (await (await page.request.get('/api/auth/me')).json()) as { user: { id: number } };
+  const created = await page.request.post('/api/tasks', {
+    headers: json,
+    data: { title, assigneeId: me.user.id },
+  });
+  expect(created.status()).toBe(201);
+  const taskId = ((await created.json()) as { id: number }).id;
+
+  // 甘特：開始日的面板 → 快捷區間「下週」→ 開始日 / 到期日一起變成下週一 ~ 下週日
+  await page.goto(`/tasks/gantt?q=${encodeURIComponent(title)}`);
+  await page.getByRole('button', { name: '排入日期' }).first().click();
+  const dialog = page.getByRole('dialog', { name: `設定「${title}」的日期` });
+  await dialog.getByLabel('開始日').click();
+  const panel = page.getByRole('dialog', { name: '選擇日期' });
+  const summary = panel.getByRole('group', { name: /^區間：/ });
+  await expect(summary).toHaveAttribute('aria-label', summaryOf(day(0), day(0)));
+  const next = week(1);
+  await panel
+    .getByRole('group', { name: '快捷區間' })
+    .getByRole('button', { name: '下週', exact: true })
+    .click();
+  await expect(panel).toHaveCount(0);
+  await expect(dialog.getByLabel('開始日')).toHaveValue(next.start);
+  await expect(dialog.getByLabel('到期日')).toHaveValue(next.end);
+  // 到期日面板：7 天、終點在下週日、快捷區間「下週」為選取態
+  await dialog.getByLabel('到期日').click();
+  await expect(summary).toHaveAttribute('aria-label', summaryOf(next.start, next.end));
+  await expect(panel.locator(`[data-date="${next.end}"]`)).toHaveClass(/is-range-end/);
+  await expect(panel.getByRole('button', { name: '下週', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.keyboard.press('Escape');
+  await dialog.getByRole('button', { name: '儲存' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect
+    .poll(async () => {
+      const t = (await (await page.request.get(`/api/tasks/${taskId}`)).json()) as {
+        startDate: string | null;
+        dueDate: string | null;
+      };
+      return [t.startDate, t.dueDate];
+    })
+    .toEqual([next.start, next.end]);
+
+  // 稽核紀錄：自訂區間 → 快捷區間「上週」→ 兩個欄位與網址一起更新；再開面板看得到區間
+  await page.goto('/admin/audit');
+  await page.getByRole('group', { name: '時間範圍' }).getByRole('button', { name: '自訂' }).click();
+  const inputs = page.locator('.aud-dates input[type="text"]');
+  await inputs.nth(0).click();
+  await expect(
+    panel.getByRole('group', { name: '快捷日期' }).getByRole('button', { name: /昨天/ }),
+  ).toBeVisible();
+  const prev = week(-1);
+  await panel
+    .getByRole('group', { name: '快捷區間' })
+    .getByRole('button', { name: '上週', exact: true })
+    .click();
+  await expect(inputs.nth(0)).toHaveValue(prev.start);
+  await expect(inputs.nth(1)).toHaveValue(prev.end);
+  await expect(page).toHaveURL(
+    new RegExp(`from=${prev.start}.*to=${prev.end}|to=${prev.end}.*from=${prev.start}`),
+  );
+  await inputs.nth(1).click();
+  await expect(summary).toHaveAttribute('aria-label', summaryOf(prev.start, prev.end));
+  await expect(panel.locator(`[data-date="${prev.end}"]`)).toHaveClass(/is-range-end/);
+  await expect(panel.locator('.ui-cal-day.is-in-range')).not.toHaveCount(0);
+  await page.keyboard.press('Escape');
+  expect(errors).toEqual([]);
+});

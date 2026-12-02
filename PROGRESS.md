@@ -230,6 +230,21 @@ fable 三方審查與修正：
 驗收數字（實測）：`npm run check` 全過（lint、typecheck、vitest 536 / 46 檔、pytest 895（新增 `test_automation_schedule.py` 17 個）、build）；`E2E_PORT=4012 npx playwright test` 112/112（retries 0、無 skip；新增 `automation-due.spec.ts` 2 個，設 `SHOTS_DIR` 可輸出編輯對話框、自動化頁的 1440 / 768 截圖）。
 
 已知限制 / 待決策：日期觸發一天只檢查一次（不是即時；改了到期日要等下一次檢查或按「立即檢查」）；新建「已逾期」「開始日到了」規則時，目前已符合的任務會在下一次檢查各觸發一次；成員建立的全域規則沒有審核（可用「通知成員」寄給某角色全體，受既有每人每小時 / 全站每日上限保護），若成為問題 root 可在權限設定收回 `automations.manage`；152 上的每日排程尚未實測（需部署後隔天確認「上次檢查」時間）。
+
+## 日期選擇器小優化：區間看得見（2026-12-02，分支 `claude/date-picker-polish`）
+
+使用者需求：「變好用、變好看、方便選；選範圍的要讓人清楚看見選的範圍；小優化就好」。只調整既有的共用元件（`ui/DatePicker.tsx`、`ui/date.css`、`lib/dates.ts`），沒有改架構、沒有新套件，既有的鍵盤 / ARIA / E2E 定位不變。設計與前後截圖見 [docs/design/date-picker.md](docs/design/date-picker.md) §7、`docs/design/date-picker/`。
+
+做了什麼：
+1. **區間看得見**：開始 / 結束兩端都是實心圓、中間是跨週不中斷的連續色帶；滑鼠停在某天、鍵盤在月曆移動、或在文字框打字時，色帶即時預覽到那一天，移開就復原。
+2. **區間摘要**：面板上方顯示「開始 2026-12-05（六）→ 結束 2026-12-12（六）、8 天」（含頭尾），標出正在編輯的那一端；另一端未設定或順序顛倒也會寫明。任務清單 / 抽屜、甘特排入日期、匯報期間都有，**稽核紀錄自訂區間**本輪補上。
+3. **快捷區間**（一次填好兩端）：甘特「排入日期」本週 / 下週 / 本月 / 下個月；稽核自訂區間 近 7 天 / 本週 / 上週 / 本月。
+4. **好點好掃**：快捷選項改 2 × 2 並附實際日期（「下週一　12/7 週一」）；匯報與稽核這種「查過去」的地方改成 今天 / 昨天 / 一週前 / 一個月前；月份箭頭並排靠右且加大、離開本月時出現「回今天」；日期格整格可點、hover / 選取為圓形；週末與月外日期只用文字深淺區分。
+
+驗收數字（實測，合併最新 `main`（含 `claude/automation-due`）後重跑）：`npm run check` 全過（lint、typecheck、vitest 547 / 46 檔（本輪新增 11 例）、pytest 895、build）；`E2E_PORT=4013 npx playwright test` 114/114（retries 0、無 skip；`date-picker.spec.ts` 新增 2 個區間測試）。
+
+已知限制：任務就地編輯一次只送一個欄位，所以沒有快捷區間；觸控裝置沒有 hover 預覽（仍看得到已存的區間與摘要）；仍是單月曆。
+
 ## 工程追蹤：worktree 路徑亂碼、所屬專案、總覽工程問題（2026-12-02，分支 `claude/eng-worktree-fix`）
 
 使用者回報：(1)「編輯 worktree 紀錄」中電腦「629曉恩」的路徑顯示為 `C:/Users/629/Desktop/local?洌???worktrees/pyDMS_ntr`；(2)「worktree 管理那裡沒有顯示專案，不方便」；(3)「工程追蹤的『問題』部分，感覺可以也列在總覽裡面」。規格見 [docs/design/eng-tracking.md](docs/design/eng-tracking.md) §2.1、§16、§17 與 [gantt-overview.md](docs/design/gantt-overview.md) §B6。
