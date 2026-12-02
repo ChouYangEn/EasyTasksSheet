@@ -17,7 +17,13 @@ export const statusCounts = z.object({ todo: z.number(), doing: z.number(), done
 export type StatusCounts = z.infer<typeof statusCounts>;
 
 export const memberSummary = z.object({
-  user: z.object({ id: z.number().int(), username: z.string(), displayName: z.string() }),
+  user: z.object({
+    id: z.number().int(),
+    username: z.string(),
+    displayName: z.string(),
+    /** 帳號建立時間（Unix ms）；加入未滿 7 天的成員不列入「可以接新任務」（docs/design/ui-b-p5.md §3） */
+    createdAt: z.number().int().nullable().optional(),
+  }),
   /** 進行中任務：依到期日（無到期日排後）、再依最近更新排序 */
   doing: z.array(overviewDoingTask),
   counts: statusCounts,
@@ -29,7 +35,7 @@ export const memberSummary = z.object({
   unestimatedCount: z.number(),
   /** 該成員任務中最新的 updated_at；沒有任務為 null */
   lastUpdatedAt: z.number().int().nullable(),
-  /** 目前無任務 = 沒有 category doing 的任務 */
+  /** 目前無任務 = 沒有 category doing 的任務（畫面上稱為「可以接新任務」） */
   idle: z.boolean(),
 });
 export type MemberSummary = z.infer<typeof memberSummary>;
@@ -62,7 +68,7 @@ export const overviewResponse = z.object({
   }),
   /**
    * 只含啟用中的成員；已排序：
-   * 無任務者在前（待辦數少 → 多），其後進行中者（逾期多 → 少），同條件依使用者 id。
+   * 進行中者在前（逾期多 → 少），其後無任務者（待辦數少 → 多），同條件依使用者 id。
    * 同條件成員的名稱定序（zh-Hant）由前端 sortOverviewMembers 處理。
    */
   members: z.array(memberSummary),

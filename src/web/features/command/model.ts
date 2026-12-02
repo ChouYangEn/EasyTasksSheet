@@ -252,10 +252,11 @@ export function gotoHint(path: string, keys: Record<string, string> = GOTO_KEYS)
 }
 
 /**
- * 導覽裡沒有、但值得能用鍵盤到達的頁面（目前只有使用者選單裡的「個人設定」）。
- * 其餘頁面一律來自 shell/nav.ts，這裡不另外維護一份。
+ * 導覽裡沒有、但值得能用鍵盤到達的頁面：延遲鏈（入口在甘特圖頁，不是側欄項目，docs/design/ui-b-p5.md §5）
+ * 與使用者選單裡的「個人設定」。其餘頁面一律來自 shell/nav.ts，這裡不另外維護一份。
  */
 export const EXTRA_PAGES: readonly Omit<PageItem, 'hint'>[] = [
+  { key: 'tasks-delay-link', label: '延遲鏈', to: '/tasks/delay-link', icon: 'link', group: '甘特圖' },
   { key: 'settings', label: '個人設定', to: '/settings', icon: 'user' },
 ];
 

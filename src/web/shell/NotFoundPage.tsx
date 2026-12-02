@@ -10,7 +10,7 @@ export function NotFoundPage() {
       description="網址可能有誤，或頁面已被移除。"
       action={
         <Button variant="primary" onClick={() => navigate('/')}>
-          回到總覽
+          回到首頁
         </Button>
       }
     />

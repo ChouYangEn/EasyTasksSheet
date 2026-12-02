@@ -27,8 +27,9 @@ test('一般成員：側邊導覽無入口、頁面顯示沒有權限、API 回 
   await expect(page.getByText('沒有權限')).toBeVisible();
   await expect(page.getByText('此頁面僅限管理者以上使用')).toBeVisible();
   expect((await page.request.get('/api/admin/users')).status()).toBe(403);
-  await page.getByRole('button', { name: '回到總覽' }).click();
-  await expect(page).toHaveURL(/\/$/);
+  // 「回到首頁」：一般成員的首頁是我的工作
+  await page.getByRole('button', { name: '回到首頁' }).click();
+  await expect(page).toHaveURL(/\/me$/);
 });
 
 test('管理員：新增 → 首次登入改密碼 → 停用即登出 → 啟用 → 重設密碼 → 編輯 → 解鎖 → 最後管理員保護', async ({

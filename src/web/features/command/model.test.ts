@@ -237,11 +237,15 @@ describe('前往（頁面）', () => {
     expect(manager.map((p) => p.label)).toEqual(['我的工作', '清單', '看板', '成員管理', '資料同步']);
   });
 
-  it('帶上既有的 G 序列提示；導覽以外只補「個人設定」', () => {
+  it('帶上既有的 G 序列提示；導覽以外補上「延遲鏈」（甘特圖底下）與「個人設定」', () => {
     const pages = navPages(entries, new Set());
     expect(pages.find((p) => p.to === '/tasks/kanban')?.hint).toBe('G K');
     expect(pages.find((p) => p.to === '/me')?.hint).toBe('G M');
     expect(pages[pages.length - 1]).toMatchObject({ label: '個人設定', to: '/settings' });
+    expect(pages.find((p) => p.to === '/tasks/delay-link')).toMatchObject({
+      label: '延遲鏈',
+      group: '甘特圖',
+    });
     expect(gotoHint('/nowhere')).toBeUndefined();
   });
 

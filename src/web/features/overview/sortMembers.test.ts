@@ -8,14 +8,14 @@ function mk(id: number, displayName: string, idle: boolean, todo: number, overdu
 const names = (xs: { user: { displayName: string } }[]) => xs.map((x) => x.user.displayName);
 
 describe('sortOverviewMembers', () => {
-  it('無任務在前（待辦少 → 多），進行中在後（逾期多 → 少）', () => {
+  it('進行中在前（逾期多 → 少），無任務在後（待辦少 → 多）', () => {
     const sorted = sortOverviewMembers([
       mk(1, 'A', false, 0, 1),
       mk(2, 'B', true, 3, 0),
       mk(3, 'C', false, 0, 5),
       mk(4, 'D', true, 0, 2),
     ]);
-    expect(names(sorted)).toEqual(['D', 'B', 'C', 'A']);
+    expect(names(sorted)).toEqual(['C', 'A', 'D', 'B']);
   });
 
   it('同條件依 zh-Hant 定序排列顯示名稱，與 localeCompare(…, "zh-Hant") 一致', () => {
@@ -39,7 +39,7 @@ describe('sortOverviewMembers', () => {
       mk(2, 'Zed', false, 0, 2),
       mk(3, 'Bob', true, 1, 0),
     ]);
-    expect(names(sorted)).toEqual(['Bob', 'Zed', 'Amy']);
+    expect(names(sorted)).toEqual(['Zed', 'Amy', 'Bob']);
   });
 
   it('同名時依 id，且不改動原陣列', () => {

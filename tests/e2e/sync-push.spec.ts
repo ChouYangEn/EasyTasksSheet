@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { collectErrors, E2E_USERS, loginViaUi } from '../helpers/e2e.ts';
+import { collectErrors, E2E_USERS, loginViaUi, openAdminNav } from '../helpers/e2e.ts';
 import { useDataHygiene } from '../helpers/hygiene.ts';
 
 useDataHygiene();
@@ -110,6 +110,7 @@ async function findTask(request: APIRequestContext): Promise<Task> {
 
 test('一般成員：導覽沒有「資料同步」，頁面與 API 一律拒絕', async ({ page }) => {
   await loginViaUi(page, E2E_USERS.member);
+  await openAdminNav(page);
   await expect(page.getByRole('navigation', { name: '主要導覽' }).getByText('資料同步')).toHaveCount(0);
   await page.goto('/admin/data/sync');
   await expect(page.getByText('沒有權限')).toBeVisible();
@@ -121,6 +122,7 @@ test('管理者：建立來源 → 一次性金鑰 → 推送製造衝突 → �
   test.setTimeout(120_000);
   const errors = collectErrors(page);
   await loginViaUi(page, E2E_USERS.manager);
+  await openAdminNav(page);
   await page.getByRole('navigation', { name: '主要導覽' }).getByRole('link', { name: '資料同步' }).click();
   await expect(page).toHaveURL(/\/admin\/data\/sync$/);
   await expect(page.getByRole('tab', { name: '同步來源' })).toHaveAttribute('aria-selected', 'true');

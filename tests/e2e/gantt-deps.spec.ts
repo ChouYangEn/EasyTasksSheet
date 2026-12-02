@@ -156,7 +156,7 @@ test('收合前置任務所在的群組：不畫線，等待中標示仍在', as
 });
 
 test('前置任務完成 → 線消失、不再等待；總覽精簡甘特圖不顯示依賴', async ({ page }) => {
-  await loginViaUi(page, E2E_USERS.admin, '/');
+  await loginViaUi(page, E2E_USERS.admin, '/team');
   await expect(page.locator('.gantt--compact')).toBeVisible();
   await expect(page.locator('.gantt--compact .gantt-deps')).toHaveCount(0);
   await expect(page.locator('.gantt--compact .gantt-dep-waitbar')).toHaveCount(0);
