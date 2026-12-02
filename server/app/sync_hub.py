@@ -49,6 +49,11 @@ def _to_change(r: Any) -> Change:
     }
 
 
+def visible_to(change: Change, user_id: int | None) -> bool:
+    """站內通知的流水（entity_type = notification，entity_id = 收件人）只給收件人本人；其他流水全員可見"""
+    return change["entityType"] != "notification" or change["entityId"] == user_id
+
+
 def latest_change_id(db: Database) -> int:
     """目前最新的 change id（無流水時為 0）"""
     return int(db.scalar("SELECT id FROM changes ORDER BY id DESC LIMIT 1") or 0)

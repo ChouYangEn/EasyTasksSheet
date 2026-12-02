@@ -1,5 +1,9 @@
 import type { AutomationAction } from '../../../shared/automations.ts';
-import { NOTIFY_TARGET_LABELS } from '../../../shared/notifications.ts';
+import {
+  DELIVERY_CHANNELS,
+  NOTIFY_TARGET_LABELS,
+  type DeliveryChannel,
+} from '../../../shared/notifications.ts';
 
 /*
  * 動作類型註冊表（純邏輯；表單欄位在 ActionEditors.tsx 的 ACTION_EDITORS）。docs/design/automations.md「擴充動作」
@@ -80,13 +84,14 @@ export const ACTION_DEFS: ActionDef[] = [
   // 通知類（docs/design/notifications.md）：沒有「目標任務」，對象是觸發的任務
   {
     type: 'notify_users',
-    label: '通知成員（Email）',
+    label: '通知成員',
     hasTarget: false,
-    defaults: () => ({ to: ['assignee'], message: '' }),
-    describe: (a, _target, lk) => `寄 Email 通知${describeTargets(strList(a.to), lk)}`,
+    defaults: () => ({ to: ['assignee'], channels: ['inbox'], message: '' }),
+    describe: (a, _target, lk) => `${channelsVerb(notifyChannels(a))}${describeTargets(strList(a.to), lk)}`,
     validate: (a) => {
       const to = strList(a.to);
       if (!to.length) return '請選擇至少一種收件對象';
+      if (!notifyChannels(a).length) return '請選擇通知方式（站內通知 / Email）';
       if (typeof a.message === 'string' && a.message.length > 500) return '訊息最多 500 字';
       return null;
     },
@@ -112,6 +117,22 @@ export const ACTION_DEFS: ActionDef[] = [
 
 const strList = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+
+/**
+ * 「通知成員」的管道。沒有 channels 欄位的舊規則（第一期只有 Email）後端視為站內＋Email
+ * （server/app/notify_actions.py 的 LEGACY_CHANNELS）。
+ */
+export function notifyChannels(a: AutomationAction): DeliveryChannel[] {
+  if (a.channels === undefined) return ['inbox', 'email'];
+  const list = strList(a.channels);
+  return DELIVERY_CHANNELS.filter((c) => list.includes(c));
+}
+
+function channelsVerb(chs: DeliveryChannel[]): string {
+  if (chs.length === 2) return '站內通知並寄 Email 給';
+  if (chs[0] === 'email') return '寄 Email 通知';
+  return '站內通知';
+}
 
 /** 「通知成員」的收件對象 → 中文（user:12 → 成員名稱） */
 export function describeTargets(tokens: string[], lk: Pick<Lookups, 'userName'>): string {

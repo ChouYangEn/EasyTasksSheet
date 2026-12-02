@@ -1,12 +1,15 @@
 import type { AutomationAction } from '../../../shared/automations.ts';
 import {
   CHANNEL_KIND_LABELS,
+  DELIVERY_CHANNEL_LABELS,
+  DELIVERY_CHANNELS,
   NOTIFY_TARGET_LABELS,
   NOTIFY_TARGET_TOKENS,
 } from '../../../shared/notifications.ts';
 import { useStatuses, useUsers } from '../../lib/hooks.ts';
-import { Field, MultiSelect, Select, Textarea } from '../../ui/index.ts';
-import { useChannelNames } from '../integrations/api.ts';
+import { Checkbox, Field, MultiSelect, Select, Textarea } from '../../ui/index.ts';
+import { useChannelNames, useNotificationPrefs } from '../integrations/api.ts';
+import { notifyChannels } from './actions.ts';
 
 /*
  * 各動作類型的表單欄位（docs/design/automations.md「擴充動作」）。
@@ -76,9 +79,17 @@ export function AddCommentEditor({ action, onChange }: ActionEditorProps) {
 const MESSAGE_HINT =
   '選填；可用 {task}、{status}、{actor}。留空時寫入觸發的事件（例如「『B』的狀態：進行中 → 完成」）';
 
-/** 「通知成員（Email）」：收件對象（關係、角色、指定成員）＋ 自訂訊息 */
+/** 「通知成員」：收件對象（關係、角色、指定成員）＋ 通知方式（站內 / Email）＋ 自訂訊息 */
 export function NotifyUsersEditor({ action, onChange }: ActionEditorProps) {
   const users = (useUsers().data ?? []).filter((u) => u.isActive);
+  // 寄信是否已設定（個人偏好 API 會回 emailConfigured；這裡只用來決定 Email 能不能勾）
+  const emailConfigured = useNotificationPrefs().data?.emailConfigured ?? false;
+  const channels = notifyChannels(action);
+  const toggleChannel = (c: (typeof DELIVERY_CHANNELS)[number], on: boolean) =>
+    onChange({
+      ...action,
+      channels: DELIVERY_CHANNELS.filter((x) => (x === c ? on : channels.includes(x))),
+    });
   const value = Array.isArray(action.to) ? action.to.filter((x): x is string => typeof x === 'string') : [];
   const options = [
     ...NOTIFY_TARGET_TOKENS.map((t) => ({ value: t as string, label: NOTIFY_TARGET_LABELS[t]! })),
@@ -99,7 +110,27 @@ export function NotifyUsersEditor({ action, onChange }: ActionEditorProps) {
           options={options}
           onChange={(v) => onChange({ ...action, to: v })}
         />
-        <span className="ui-hint">依每個人的通知偏好寄出；沒填 Email、已關閉通知或停用的人不會收到。</span>
+        <span className="ui-hint">停用的成員不會收到；Email 另外略過沒填 Email 或關閉 Email 通知的人。</span>
+      </div>
+      <div className="ui-field auto-picker-field" role="group" aria-label="通知方式">
+        <span className="ui-label">通知方式</span>
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          {DELIVERY_CHANNELS.map((c) => {
+            const unavailable = c === 'email' && !emailConfigured && !channels.includes('email');
+            return (
+              <Checkbox
+                key={c}
+                label={`${DELIVERY_CHANNEL_LABELS[c]}${c === 'email' && !emailConfigured ? '（尚未設定寄信）' : ''}`}
+                checked={channels.includes(c)}
+                disabled={unavailable}
+                onChange={(e) => toggleChannel(c, e.target.checked)}
+              />
+            );
+          })}
+        </div>
+        <span className="ui-hint">
+          站內通知出現在對方右上角的鈴鐺，不需要任何帳號；Email 需要超級管理員先在「通知與串聯」設定寄信。
+        </span>
       </div>
       <Field label="訊息" hint={MESSAGE_HINT}>
         <Textarea

@@ -21,6 +21,7 @@ ALL_TABLES = [
     "eng_statuses",
     "feedback_items",
     "git_issues_cache",
+    "inbox_notifications",
     "link_previews",
     "login_attempts",
     "manual_issues",

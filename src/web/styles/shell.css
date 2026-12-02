@@ -615,14 +615,24 @@
     .shell:not([data-overlay='true']) .sidebar {
       display: none;
     }
+    /* 手機寬度：頂欄放得下選單、快速新增、復原 / 重做、在線成員、通知鈴鐺與使用者選單（標題本來就擠不下） */
     .header {
+      gap: 6px;
       padding: 0 12px;
+    }
+    .header-title {
+      display: none;
     }
     .header-menu-btn {
       display: inline-flex;
     }
     .header-quickadd {
-      width: 140px;
+      flex: 1 1 0;
+      width: auto;
+      min-width: 0;
+    }
+    .user-trigger-chevron {
+      display: none;
     }
     .task-drawer {
       width: 100vw;

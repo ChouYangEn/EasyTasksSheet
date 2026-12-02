@@ -1,5 +1,6 @@
-// 通知串聯（docs/design/notifications.md）。後端：server/app/notify*.py、server/app/features/notifications.py
-// （/api/notifications 個人偏好、/api/admin/integrations 寄信與頻道設定，需 integrations.manage）。
+// 通知（docs/design/notifications.md）。後端：server/app/notify*.py、server/app/features/notifications.py
+// （/api/notifications 個人偏好、/api/admin/integrations 寄信與頻道設定，需 integrations.manage）、
+// server/app/features/inbox.py（/api/inbox 站內通知中心，只讀寫自己的）。
 
 export const NOTIFY_EVENTS = ['assigned', 'mentioned', 'commented', 'completed', 'due'] as const;
 export type NotifyEvent = (typeof NOTIFY_EVENTS)[number];
@@ -18,7 +19,15 @@ export const NOTIFY_EVENT_LABELS: Record<NotifyEvent, string> = {
   mentioned: '有人在留言中 @ 我',
   commented: '我建立、負責或參與討論的任務有新留言',
   completed: '我建立或負責的任務被改成完成',
-  due: '每日摘要列出今天到期與已逾期的任務',
+  due: '我負責的任務今天到期或已逾期（每天提醒一次）',
+};
+
+/** 投遞管道：站內通知中心（不需任何帳號）與 Email（需管理員設定寄信） */
+export const DELIVERY_CHANNELS = ['inbox', 'email'] as const;
+export type DeliveryChannel = (typeof DELIVERY_CHANNELS)[number];
+export const DELIVERY_CHANNEL_LABELS: Record<DeliveryChannel, string> = {
+  inbox: '站內通知',
+  email: 'Email',
 };
 
 export const EMAIL_MODES = ['instant', 'digest', 'off'] as const;
@@ -27,7 +36,11 @@ export type EmailMode = (typeof EMAIL_MODES)[number];
 export type NotificationPrefs = {
   email: string | null;
   emailMode: EmailMode;
+  /** Email 的逐項開關 */
   events: Record<NotifyEvent, boolean>;
+  /** 站內通知的逐項開關 */
+  inboxEvents: Record<NotifyEvent, boolean>;
+  /** 每日提醒 / 摘要時間（台北時間 0–23） */
   digestHour: number;
   /** 管理員是否已設定寄信 */
   emailConfigured: boolean;
@@ -39,8 +52,36 @@ export type NotificationPrefsPatch = Partial<{
   email: string | null;
   emailMode: EmailMode;
   events: Partial<Record<NotifyEvent, boolean>>;
+  inboxEvents: Partial<Record<NotifyEvent, boolean>>;
   digestHour: number;
 }>;
+
+// ── 站內通知中心（/api/inbox）──
+
+/** 站內通知的事件：內建五種＋自動化規則的「通知成員」 */
+export type InboxEvent = NotifyEvent | 'rule';
+
+export type InboxItem = {
+  id: number;
+  event: InboxEvent | (string & {});
+  taskId: number | null;
+  /** 任務目前的標題 */
+  taskTitle: string;
+  actorId: number | null;
+  actorName: string | null;
+  /** 一句話：誰做了什麼（例：「小明 把這個任務指派給你」） */
+  line: string;
+  /** 留言摘錄（前 200 字） */
+  excerpt: string | null;
+  /** 合併的則數（同一任務未讀的「新留言」會合併） */
+  count: number;
+  createdAt: number;
+  readAt: number | null;
+};
+
+export type InboxSummary = { unread: number; latestId: number };
+export type InboxPage = InboxSummary & { items: InboxItem[]; hasMore: boolean };
+export type InboxReadInput = { ids: number[] } | { taskId: number } | { all: true };
 
 export const CHANNEL_KINDS = ['discord', 'slack', 'teams', 'google_chat', 'webhook'] as const;
 export type ChannelKind = (typeof CHANNEL_KINDS)[number];

@@ -174,6 +174,7 @@ def test_prefs_defaults_and_update():
         "email": None,
         "emailMode": "instant",
         "events": {"assigned": True, "mentioned": True, "commented": True, "completed": False, "due": True},
+        "inboxEvents": {"assigned": True, "mentioned": True, "commented": True, "completed": False, "due": True},
         "digestHour": 9,
         "emailConfigured": False,
         "enabled": True,
@@ -807,12 +808,16 @@ def test_notify_users_action():
             "name": "完成時通知",
             "scope": "global",
             "trigger": {"type": "status_changed", "toCategory": "done"},
-            "actions": [{"type": "notify_users", "to": ["assignee", "role:manager"], "message": "{task} 已完成"}],
+            "actions": [
+                {"type": "notify_users", "to": ["assignee", "role:manager"], "channels": ["email", "inbox"], "message": "{task} 已完成"}
+            ],
         },
     )
     assert res.status_code == 200, res.text
     rule = res.json()
-    assert rule["actions"] == [{"type": "notify_users", "to": ["assignee", "role:manager"], "message": "{task} 已完成"}]
+    assert rule["actions"] == [
+        {"type": "notify_users", "to": ["assignee", "role:manager"], "channels": ["inbox", "email"], "message": "{task} 已完成"}
+    ]
     t1 = mk(bapi, "實作", assigneeId=bob["id"])
     e.t.db.execute("DELETE FROM notify_outbox")
     patch(bapi, t1["id"], statusId=DONE)
@@ -821,7 +826,9 @@ def test_notify_users_action():
     assert {r["user_id"] for r in rows} == {bob["id"], mgr["id"]}
     assert json.loads(rows[0]["payload"])["line"] == "自動化「完成時通知」：實作 已完成"
     runs = e.root.get(f"/api/automations/{rule['id']}/runs").json()
-    assert runs[0]["status"] == "success" and "已排入 Email 通知給" in runs[0]["message"]
+    assert runs[0]["status"] == "success" and "已排入 Email 給" in runs[0]["message"]
+    # 同時也進了站內通知（不需要 email）
+    assert {r["user_id"] for r in e.t.db.all("SELECT user_id FROM inbox_notifications WHERE event = 'rule'")} == {bob["id"], mgr["id"]}
     e.tick_after(121_000)
     assert {m[1]["To"] for m in e.fake.emails} == {"bob@lab.example", "mgr@lab.example"}
 

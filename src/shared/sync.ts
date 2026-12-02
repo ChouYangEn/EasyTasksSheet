@@ -17,6 +17,8 @@ export const ENTITY_TYPES = [
   'task_comment',
   // 自動化規則（entityId = 規則 id）：規則異動與每次執行；前端重抓規則與執行紀錄
   'automation',
+  // 站內通知（entityId = 收件人 user id；伺服器只把自己的這種流水送給自己）：前端重抓鈴鐺
+  'notification',
 ] as const;
 export const entityType = z.enum(ENTITY_TYPES);
 export type EntityType = z.infer<typeof entityType>;
