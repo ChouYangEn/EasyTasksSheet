@@ -26,7 +26,7 @@ import { performUndoEntry } from '../../lib/undo.ts';
 import { useTaskFilters } from '../../lib/useTaskFilters.ts';
 import { NoFilterResults } from '../../shell/FilterBar.tsx';
 import { ViewTabsActions } from '../../shell/ViewTabs.tsx';
-import { Alert, Badge, Button, EmptyState, ErrorState, Icon, Select, Skeleton } from '../../ui/index.ts';
+import { Alert, Badge, Button, ErrorState, Icon, Select, Skeleton } from '../../ui/index.ts';
 import { DatePopover, type DatePopoverState } from '../gantt/DatePopover.tsx';
 import { dayLabel, WEEKDAY_LABELS } from '../calendar/dates.ts';
 import {
@@ -59,6 +59,7 @@ import {
 } from './model.ts';
 import { useCalendarDrag, type CalDrag, type DragSource } from './useCalendarDrag.ts';
 import '../gantt/gantt.css';
+import { NoTasksYet } from '../tasks/NoTasksYet.tsx';
 import './taskCalendar.css';
 
 const MODE_KEY = 'ts.calendar.mode';
@@ -350,7 +351,7 @@ export function CalendarPage() {
         {hasActiveFilters(filters) ? (
           <NoFilterResults />
         ) : (
-          <EmptyState icon="calendar" title="還沒有任務" description="按 N 快速新增任務" />
+          <NoTasksYet icon="calendar" description="新增任務並設定到期日後，會出現在月曆上。" />
         )}
       </div>
     );

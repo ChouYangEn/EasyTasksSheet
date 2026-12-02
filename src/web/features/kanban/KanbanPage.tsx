@@ -3,8 +3,9 @@ import { hasActiveFilters } from '../../lib/filters.ts';
 import { useProjects, useStatuses, useTasks } from '../../lib/hooks.ts';
 import { useTaskFilters } from '../../lib/useTaskFilters.ts';
 import { NoFilterResults } from '../../shell/FilterBar.tsx';
-import { ErrorState } from '../../ui/index.ts';
+import { ErrorState, Icon } from '../../ui/index.ts';
 import { ViewTabsActions } from '../../shell/ViewTabs.tsx';
+import { AddTaskButton } from '../tasks/NoTasksYet.tsx';
 import { DependencyMarksToggle } from '../delay-link/DependencyBadge.tsx';
 import { KanbanBoard } from './KanbanBoard.tsx';
 import { KanbanSkeleton } from './KanbanColumn.tsx';
@@ -37,13 +38,16 @@ export function KanbanPage() {
     body = <NoFilterResults />;
   } else {
     body = (
-      <KanbanBoard
-        tasks={tasksQ.data}
-        statuses={statuses}
-        filters={filters}
-        projects={projectsQ.data ?? []}
-        onClearFilters={clearFilters}
-      />
+      <>
+        {tasksQ.data.length === 0 && <KanbanEmptyHint />}
+        <KanbanBoard
+          tasks={tasksQ.data}
+          statuses={statuses}
+          filters={filters}
+          projects={projectsQ.data ?? []}
+          onClearFilters={clearFilters}
+        />
+      </>
     );
   }
 
@@ -54,5 +58,19 @@ export function KanbanPage() {
       </ViewTabsActions>
       {body}
     </section>
+  );
+}
+
+/** 一張卡片都還沒有時，看板上方的一行說明（欄位照常顯示，各欄底下也能直接新增） */
+function KanbanEmptyHint() {
+  return (
+    <div className="kanban-empty-hint" data-testid="no-tasks-yet">
+      <Icon name="kanban" size={16} />
+      <span className="kanban-empty-hint-text">
+        <strong>還沒有任務</strong>
+        <span>新增後會依狀態排進下面各欄。</span>
+      </span>
+      <AddTaskButton size="sm" />
+    </div>
   );
 }
