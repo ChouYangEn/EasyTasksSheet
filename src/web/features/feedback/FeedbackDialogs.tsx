@@ -127,7 +127,7 @@ function EditForm({
           )}
           {readOnly ? (
             <Button variant="primary" onClick={onClose}>
-              關閉
+              完成
             </Button>
           ) : (
             <>

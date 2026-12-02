@@ -102,10 +102,8 @@ export function FeedbackPage() {
   return (
     <FeedbackActionsContext.Provider value={actions}>
       <div className="fb-page">
-        <header className="fb-intro">
-          <h1>回報箱</h1>
-          <p>發現問題或有建議就丟進來；管理者會轉成任務或直接處理。</p>
-        </header>
+        {/* 頁面標題「回報箱」由 Header 顯示；這裡只放一行用途說明 */}
+        <p className="fb-intro">發現問題或有建議就丟進來；管理者會轉成任務或直接處理。</p>
         {writeError && (
           <Alert
             tone="danger"

@@ -144,7 +144,7 @@ test('隱藏我的動態：別人只看到在線，看不到在看什麼', async
   const a = await openAs(browser, E2E_USERS.admin, '/feedback');
   const c = await openAs(browser, E2E_USERS.peer, '/feedback');
   const stack = stackOf(a);
-  await expect(stack.getByRole('button', { name: /^晴恩，/ })).toHaveAccessibleName(/問題回饋/, {
+  await expect(stack.getByRole('button', { name: /^晴恩，/ })).toHaveAccessibleName(/回報箱/, {
     timeout: 10_000,
   });
 
