@@ -1,0 +1,45 @@
+/* 團隊近況（docs/design/ui-b-p5.md）：只有外層頁籤列；只用 core token，不新增色碼 */
+
+/* 本檔可能早於全域樣式載入：先宣告與 Tailwind 相同的 layer 順序 */
+@layer theme, base, components, utilities;
+
+@layer components {
+  .team-page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    min-width: 0;
+  }
+  .team-tabs {
+    display: flex;
+    align-items: stretch;
+    gap: var(--space-3);
+    min-height: 44px;
+    min-width: 0;
+    /* 頁籤列貼齊內容區上緣，和任務區的檢視頁籤同一個高度 */
+    margin-top: calc(var(--space-2) * -1);
+    border-bottom: 1px solid var(--color-border);
+  }
+  /* 窄螢幕：頁籤可左右捲動，不會被切掉 */
+  .team-tabs .view-tabs-nav {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .team-tabs .view-tab {
+    flex: none;
+  }
+  .team-home-link {
+    align-self: center;
+    margin-left: auto;
+    flex: none;
+    font-size: var(--text-xs);
+    color: var(--color-text-tertiary);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .team-home-link:hover {
+    color: var(--color-accent-text);
+    text-decoration: underline;
+  }
+}

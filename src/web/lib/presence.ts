@@ -135,14 +135,16 @@ export function taskHintText(others: PresenceMember[], nameOf: (id: number) => s
 // ── 頁面名稱 ─────────────────────────────────────────
 
 const VIEW_BY_PATH: Record<string, string> = {
-  '/': '總覽',
+  '/team': '團隊近況',
+  '/team/schedule': '團隊近況',
   '/tasks/list': '清單',
   '/tasks/kanban': '看板',
   '/tasks/gantt': '甘特圖',
   '/tasks/calendar': '月曆',
   '/tasks/delay-link': '延遲鏈',
   '/feedback': '回報箱',
-  '/me': '個人清單',
+  '/me': '我的工作',
+  '/inbox': '通知',
   '/eng': '工程追蹤',
   '/automations': '自動化',
   '/admin/users': '成員管理',

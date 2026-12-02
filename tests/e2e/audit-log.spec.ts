@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { E2E_USERS, loginViaUi } from '../helpers/e2e.ts';
+import { E2E_USERS, loginViaUi, openAdminNav } from '../helpers/e2e.ts';
 import { useDataHygiene } from '../helpers/hygiene.ts';
 
 useDataHygiene();
@@ -72,6 +72,7 @@ test('成員改壞描述 → 管理者在稽核頁看到差異並還原；成員
 
     // 管理者：導覽有「稽核紀錄」，頁首說明語氣中性
     const page = manager.page;
+    await openAdminNav(page);
     await nav(page).getByRole('link', { name: '稽核紀錄' }).click();
     await expect(page).toHaveURL(/\/admin\/audit/);
     await expect(page.getByText('用來回溯與還原，而非評比')).toBeVisible();
@@ -122,6 +123,7 @@ test('成員改壞描述 → 管理者在稽核頁看到差異並還原；成員
         await member.page.screenshot({ path: `${shots}/task-history-${width}.png` });
       }
     }
+    await openAdminNav(member.page);
     await expect(nav(member.page).getByRole('link', { name: '稽核紀錄' })).toHaveCount(0);
   } finally {
     await cleanup();
@@ -164,7 +166,8 @@ test('連續修改兩次後還原第一次：提示衝突並可仍要還原（�
 
 test('權限不足：成員看不到稽核紀錄入口，直接進入顯示沒有權限', async ({ page }) => {
   await loginViaUi(page, E2E_USERS.member);
-  await expect(nav(page).getByRole('link', { name: '總覽' })).toBeVisible();
+  await expect(nav(page).getByRole('link', { name: '我的工作' })).toBeVisible();
+  await openAdminNav(page);
   await expect(nav(page).getByRole('link', { name: '稽核紀錄' })).toHaveCount(0);
   await page.goto('/admin/audit');
   await expect(page.getByText('沒有權限')).toBeVisible();

@@ -11,8 +11,9 @@ import shutil
 import sys
 
 from .app.config import config
-from .app.db import create_db, run_migrations, run_seed
+from .app.db import create_db, now_ms, run_migrations, run_seed
 from .app.features.users import create_user
+from .app.timeutil import DAY_MS
 
 #: 與 tests/helpers/e2eUsers.ts 一致
 E2E_USERS = {
@@ -51,13 +52,17 @@ def main() -> int:
     db = create_db(path)
     run_migrations(db)
     run_seed(db)
-    create_user(db, **E2E_USERS["admin"], role="root", must_change_password=False)
-    create_user(db, **E2E_USERS["member"], role="user", must_change_password=False)
-    create_user(db, **E2E_USERS["manager"], role="manager", must_change_password=False)
-    create_user(db, **E2E_USERS["newbie"], role="user", must_change_password=True)
-    create_user(db, **E2E_USERS["peer"], role="user", must_change_password=False)
+    # 固定帳號的建立時間往前推 14 天：總覽不把加入未滿 7 天的成員列進「可以接新任務」
+    # （docs/design/ui-b-p5.md §3）；測試要「剛加入」的成員時，在 spec 裡用成員管理 API 現建一個。
+    # 不推到 30 天以上：changes 流水只保留 30 天，建立帳號的那筆流水會在啟動時被修剪
+    joined = now_ms() - 14 * DAY_MS
+    create_user(db, **E2E_USERS["admin"], role="root", must_change_password=False, now=joined)
+    create_user(db, **E2E_USERS["member"], role="user", must_change_password=False, now=joined)
+    create_user(db, **E2E_USERS["manager"], role="manager", must_change_password=False, now=joined)
+    create_user(db, **E2E_USERS["newbie"], role="user", must_change_password=True, now=joined)
+    create_user(db, **E2E_USERS["peer"], role="user", must_change_password=False, now=joined)
     # 角色設為 user：admin-users spec 依賴「admin 為唯一 root」；重設帳號流程只看帳號與 must_change_password
-    create_user(db, **E2E_USERS["bootstrap"], role="user", must_change_password=True)
+    create_user(db, **E2E_USERS["bootstrap"], role="user", must_change_password=True, now=joined)
     db.close()
     print(f"[e2e] 已重建 {path} 並建立測試帳號", flush=True)
     return 0

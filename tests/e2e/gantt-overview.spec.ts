@@ -4,7 +4,8 @@ import { useDataHygiene } from '../helpers/hygiene.ts';
 
 useDataHygiene();
 
-// feat/gantt-overview：總覽（目前無任務者排前且明顯標示）→ Gantt（刻度切換、今日線、未排程、排入日期、拖曳改日期、開啟詳情）
+// feat/gantt-overview：總覽（團隊近況 /team；「可以接新任務」中性標示、排在進行中之後，docs/design/ui-b-p5.md §3）
+// → Gantt（刻度切換、今日線、未排程、排入日期、拖曳改日期、開啟詳情）
 test.describe.configure({ mode: 'serial' });
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -37,7 +38,9 @@ const suffix = Date.now().toString(36);
 const SCHEDULED = `甘特排程 ${suffix}`;
 const UNSCHEDULED = `未排程 ${suffix}`;
 
-test('總覽：目前無任務的成員排前並標示；Gantt：刻度、今日線、未排程、拖曳改日期', async ({ page }) => {
+test('總覽：可以接新任務的成員排在進行中之後、中性標示；Gantt：刻度、今日線、未排程、拖曳改日期', async ({
+  page,
+}) => {
   test.setTimeout(90_000);
   await loginViaUi(page, E2E_USERS.admin, '/');
   // 登入前的 401（/api/auth/me 探測）屬預期，之後不得再有 console error
@@ -59,22 +62,29 @@ test('總覽：目前無任務的成員排前並標示；Gantt：刻度、今日
   });
   const unscheduled = await api<Task>(page, 'POST', '/api/tasks', { title: UNSCHEDULED });
 
-  /* ── 總覽 ── */
-  await page.goto('/');
+  /* ── 總覽（團隊近況的第一個頁籤）── */
+  await page.goto('/team');
   const memberCard = page.getByTestId(`member-card-${member.id}`);
   const adminCard = page.getByTestId(`member-card-${admin.id}`);
   await expect(memberCard).toBeVisible();
-  await expect(memberCard.getByText('目前無任務', { exact: true })).toBeVisible();
+  // 沒有進行中任務的成員：中性的「可以接新任務」，不再出現「目前無任務」
+  await expect(memberCard.getByText('可以接新任務', { exact: true })).toBeVisible();
   await expect(memberCard.getByText('沒有進行中的任務')).toBeVisible();
+  await expect(page.getByText('目前無任務')).toHaveCount(0);
   await expect(adminCard.getByRole('button', { name: SCHEDULED })).toBeVisible();
-  await expect(adminCard.getByText('目前無任務', { exact: true })).toHaveCount(0);
-  // 「目前無任務」區段在「進行中」區段之前，且成員卡在前者內
-  const idleSection = page.locator('#overview-idle');
-  await expect(idleSection.getByTestId(`member-card-${member.id}`)).toBeVisible();
+  await expect(adminCard.getByText('可以接新任務', { exact: true })).toHaveCount(0);
+  // 「可以接新任務」區段在「進行中」區段之後，且成員卡在前者內
+  const availableSection = page.locator('#overview-available');
+  await expect(availableSection.getByTestId(`member-card-${member.id}`)).toBeVisible();
   const cards = page.locator('[data-testid^="member-card-"]');
   const order = await cards.evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-  expect(order.indexOf(`member-card-${member.id}`)).toBeLessThan(order.indexOf(`member-card-${admin.id}`));
-  await expect(page.getByTestId('stat-idle')).toContainText('目前無任務');
+  expect(order.indexOf(`member-card-${admin.id}`)).toBeLessThan(order.indexOf(`member-card-${member.id}`));
+  // 統計列：「可以接新任務」排在逾期之後，不是第一格
+  const stats = await page
+    .locator('.ov-stats > [data-testid]')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+  expect(stats).toEqual(['stat-overdue', 'stat-done-week', 'stat-available', 'stat-status']);
+  await expect(page.getByTestId('stat-available')).toContainText('可以接新任務');
   // 精簡 Gantt 顯示進行中任務的長條（唯讀，無把手）
   await expect(page.getByTestId(`gantt-bar-${scheduled.id}`)).toBeVisible();
   await expect(page.getByTestId(`gantt-handle-end-${scheduled.id}`)).toHaveCount(0);
@@ -209,7 +219,7 @@ test('總覽：近三週（迷你直條、Tooltip、展開詳情、有估時才�
   expect(mine.completed).toBeGreaterThanOrEqual(2);
   expect(mine.hoursKnown).toBeGreaterThanOrEqual(1);
 
-  await page.goto('/');
+  await page.goto('/team');
   // 全隊合計：中性呈現
   const team = page.getByTestId('team-weeks');
   await expect(team).toContainText('近三週團隊進展');

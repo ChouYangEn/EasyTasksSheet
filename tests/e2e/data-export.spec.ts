@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { collectErrors, E2E_USERS, loginViaUi } from '../helpers/e2e.ts';
+import { collectErrors, E2E_USERS, loginViaUi, openAdminNav } from '../helpers/e2e.ts';
 import { useDataHygiene } from '../helpers/hygiene.ts';
 
 useDataHygiene();
@@ -26,6 +26,7 @@ async function getTask(request: APIRequestContext, id: number): Promise<Task> {
 
 test('一般成員：導覽無入口、頁面沒有權限、API 403', async ({ page }) => {
   await loginViaUi(page, E2E_USERS.member);
+  await openAdminNav(page);
   await expect(page.getByRole('navigation', { name: '主要導覽' }).getByText('資料管理')).toHaveCount(0);
   await page.goto('/admin/data');
   await expect(page.getByText('沒有權限')).toBeVisible();
@@ -37,6 +38,7 @@ test('管理員：備份下載、匯出 → 改動 → 匯入衝突 → keep_loc
   test.setTimeout(120_000);
   const errors = collectErrors(page);
   await loginViaUi(page, E2E_USERS.admin);
+  await openAdminNav(page);
   await page.getByRole('navigation', { name: '主要導覽' }).getByRole('link', { name: '資料管理' }).click();
   await expect(page).toHaveURL(/\/admin\/data$/);
 

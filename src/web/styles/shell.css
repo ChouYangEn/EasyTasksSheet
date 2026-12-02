@@ -100,7 +100,23 @@
     margin: 8px 16px;
     background: var(--color-border);
   }
-  /* 區段小標（「管理」）：告訴使用者分隔線以下是另一類頁面 */
+  /* 區段之間的分隔線：側欄展開時由區段小標區分，只在收成圖示時顯示 */
+  .sidebar-sep--section {
+    display: none;
+    flex: none;
+    margin: 6px 14px;
+  }
+  /* 區段（我的 / 團隊 / 工具 / 管理）：小標＋項目 */
+  .nav-section,
+  .nav-section-items {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .nav-section + .sidebar-sep--section + .nav-section {
+    margin-top: 10px;
+  }
+  /* 區段小標：告訴使用者以下是哪一類頁面 */
   .sidebar-section {
     margin: 4px 0 2px;
     padding: 0 18px;
@@ -111,6 +127,36 @@
     color: var(--color-text-tertiary);
     white-space: nowrap;
     user-select: none;
+  }
+  /* 可收合的區段小標（管理 ›）：整列可點 */
+  .sidebar-section--toggle {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: calc(100% - 16px);
+    height: 24px;
+    margin: 0 8px;
+    padding: 0 10px;
+    border: none;
+    border-radius: var(--radius-md);
+    background: transparent;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
+  }
+  .sidebar-section--toggle:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text-secondary);
+  }
+  .sidebar-section--toggle:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
+  }
+  .sidebar-section--toggle svg {
+    flex: none;
   }
   .nav-item {
     position: relative;
@@ -190,6 +236,63 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* 項目右側的數字（通知未讀數）：中性底，不搶目前頁的強調色 */
+  .nav-badge {
+    flex: none;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: var(--radius-full);
+    background: var(--color-surface-active);
+    color: var(--color-text-secondary);
+    font-size: 11px;
+    line-height: 18px;
+    font-weight: var(--font-semibold);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  .nav-item[aria-current='page'] .nav-badge {
+    background: var(--color-surface);
+    color: var(--color-accent-text);
+  }
+  /* 任務底下的一行檢視：清單 · 看板 · 月曆 · 甘特圖 */
+  .nav-sub-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 0 8px;
+    padding-left: 31px;
+    min-height: 26px;
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    white-space: nowrap;
+  }
+  .nav-sub-link {
+    padding: 4px 5px;
+    border-radius: var(--radius-sm);
+    color: var(--color-text-secondary);
+    text-decoration: none;
+    transition:
+      background-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
+  }
+  .nav-sub-link:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+  .nav-sub-link[aria-current] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-text);
+    font-weight: var(--font-medium);
+  }
+  .nav-sub-link:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
+  }
+  .nav-sub-sep {
+    color: var(--color-text-tertiary);
+    user-select: none;
+  }
   .nav-group {
     position: relative;
     display: flex;
@@ -219,9 +322,29 @@
   .sidebar[data-collapsed='true'] .sidebar-section,
   .sidebar[data-collapsed='true'] .nav-item-label,
   .sidebar[data-collapsed='true'] .nav-item--sub,
+  .sidebar[data-collapsed='true'] .nav-sub-row,
   .sidebar[data-collapsed='true'] .nav-chevron,
   .sidebar[data-collapsed='true'] .sidebar-footer-label {
     display: none;
+  }
+  .sidebar[data-collapsed='true'] .sidebar-sep--section {
+    display: block;
+  }
+  .sidebar[data-collapsed='true'] .nav-section + .sidebar-sep--section + .nav-section {
+    margin-top: 0;
+  }
+  /* 收合時未讀數縮成圖示右上角的小點 */
+  .sidebar[data-collapsed='true'] .nav-badge {
+    position: absolute;
+    top: 5px;
+    right: 9px;
+    min-width: 8px;
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    font-size: 0;
+    background: var(--color-danger);
+    box-shadow: 0 0 0 2px var(--color-bg);
   }
   .sidebar[data-collapsed='true'] .nav-item {
     justify-content: center;
@@ -232,7 +355,8 @@
     padding: 0;
   }
   .sidebar[data-collapsed='true'] .nav-group:hover .nav-flyout,
-  .sidebar[data-collapsed='true'] .nav-group:focus-within .nav-flyout {
+  .sidebar[data-collapsed='true'] .nav-group:focus-within .nav-flyout,
+  .sidebar[data-collapsed='true'] .nav-group[data-open='true'] .nav-flyout {
     display: flex;
   }
   .sidebar[data-collapsed='true'] .sidebar-nav {
@@ -253,6 +377,11 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-md);
+  }
+  /* 靠近側欄底部的群組（管理）：選單往上長，不會超出視窗 */
+  .nav-flyout--up {
+    top: auto;
+    bottom: 0;
   }
   .nav-flyout-title {
     padding: 4px 8px;
@@ -402,6 +531,23 @@
   .view-tab:hover svg,
   .view-tab[aria-current='page'] svg {
     color: currentColor;
+  }
+  /* 所在頁掛在這個檢視底下（延遲鏈之於甘特圖）：文字轉主要色，不畫底線 */
+  .view-tab[data-parent-active='true'] {
+    color: var(--color-text);
+  }
+  .view-tab[data-parent-active='true'] svg {
+    color: var(--color-text-secondary);
+  }
+  .view-tab-crumb {
+    align-self: center;
+    flex: none;
+    color: var(--color-text-tertiary);
+  }
+  /* 檢視自己放在右側的頁面入口（甘特圖 → 延遲鏈）：長得像按鈕的連結 */
+  .view-tabs-entry {
+    flex: none;
+    text-decoration: none;
   }
   .view-tabs-actions {
     margin-left: auto;
@@ -575,6 +721,17 @@
     }
     .nav-item {
       height: 36px;
+    }
+    /* 觸控：子項與區段小標的點擊區加高 */
+    .nav-sub-row {
+      min-height: 32px;
+    }
+    .nav-sub-link {
+      padding-top: 7px;
+      padding-bottom: 7px;
+    }
+    .sidebar-section--toggle {
+      height: 32px;
     }
     .header-quickadd {
       width: 180px;

@@ -1,6 +1,7 @@
 # 管理者監督 / 團隊排程（第一期）
 
 - 狀態：第一期 A～D 已實作（2026-12-01，分支 `claude/oversight`）
+- **改版（2026-12-02）**：團隊排程頁搬進「團隊近況」，網址是 `/team/schedule`（舊網址 `/insights` 會轉過去），側欄入口改為「團隊近況」→ 頁籤「團隊排程」；頁面內容不變。見 [ui-b-p5.md](ui-b-p5.md) §2、§6。本文提到的 `/insights` 都指這一頁。
 - 研究報告全文（各產品做法、口碑來源、缺口分析、第二期候選）：[../research/admin-oversight.md](../research/admin-oversight.md)
 - 相關：[delay-link.md](delay-link.md)（依賴與延後推算）、[gantt-overview.md](gantt-overview.md)（甘特圖與總覽）、[date-picker.md](date-picker.md)（到期日逾期顏色）、[../product-principles.md](../product-principles.md)、[../permissions.md](../permissions.md)
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectErrors, E2E_USERS, loginViaUi } from '../helpers/e2e.ts';
+import { collectErrors, E2E_USERS, loginViaUi, openAdminNav } from '../helpers/e2e.ts';
 import { useDataHygiene } from '../helpers/hygiene.ts';
 
 useDataHygiene();
@@ -10,18 +10,20 @@ test.describe.configure({ mode: 'serial' });
 const NEW_PASSWORD = 'e2e-newbie-changed-1';
 
 // 走訪只確認 URL 與頁面標題（h1）存在；頁面內容由各功能軌道實作，不在此假設
-const NAV_PAGES: { link: string; url: RegExp }[] = [
-  { link: '總覽', url: /\/$/ },
+const NAV_PAGES: { link: string | RegExp; url: RegExp }[] = [
+  { link: '我的工作', url: /\/me$/ },
+  { link: /^通知/, url: /\/inbox$/ },
+  { link: '團隊近況', url: /\/team$/ },
   { link: '回報箱', url: /\/feedback$/ },
-  { link: '個人清單', url: /\/me$/ },
   { link: '工程追蹤', url: /\/eng$/ },
+  { link: '自動化', url: /\/automations$/ },
 ];
 
 const TASK_VIEWS: { link: string; url: RegExp }[] = [
   { link: '清單', url: /\/tasks\/list/ },
   { link: '看板', url: /\/tasks\/kanban/ },
-  { link: '甘特圖', url: /\/tasks\/gantt/ },
   { link: '月曆', url: /\/tasks\/calendar/ },
+  { link: '甘特圖', url: /\/tasks\/gantt/ },
 ];
 
 const expectPageTitle = async (page: Page) => {
@@ -79,6 +81,7 @@ test('登入 → 強制改密碼 → 走訪導覽 → 快速新增 → 另一瀏
   const ctxB = await browser.newContext();
   const pageB = await ctxB.newPage();
   await loginViaUi(pageB, E2E_USERS.admin, listUrl);
+  await openAdminNav(pageB);
   await expect(
     pageB.getByRole('navigation', { name: '主要導覽' }).getByRole('link', { name: '成員管理' }),
   ).toBeVisible();
@@ -90,7 +93,7 @@ test('登入 → 強制改密碼 → 走訪導覽 → 快速新增 → 另一瀏
     await expect(page).toHaveURL(p.url);
     await expectPageTitle(page);
   }
-  // 任務群組：進入上次使用的檢視（Kanban），再走訪三個子項
+  // 任務群組：進入上次使用的檢視（Kanban），再走訪四個子項
   await nav.getByRole('link', { name: '任務', exact: true }).click();
   await expect(page).toHaveURL(/\/tasks\/kanban$/);
   for (const v of TASK_VIEWS) {
@@ -109,8 +112,9 @@ test('登入 → 強制改密碼 → 走訪導覽 → 快速新增 → 另一瀏
   // 404
   await page.goto('/no-such-page');
   await expect(page.getByText('找不到頁面', { exact: true }).last()).toBeVisible();
-  await page.getByRole('button', { name: '回到總覽' }).click();
-  await expect(page).toHaveURL(/\/$/);
+  // 「回到首頁」→「/」→ 一般成員的首頁是我的工作
+  await page.getByRole('button', { name: '回到首頁' }).click();
+  await expect(page).toHaveURL(/\/me$/);
 
   // 快速新增：N 聚焦 → Enter 建立 → 保持 focus 連續新增
   await page.goto(listUrl);
@@ -242,7 +246,16 @@ test('1280 / 1024 / 768 寬度不產生水平捲軸', async ({ page }) => {
   const shots = process.env.SHOTS_DIR;
   for (const width of [1280, 1024, 768]) {
     await page.setViewportSize({ width, height: 800 });
-    for (const path of ['/', '/tasks/list', '/tasks/kanban?status=1', '/feedback', '/admin/users']) {
+    for (const path of [
+      '/me',
+      '/team',
+      '/team/schedule',
+      '/inbox',
+      '/tasks/list',
+      '/tasks/kanban?status=1',
+      '/feedback',
+      '/admin/users',
+    ]) {
       await page.goto(path);
       await expect(page.getByRole('navigation', { name: '主要導覽' })).toBeVisible();
       const overflow = await page.evaluate(

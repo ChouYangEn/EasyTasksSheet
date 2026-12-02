@@ -22,7 +22,7 @@ import { toast, truncate } from '../../lib/toast.ts';
 import { performUndoEntry } from '../../lib/undo.ts';
 import { useTaskFilters } from '../../lib/useTaskFilters.ts';
 import { NoFilterResults } from '../../shell/FilterBar.tsx';
-import { ViewTabsActions } from '../../shell/ViewTabs.tsx';
+import { DelayLinkEntry, ViewTabsActions } from '../../shell/ViewTabs.tsx';
 import { Alert, Badge, Button, EmptyState, ErrorState, Icon, Select, Skeleton } from '../../ui/index.ts';
 import { depKeys, useDependencyEdges } from '../delay-link/api.ts';
 import { GanttDepsToggle } from '../delay-link/DependencyBadge.tsx';
@@ -283,6 +283,7 @@ export function GanttPage() {
   const controls = (
     <ViewTabsActions>
       <div className="gantt-actions">
+        <DelayLinkEntry />
         <GanttDepsToggle />
         <Select<GroupBy>
           className="gantt-group-select"

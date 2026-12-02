@@ -10,12 +10,12 @@ type SortableMember = Pick<MemberSummary, 'idle' | 'overdue'> & {
 
 /**
  * 總覽成員排序（與後端條件一致，並補上名稱定序）：
- * 無任務者在前（待辦少 → 多），其後進行中者（逾期多 → 少）；
+ * 進行中者在前（逾期多 → 少），其後無任務者（待辦少 → 多）；
  * 同條件依顯示名稱（Intl.Collator zh-Hant），最後依使用者 id。
  * 後端（Python）無 ICU，只依數值條件與 id 排序，名稱定序在此處理。
  */
 export function compareOverviewMembers(a: SortableMember, b: SortableMember): number {
-  if (a.idle !== b.idle) return a.idle ? -1 : 1;
+  if (a.idle !== b.idle) return a.idle ? 1 : -1;
   const byCount = a.idle ? a.counts.todo - b.counts.todo : b.overdue - a.overdue;
   return byCount || collator.compare(a.user.displayName, b.user.displayName) || a.user.id - b.user.id;
 }

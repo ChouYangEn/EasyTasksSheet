@@ -234,7 +234,10 @@ describe('文案', () => {
   it('頁面名稱', () => {
     expect(viewForPath('/tasks/gantt', '任務')).toBe('甘特圖');
     expect(viewForPath('/tasks/list/', '任務')).toBe('清單');
-    expect(viewForPath('/', '總覽')).toBe('總覽');
+    expect(viewForPath('/team', '團隊近況')).toBe('團隊近況');
+    expect(viewForPath('/team/schedule/', '團隊近況')).toBe('團隊近況');
+    expect(viewForPath('/me', '任務')).toBe('我的工作');
+    expect(viewForPath('/tasks/delay-link', '任務')).toBe('延遲鏈');
     expect(viewForPath('/settings/profile', '個人設定')).toBe('個人設定');
   });
 });

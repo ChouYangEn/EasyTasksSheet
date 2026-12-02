@@ -13,6 +13,7 @@ export function TaskAreaLayout() {
   const [actionsEl, setActionsEl] = useState<HTMLDivElement | null>(null);
   const view = pathname.split('/')[2] as TaskView | undefined;
 
+  // 只記頂層檢視；延遲鏈是甘特圖底下的頁面，不會成為「上次使用的檢視」
   useEffect(() => {
     if (view && (TASK_VIEWS as readonly string[]).includes(view)) writeStorage(LAST_TASK_VIEW_KEY, view);
   }, [view]);

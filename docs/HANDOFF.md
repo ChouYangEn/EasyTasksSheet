@@ -33,17 +33,18 @@ TasksSheets 是給實驗室內部用的多人任務 / 專案管理網站。本�
 
 | 頁面（路由）                          | 功能                                                                                                                 |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| 總覽 `/`                              | 每位成員的進行中任務卡、近三週完成 / 處理件數；語氣中性、不排名（[product-principles.md](product-principles.md)）；「工程問題」區塊（未結案數 + 最近更新 5 筆，點一筆開到 `/eng?issue=<id>`，[design/gantt-overview.md §B6](design/gantt-overview.md)）   |
+| 導覽與首頁（2026-12-02 介面大更新第 5 期） | 側欄分「我的 / 團隊 / 工具 / 管理」四區（管理區預設收起、依權限顯示）；登入後與 `/` 落在「我的工作」，管理者以上可在個人設定把首頁改成「團隊近況」（只記在該瀏覽器）；舊網址自動轉到新位置。規格與**新舊網址對照表**見 [design/ui-b-p5.md](design/ui-b-p5.md) |
+| 團隊近況 `/team`（頁籤「總覽」，原 `/`） | 每位成員的進行中任務卡、近三週完成 / 處理件數；語氣中性、不排名（[product-principles.md](product-principles.md)）；沒有進行中任務的成員以中性色標「可以接新任務」、排在進行中之後，加入未滿 7 天的另列「剛加入」（[design/ui-b-p5.md §3](design/ui-b-p5.md)）；「工程問題」區塊（未結案數 + 最近更新 5 筆，點一筆開到 `/eng?issue=<id>`，[design/gantt-overview.md §B6](design/gantt-overview.md)） |
 | 任務 `/tasks/list` `kanban` `gantt` `calendar` | 清單（就地編輯、快速新增、自訂欄位、拖曳列換群組 / 排序；標題旁徽章放不下時收成「+N」）、看板（拖曳改狀態與排序）、甘特圖；可直接管理狀態與專案。詳情抽屜：相關任務（`task_relations`，0013）與複製任務（`features/task_relations.py`，[design/task-list.md §13](design/task-list.md)）、待辦清單 checklist（`task_checklist_items` 0014，列表 / 看板顯示 ☑ 3/5 徽章，[design/task-list.md §16](design/task-list.md)）、下方討論區（討論串、@提及、未讀徽章）與描述鎖定（[task-discussion.md](design/task-discussion.md)） |
-| 延遲鏈 `/tasks/delay-link`          | 任務依賴（前置任務 → 等待中的任務，禁止循環）、看板琥珀色「等待中 · 預計延後 N 天」、整條依賴鏈與最長延遲路徑（[design/delay-link.md](design/delay-link.md)） |
+| 延遲鏈 `/tasks/delay-link`（入口在甘特圖頁右上，不再是頂層檢視頁籤）          | 任務依賴（前置任務 → 等待中的任務，禁止循環）、看板琥珀色「等待中 · 預計延後 N 天」、整條依賴鏈與最長延遲路徑（[design/delay-link.md](design/delay-link.md)） |
 | 甘特圖依賴 / 任務「只看」             | 甘特圖畫依賴箭頭、等待中與時程衝突標示（琥珀色、提示寫出兩個日期與差幾天），右上「顯示依賴」開關記住選擇；任務區 FilterBar「只看」條件（網址 `focus`：時程衝突 / 關鍵前置任務 / 逾期 / 7 天內到期 / 一陣子沒更新 / 尚未排程），清單 / 看板 / 甘特圖共用；總覽「逾期 查看 →」帶 `focus=overdue`（[design/admin-oversight.md](design/admin-oversight.md)） |
-| 團隊排程 `/insights`                  | 「需要留意」六類任務（數字與「只看」筆數一致、可在清單開啟）＋每人每週負載表（件數、剩餘工時、中性色「偏滿」、點格看明細）；`insights.view`（預設全員）；不發通知、不自動改日期（[design/admin-oversight.md](design/admin-oversight.md)） |
+| 團隊近況 `/team/schedule`（頁籤「團隊排程」，舊網址 `/insights` 會轉過來）                  | 「需要留意」六類任務（數字與「只看」筆數一致、可在清單開啟）＋每人每週負載表（件數、剩餘工時、中性色「偏滿」、點格看明細）；`insights.view`（預設全員）；不發通知、不自動改日期（[design/admin-oversight.md](design/admin-oversight.md)） |
 | 甘特圖拖曳排程 `/tasks/gantt`         | 未排程任務拖到時間軸即排程（預設天數依預估工時、拖到別人的列同時改指派、鍵盤拖曳、可復原；純前端，沿用 `PATCH /api/tasks/:id`；規格見 [design/gantt-overview.md §A7](design/gantt-overview.md)） |
 | 任務月曆 `/tasks/calendar`            | 任務第四個檢視：月 / 週、週一起始、跨日色條（跨週切段、堆疊、「+N 更多」展開）、顏色依專案 / 狀態、逾期與今天到期沿用 DueDate 語意；拖整條平移、拖兩端改開始日 / 到期日、未排程側欄拖入設定到期日（樂觀更新、失敗還原、可復原、即時同步）；`D` 改日期、`Alt+方向鍵` 移動；共用 FilterBar 與「只看」（[design/task-calendar.md](design/task-calendar.md)，純前端） |
 | 回報箱 `/feedback`                    | 原「問題回饋」：成員丟問題回報 / 建議，管理者「轉成任務」（同一 transaction 建任務、寫稽核、回報標記已轉任務並互相連結，可復原）或標記已解決；成員只能改自己的回報（`feedback.manage`）；舊排程日保留顯示「原排程」；月曆已移到任務月曆（[design/report-box.md](design/report-box.md)，0026） |
-| 我的工作 `/me`（原個人清單）          | 一行摘要（今天幾件、逾期幾件、幾件在等前置任務）；指派給我的任務與個人待辦依時間分組（逾期 / 今天 / 本週 / 之後 / 沒有日期）；列上完成圈一次點擊完成（可復原）、狀態徽章可直接改、「等待中」標示；右欄「等我回覆」「我標記的」；個人待辦卡片（原自由待辦，含延後 / 取消等小狀態，畫面上註明其他成員看得到、不能修改）；`?user=<id>` 唯讀看其他成員；「產生匯報報告」（`personal_report.py`、0020）。規格見 [design/ui-b-p2.md](design/ui-b-p2.md)、[design/personal.md](design/personal.md) |
+| 我的工作 `/me`（原個人清單；預設首頁）          | 一行摘要（今天幾件、逾期幾件、幾件在等前置任務）；指派給我的任務與個人待辦依時間分組（逾期 / 今天 / 本週 / 之後 / 沒有日期）；列上完成圈一次點擊完成（可復原）、狀態徽章可直接改、「等待中」標示；右欄「等我回覆」「我標記的」；個人待辦卡片（原自由待辦，含延後 / 取消等小狀態，畫面上註明其他成員看得到、不能修改）；`?user=<id>` 唯讀看其他成員；「產生匯報報告」（`personal_report.py`、0020）。規格見 [design/ui-b-p2.md](design/ui-b-p2.md)、[design/personal.md](design/personal.md) |
 | 個人設定 `/settings`                  | 改顯示名稱、帳號、密碼（改密碼後其他裝置登出）；「通知方式」：每類事件分別勾站內 / Email、每日提醒時間、桌面通知（本瀏覽器）、Email 與即時 / 每日摘要 / 關閉、寄測試信（[design/notifications.md](design/notifications.md)） |
-| 通知中心（頂欄鈴鐺）                  | 未讀數、通知清單（全部 / 未讀、全部標為已讀、載入更多），點一則開啟任務抽屜並標為已讀；SSE 即時更新（只送給收件人本人）；每日到期 / 逾期提醒；已讀 90 天、未讀 365 天後清除（[design/notifications.md](design/notifications.md) §15，0025） |
+| 通知中心（頂欄鈴鐺＋側欄「通知」頁 `/inbox`）                  | 未讀數、通知清單（全部 / 未讀、全部標為已讀、載入更多），點一則開啟任務抽屜並標為已讀；SSE 即時更新（只送給收件人本人）；每日到期 / 逾期提醒；已讀 90 天、未讀 365 天後清除（[design/notifications.md](design/notifications.md) §15，0025） |
 | 工程追蹤 `/eng`                       | 問題（含附件圖片 / 影片 / 檔案、連結預覽、選配 GitHub 連動）、工作樹（worktree）紀錄、自訂狀態、掃描本機專案、貼上 `git worktree list` 快速登記、回收區；工作樹分頁「每人一份」（`?user=<id|all>` 檢視切換，唯讀他人，負責人預設自己，見 [design/eng-tracking.md §15](design/eng-tracking.md)）；worktree 所屬專案（依 repo 自動對應 / 手動指定、依專案篩選，§16，0024）；中文路徑亂碼的偵測與以正確路徑覆蓋（§2.1，`worktree_path.py`） |
 | 成員管理 `/admin/users`               | 新增 / 停用 / 重設密碼 / 角色 / 解鎖（`members.manage`）                                                             |
 | 資料管理 `/admin/data`                | JSON 匯出 / 匯入（預覽、衝突策略）、完整 .db 備份下載（root）                                                        |
@@ -86,7 +87,7 @@ server/
 src/
   shared/                前端用的 zod schema 與型別（permissions.ts 名稱表須與後端一致）
   web/features/<功能>/   每個頁面一個資料夾（頁面元件、api.ts、model.ts + model.test.ts、css）
-  web/shell/             外殼：AppShell、導覽、Header、RequireAuth
+  web/shell/             外殼：AppShell、導覽（nav.ts 定義側欄四個區段）、Header、RequireAuth
   web/styles/            全站樣式：tokens.css（設計 token）、fonts.css（隨站附帶的 Inter）、components.css（共用元件）、shell.css、motion.css
   web/ui/                共用元件（Button、Input、Select、Dialog、Badge、DatePicker、DueDate…），外觀規格見 design/core-shell.md；日期輸入一律用 DateInput / DatePanel
   web/assets/fonts/      Inter 字型檔與 OFL 授權（只供英數使用，中文用系統字型）
@@ -103,6 +104,7 @@ docs/                    規格與說明；docs/design/ 為各頁面介面規格
 | 登入 / 帳號   | `auth.py`、`profile.py`                    | `auth/`、`settings/`          |
 | 任務 / 專案 / 狀態 / 自訂欄位 | `tasks.py`、`projects.py`、`properties.py` | `tasks/`、`kanban/`、`gantt/` |
 | 總覽          | `overview.py`、`_overview_compute.py`      | `overview/`                   |
+| 團隊近況（外層頁籤） | （無）                                     | `team/`（`TeamLayout` 包住 `overview/` 與 `insights/`；首頁轉址與舊網址轉址也在這裡） |
 | 回報箱        | `feedback.py`（轉成任務共用 `tasks.insert_task`；0026） | `feedback/`（含任務詳情的 `SourceReportLink`） |
 | 任務月曆      | （沿用 `tasks.py`）                        | `task-calendar/`（`model.ts` 排版與拖曳換算）、`calendar/dates.ts`（日期文字） |
 | 我的工作（原個人清單） | `personal.py`（任務沿用 `tasks.py`、等我回覆沿用 `inbox.py` 與 `task_comments.py`） | `personal/`（`model.ts` 時間分組、`AgendaSection.tsx` 主清單、`SideCards.tsx` 右欄小卡） |
@@ -243,6 +245,8 @@ npx prettier --check .
 - E2E 資料衛生：每個 spec 以 `tests/helpers/hygiene.ts` 的 `useDataHygiene()` 在結束時清掉自己建立的任務與自由待辦（軟刪除），任務計數類斷言一律用專屬標題前綴（`?q=`），不依賴檔名順序或前一個 spec 的清理。
 - **`requirements.txt` 必須維持純 ASCII**：pip 以系統碼頁讀取，繁中 Windows（cp950）遇到非 ASCII 會安裝失敗（曾因此出過 bug）。
 - E2E 帳號（由 `server/e2e_setup.py` 建立，同 `tests/helpers/e2eUsers.ts`）：`admin`（root）、`manager`、`member`（user）、`newbie`（首次登入須改密碼）、`bootstrap`（模擬預設管理員，ADMIN_USERNAME）、`peer`。其他 spec 請勿動 `newbie` 與 `bootstrap`。
+- E2E 固定帳號的建立時間是 14 天前（`e2e_setup.py`）：總覽不把加入未滿 7 天的成員列進「可以接新任務」；要測「剛加入」請在 spec 裡用成員管理 API 現建帳號。
+- 側欄「管理」區預設收起：斷言管理連結前先呼叫 `tests/helpers/e2e.ts` 的 `openAdminNav(page)`（等權限即時生效用 `adminNavLink()`）。
 - E2E 專用 DB 路徑必須含 `e2e`（`e2e_setup.py` 會拒絕其他路徑，避免誤刪正式資料）。
 
 ## 11. 已知問題與限制
@@ -344,6 +348,7 @@ npx prettier --check .
 | [design/date-picker.md](design/date-picker.md)  | 共用日期選擇器、文字解析、到期日語意顏色     |
 | [design/admin-oversight.md](design/admin-oversight.md) | 甘特圖依賴顯示、任務「只看」條件、團隊排程（需要留意、每週負載） |
 | [research/admin-oversight.md](research/admin-oversight.md) | 管理視角研究報告全文（ClickUp / monday / Notion 等做法與口碑、第二期候選） |
+| [design/ui-b-p5.md](design/ui-b-p5.md) | 介面大更新第 5 期：側欄分組、預設首頁、團隊近況兩頁籤、「可以接新任務」、延遲鏈入口、**新舊網址對照表** |
 | [design/ui-b-p6.md](design/ui-b-p6.md) | 介面大更新第 6 期：命令面板（Ctrl+K）的比對與排序規則、鍵盤與無障礙、快捷鍵說明表（?）、頂欄搜尋鈕 |
 | [design/task-calendar.md](design/task-calendar.md) | 任務月曆檢視：版面、色條排版、拖曳改日期、鍵盤替代、響應式 |
 | [design/ui-b-p2.md](design/ui-b-p2.md) | 介面大更新 B・P2「我的工作」：時間分組規則、摘要句、完成圈與復原、個人待辦混排、等我回覆的推算方式、和提案的差異、截圖 |

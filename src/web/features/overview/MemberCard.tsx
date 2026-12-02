@@ -37,16 +37,22 @@ function RemainingHours({ hours, unestimated }: { hours: number; unestimated: nu
   );
 }
 
-/** 成員卡片（docs/design/gantt-overview.md §B3） */
+/**
+ * 成員卡片（docs/design/gantt-overview.md §B3；狀態標示依 docs/design/ui-b-p5.md §3）：
+ * 沒有進行中任務的成員用中性色「可以接新任務」，加入未滿 7 天的用「剛加入」，都不用警示色。
+ */
 export function MemberCard({
   member,
   statuses,
   today,
   activity,
+  newcomer = false,
 }: {
   member: MemberSummary;
   statuses: StatusTotal[];
   today: string;
+  /** 加入未滿 7 天且沒有進行中任務：標「剛加入」，不標「可以接新任務」 */
+  newcomer?: boolean;
   /** 近三週（§B5）；尚未載入或失敗時不顯示 */
   activity?: { weeks: MemberActivityWeek[]; meta: ActivityResponse['weeks']; max: number };
 }) {
@@ -56,20 +62,22 @@ export function MemberCard({
   const idsOf = (cat: StatusCategory) => statuses.filter((s) => s.category === cat).map((s) => s.statusId);
   const shown = expanded ? doing : doing.slice(0, DOING_LIMIT);
   const rest = doing.length - shown.length;
+  const stateLabel = !idle ? null : newcomer ? '剛加入' : '可以接新任務';
 
   return (
     <article
-      className={`ov-card${idle ? ' ov-card--idle' : ''}`}
-      aria-label={`${user.displayName}${idle ? '（目前無任務）' : ''}`}
+      className="ov-card"
+      aria-label={`${user.displayName}${stateLabel ? `（${stateLabel}）` : ''}`}
       data-testid={`member-card-${user.id}`}
+      data-state={!idle ? 'busy' : newcomer ? 'new' : 'available'}
     >
       <header className="ov-card-head">
         <Avatar user={user} size="md" tooltip={false} />
         <Link className="ov-card-name" to={listUrl({ assignee: String(user.id) })}>
           {user.displayName}
         </Link>
-        {idle ? (
-          <Badge tone="warning">目前無任務</Badge>
+        {stateLabel ? (
+          <Badge tone="neutral">{stateLabel}</Badge>
         ) : overdue > 0 ? (
           <Badge tone="danger">逾期 {overdue}</Badge>
         ) : null}

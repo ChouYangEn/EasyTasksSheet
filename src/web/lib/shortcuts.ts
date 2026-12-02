@@ -1,6 +1,7 @@
 /**
  * 全域快捷鍵（docs/design/core-shell.md §8）：
  *   N 聚焦 Header 的 QuickAdd；/ 聚焦 FilterBar 搜尋框；G 然後 O/L/K/G/C/F/M/E 前往頁面；[ 收合 Sidebar
+ *   （G O 原本到總覽「/」；總覽搬進團隊近況後改到 /team，「/」現在是首頁轉址，docs/design/ui-b-p5.md）
  *   Ctrl+Z 復原、Ctrl+Shift+Z / Ctrl+Y 重做（Mac 用 Cmd；docs/design/undo.md）
  *   Ctrl+K（Mac 用 Cmd）開啟命令面板；? 顯示快捷鍵說明（docs/design/ui-b-p6.md）
  * focus 在輸入框 / 可編輯區時不觸發（保留瀏覽器原生的文字復原）；開著對話框時不觸發；
@@ -9,7 +10,7 @@
 
 /** G 序列對應的路由 */
 export const GOTO_KEYS: Record<string, string> = {
-  o: '/',
+  o: '/team',
   l: '/tasks/list',
   k: '/tasks/kanban',
   g: '/tasks/gantt',

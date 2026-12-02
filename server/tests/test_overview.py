@@ -112,8 +112,8 @@ def test_overview_numbers():
     assert o["totals"]["idleMembers"] == 2
     assert o["totals"]["activeMembers"] == 4
 
-    # 排序：無任務（待辦少 → 多）在前，其後進行中（逾期多 → 少）
-    assert [m["user"]["displayName"] for m in o["members"]] == ["Carol", "Bob", "Dave", "Alice"]
+    # 排序：進行中（逾期多 → 少）在前，其後無任務（待辦少 → 多）
+    assert [m["user"]["displayName"] for m in o["members"]] == ["Dave", "Alice", "Carol", "Bob"]
     m = {x["user"]["id"]: x for x in o["members"]}
     assert set(m[alice["id"]]) == {
         "user",
@@ -125,7 +125,11 @@ def test_overview_numbers():
         "lastUpdatedAt",
         "idle",
     }
-    assert set(m[alice["id"]]["user"]) == {"id", "username", "displayName"}
+    assert set(m[alice["id"]]["user"]) == {"id", "username", "displayName", "createdAt"}
+    # 帳號建立時間原樣帶出（前端用來判斷加入未滿 7 天）
+    created = {u["id"]: u["createdAt"] for u in api.get("/api/users").json()}
+    assert isinstance(created[alice["id"]], int)
+    assert m[alice["id"]]["user"]["createdAt"] == created[alice["id"]]
 
     ma = m[alice["id"]]
     assert ma["idle"] is False
@@ -197,7 +201,7 @@ def test_sort_members_by_user_id_on_tie():
             mk(6, "陳", True, 0, 0),
         ]
     )
-    assert [x["user"]["id"] for x in ordered] == [6, 1, 2, 5, 3, 4]
+    assert [x["user"]["id"] for x in ordered] == [5, 3, 4, 6, 1, 2]
 
 
 def _week_count_app():

@@ -365,3 +365,25 @@ fable 三方審查與修正：
 驗收數字（實測）：`npm run check` 全過（lint、typecheck、vitest 694 / 53 檔（本輪新增 37）、pytest 943、build）；`E2E_PORT=4021 npx playwright test` 141/141（已含 main 的命令面板與我的工作；retries 0、無 skip；新增 `quick-add.spec.ts` 6 個；`task-list.spec.ts` 有一處依新行為更新——頂欄快速新增的任務現在在自己的群組，不再出現「未指派」群組）。子路徑：`BASE_PATH=/easytasks` 建置後 headless 走過登入 → `/easytasks/me` 快速新增 → 面板「開啟」，網址前綴正確、沒有重複。設 `QUICKADD_SHOTS_DIR` 可重產 1280 / 390 截圖。
 
 已知限制：沒有用空白隔開就不解析（「明天交週報」整句是標題）；專案標籤只能點掉、不能直接改選（要打 `#專案`）；「上次使用的專案」記在瀏覽器不跟帳號；一次只解析一個日期 / 人 / 專案。
+
+## 介面大更新・方向 B 第 5 期：導覽重組、預設首頁、團隊近況（2026-12-02，分支 `claude/ui-nav`）
+
+使用者看過提案頁後決定做方向 B「我的工作優先」，七個待決事項都採預設。這一節是第 5 期（代號 P5）；規格與**新舊網址對照表**見 [docs/design/ui-b-p5.md](docs/design/ui-b-p5.md)，截圖在 `docs/design/ui-b/p5-*.png`（1280 與 390 寬）。
+
+做了什麼：
+1. **側欄分四區**：我的（我的工作、通知）／團隊（任務、團隊近況、回報箱）／工具（工程追蹤、自動化）／管理（依權限；可收合、預設收起、進入管理頁自動展開、記住狀態）。任務的四個檢視改成「任務」底下固定的一行連結「清單 · 看板 · 月曆 · 甘特圖」，任何頁面都能一步到。側欄收成圖示時管理區是一個圖示加浮出選單；手機仍在漢堡選單裡。
+2. **通知頁** `/inbox`：側欄「通知」是鈴鐺那份清單的整頁版，側欄顯示未讀數（與鈴鐺共用查詢）。鈴鐺照舊。
+3. **團隊近況** `/team`：原「總覽」與原「團隊排程」原封不動變成兩個頁籤（`/team`、`/team/schedule`），新增 `features/team/` 只包外層；每個頁籤有自己的網址可分享。舊網址 `/insights` 轉到 `/team/schedule`（保留 query）。
+4. **「目前無任務」降調**：改稱「可以接新任務」、中性色、統計列排到逾期與本週完成之後、成員區排到進行中之後；加入未滿 7 天（帳號建立時間）的成員不列，另放「剛加入」。後端只在 `GET /api/overview` 的成員多帶 `user.createdAt`，沒有資料表變更。
+5. **預設首頁**：登入後與 `/` 都到「我的工作」；管理者以上可在「個人設定 → 登入後的首頁」改成「團隊近況」（存 localStorage，依帳號分開，只記在該瀏覽器）。404 / 沒有權限頁的按鈕改為「回到首頁」。
+6. **延遲鏈**：不再是頂層檢視頁籤，入口在甘特圖頁右上；網址 `/tasks/delay-link` 不變，在該頁時頁籤列顯示「甘特圖 › 延遲鏈」。
+
+測試：vitest 新增 `shell/nav.test.ts`、`lib/homePref.test.ts`、`features/team/tabs.test.ts`、`features/overview/memberGroups.test.ts`，更新 `sortMembers`、`presence`、`shortcuts`；pytest 更新 `test_overview.py`；E2E 新增 `ui-nav.spec.ts`（8 個：側欄分組與角色、圖示模式與手機選單、首頁與管理者改首頁、兩頁籤與舊網址、延遲鏈入口、可以接新任務與 7 天規則、通知頁、命令面板找得到新項目），既有 13 個 spec 依新名稱 / 路徑 / 管理區收合更新（沒有刪測試）；`tests/helpers/e2e.ts` 新增 `openAdminNav()` 等。E2E 固定帳號的建立時間改為 14 天前。
+
+驗收數字（實測，合併最新 main 後）：`npm run check` 全過（lint、typecheck、vitest 713 / 57 檔、pytest 943、build）；`E2E_PORT=4024 npx playwright test` 149/149（retries 0、無 skip；已含同一波先合併的 P6 命令面板、P2 我的工作、P1 快速新增）。
+
+子路徑實測：`BASE_PATH=/easytasks` 另建一份前端，headless 逐項點過側欄每一項、兩個頁籤、舊網址、延遲鏈入口、首頁設定、登出再登入、未登入開分享連結，46 項全過，沒有任何導頁跑出 `/easytasks/` 或出現重複前綴。
+
+與 P6（命令面板）的接點：面板的「前往」清單讀 `shell/nav.ts` 的 `NAV_ENTRIES`（保留為不分區段的平面清單），新項目自動出現；延遲鏈已不在側欄，在 `features/command/model.ts` 的 `EXTRA_PAGES` 補一筆。`G` `O` 改到 `/team`。
+
+已知限制：首頁設定只記在該瀏覽器；手機寬度下任務區頁籤列右側的控制項（含延遲鏈入口）要往右滑才看得到（原本就有，第二波手機外殼處理）；「我的工作」頁內標題由 P2 負責；`/` 不再是總覽（存了 `/` 書籤的人會先到我的工作，總覽在側欄「團隊近況」）。

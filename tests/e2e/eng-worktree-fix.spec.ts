@@ -168,7 +168,8 @@ test('worktree 所屬專案：依 repo 自動對應顯示 → 依專案篩選 �
 
 test('總覽「工程問題」：0 筆精簡一行 → 有未結案時列出 → 點一筆開到該問題 → 查看全部', async ({ page }) => {
   const errors = collectErrors(page);
-  await loginViaUi(page, E2E_USERS.member, '/');
+  // 總覽在團隊近況的第一個頁籤（/team）
+  await loginViaUi(page, E2E_USERS.member, '/team');
 
   // 0 筆（以攔截回應模擬，不動到其他測試的資料）
   await page.route('**/api/eng/issues', async (route) => {
@@ -206,7 +207,7 @@ test('總覽「工程問題」：0 筆精簡一行 → 有未結案時列出 →
   await expect(page.locator('.eng-detail-row')).toContainText('從總覽開啟');
   await shot(page, 'o3-opened');
 
-  await page.goto('/');
+  await page.goto('/team');
   await page.getByTestId('ov-eng').getByRole('link', { name: '查看全部 →' }).click();
   await expect(page).toHaveURL(/\/eng$/);
   await expect(page.getByRole('region', { name: '問題' })).toBeVisible();

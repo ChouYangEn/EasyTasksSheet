@@ -83,15 +83,29 @@ export function InboxBell() {
   );
 }
 
-function InboxPanel({ id, unread, onClose }: { id: string; unread: number; onClose: () => void }) {
+/**
+ * 通知清單本體。預設是鈴鐺底下的浮動面板（對話框、開啟時取得焦點）；
+ * page = true 時是「通知」頁（/inbox，側欄入口）的整頁版：同一份內容，不搶焦點、不限高度。
+ */
+export function InboxPanel({
+  id,
+  unread,
+  onClose,
+  page = false,
+}: {
+  id?: string;
+  unread: number;
+  onClose: () => void;
+  page?: boolean;
+}) {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const list = useInboxList(unreadOnly, true);
   const mark = useMarkInboxRead();
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    ref.current?.focus();
-  }, []);
+    if (!page) ref.current?.focus();
+  }, [page]);
 
   const items = flattenPages(list.data?.pages);
   const now = useNow();
@@ -104,9 +118,17 @@ function InboxPanel({ id, unread, onClose }: { id: string; unread: number; onClo
   };
 
   return (
-    <div id={id} ref={ref} className="ib-panel" role="dialog" aria-label="通知" tabIndex={-1}>
+    <div
+      id={id}
+      ref={ref}
+      className={`ib-panel${page ? ' ib-panel--page' : ''}`}
+      role={page ? 'region' : 'dialog'}
+      // 整頁版叫「通知中心」：全站的 toast 區域已經是名為「通知」的 region
+      aria-label={page ? '通知中心' : '通知'}
+      tabIndex={page ? undefined : -1}
+    >
       <div className="ib-head">
-        <span className="ib-title">通知</span>
+        {!page && <span className="ib-title">通知</span>}
         <div className="ib-tabs" role="radiogroup" aria-label="顯示">
           {[
             { v: false, label: '全部' },
