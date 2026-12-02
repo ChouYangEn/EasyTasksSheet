@@ -42,7 +42,7 @@ TasksSheets 是給實驗室內部用的多人任務 / 專案管理網站。本�
 | 甘特圖拖曳排程 `/tasks/gantt`         | 未排程任務拖到時間軸即排程（預設天數依預估工時、拖到別人的列同時改指派、鍵盤拖曳、可復原；純前端，沿用 `PATCH /api/tasks/:id`；規格見 [design/gantt-overview.md §A7](design/gantt-overview.md)） |
 | 任務月曆 `/tasks/calendar`            | 任務第四個檢視：月 / 週、週一起始、跨日色條（跨週切段、堆疊、「+N 更多」展開）、顏色依專案 / 狀態、逾期與今天到期沿用 DueDate 語意；拖整條平移、拖兩端改開始日 / 到期日、未排程側欄拖入設定到期日（樂觀更新、失敗還原、可復原、即時同步）；`D` 改日期、`Alt+方向鍵` 移動；共用 FilterBar 與「只看」（[design/task-calendar.md](design/task-calendar.md)，純前端） |
 | 回報箱 `/feedback`                    | 原「問題回饋」：成員丟問題回報 / 建議，管理者「轉成任務」（同一 transaction 建任務、寫稽核、回報標記已轉任務並互相連結，可復原）或標記已解決；成員只能改自己的回報（`feedback.manage`）；舊排程日保留顯示「原排程」；月曆已移到任務月曆（[design/report-box.md](design/report-box.md)，0026） |
-| 我的工作 `/me`（原「個人清單」；預設首頁）                        | 我的任務、釘選、自由待辦（含延後 / 取消等小狀態）；「產生匯報報告」依日期區間彙整完成事項（`personal_report.py`、`personal_items.done_at` 0020，規格見 [design/personal.md §10](design/personal.md)） |
+| 我的工作 `/me`（原個人清單；預設首頁）          | 一行摘要（今天幾件、逾期幾件、幾件在等前置任務）；指派給我的任務與個人待辦依時間分組（逾期 / 今天 / 本週 / 之後 / 沒有日期）；列上完成圈一次點擊完成（可復原）、狀態徽章可直接改、「等待中」標示；右欄「等我回覆」「我標記的」；個人待辦卡片（原自由待辦，含延後 / 取消等小狀態，畫面上註明其他成員看得到、不能修改）；`?user=<id>` 唯讀看其他成員；「產生匯報報告」（`personal_report.py`、0020）。規格見 [design/ui-b-p2.md](design/ui-b-p2.md)、[design/personal.md](design/personal.md) |
 | 個人設定 `/settings`                  | 改顯示名稱、帳號、密碼（改密碼後其他裝置登出）；「通知方式」：每類事件分別勾站內 / Email、每日提醒時間、桌面通知（本瀏覽器）、Email 與即時 / 每日摘要 / 關閉、寄測試信（[design/notifications.md](design/notifications.md)） |
 | 通知中心（頂欄鈴鐺＋側欄「通知」頁 `/inbox`）                  | 未讀數、通知清單（全部 / 未讀、全部標為已讀、載入更多），點一則開啟任務抽屜並標為已讀；SSE 即時更新（只送給收件人本人）；每日到期 / 逾期提醒；已讀 90 天、未讀 365 天後清除（[design/notifications.md](design/notifications.md) §15，0025） |
 | 工程追蹤 `/eng`                       | 問題（含附件圖片 / 影片 / 檔案、連結預覽、選配 GitHub 連動）、工作樹（worktree）紀錄、自訂狀態、掃描本機專案、貼上 `git worktree list` 快速登記、回收區；工作樹分頁「每人一份」（`?user=<id|all>` 檢視切換，唯讀他人，負責人預設自己，見 [design/eng-tracking.md §15](design/eng-tracking.md)）；worktree 所屬專案（依 repo 自動對應 / 手動指定、依專案篩選，§16，0024）；中文路徑亂碼的偵測與以正確路徑覆蓋（§2.1，`worktree_path.py`） |
@@ -106,7 +106,7 @@ docs/                    規格與說明；docs/design/ 為各頁面介面規格
 | 團隊近況（外層頁籤） | （無）                                     | `team/`（`TeamLayout` 包住 `overview/` 與 `insights/`；首頁轉址與舊網址轉址也在這裡） |
 | 回報箱        | `feedback.py`（轉成任務共用 `tasks.insert_task`；0026） | `feedback/`（含任務詳情的 `SourceReportLink`） |
 | 任務月曆      | （沿用 `tasks.py`）                        | `task-calendar/`（`model.ts` 排版與拖曳換算）、`calendar/dates.ts`（日期文字） |
-| 個人清單      | `personal.py`                              | `personal/`                   |
+| 我的工作（原個人清單） | `personal.py`（任務沿用 `tasks.py`、等我回覆沿用 `inbox.py` 與 `task_comments.py`） | `personal/`（`model.ts` 時間分組、`AgendaSection.tsx` 主清單、`SideCards.tsx` 右欄小卡） |
 | 工程追蹤      | `eng.py`、`eng_status.py`、`eng_attach.py`、`eng_paste.py`（+ `worktree_paste.py` 解析器、`worktree_path.py` 路徑編碼 / 亂碼比對、`worktree_scan.py` 掃描） | `eng/`（`projectModel.ts` 專案篩選）；總覽的 `overview/EngIssues.tsx` |
 | 成員 / 權限   | `admin.py`、`users.py`、`permissions_admin.py` | `admin/`                  |
 | 資料匯出入 / 備份下載 | `data_admin.py`                    | `admin/DataPage.tsx`          |
@@ -350,6 +350,7 @@ npx prettier --check .
 | [design/ui-b-p5.md](design/ui-b-p5.md) | 介面大更新第 5 期：側欄分組、預設首頁、團隊近況兩頁籤、「可以接新任務」、延遲鏈入口、**新舊網址對照表** |
 | [design/ui-b-p6.md](design/ui-b-p6.md) | 介面大更新第 6 期：命令面板（Ctrl+K）的比對與排序規則、鍵盤與無障礙、快捷鍵說明表（?）、頂欄搜尋鈕 |
 | [design/task-calendar.md](design/task-calendar.md) | 任務月曆檢視：版面、色條排版、拖曳改日期、鍵盤替代、響應式 |
+| [design/ui-b-p2.md](design/ui-b-p2.md) | 介面大更新 B・P2「我的工作」：時間分組規則、摘要句、完成圈與復原、個人待辦混排、等我回覆的推算方式、和提案的差異、截圖 |
 | [design/report-box.md](design/report-box.md) | 回報箱（原問題回饋）：名稱、狀態、轉成任務、權限、既有排程資料、匯出入與同步 |
 | [design/notifications.md](design/notifications.md) | 通知：站內通知中心（§15，不需外部帳號）、Email（SMTP）、聊天頻道 webhook、每人偏好、自動化通知動作；含 Gmail 應用程式密碼與各聊天工具 webhook 的設定教學、為什麼不用 Teams webhook 與 Teams 頻道信箱（§16） |
 | [research/integrations.md](research/integrations.md) | 串聯外部服務研究報告全文（Email 服務、聊天 / 推播、LINE、iCal 的比較與 152 的網路條件） |

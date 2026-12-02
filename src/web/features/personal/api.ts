@@ -1,4 +1,6 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import type { InboxItem, InboxPage } from '../../../shared/notifications.ts';
 import type {
   PersonalCreateInput,
   PersonalItem,
@@ -9,8 +11,25 @@ import type {
 import type { Task } from '../../../shared/tasks.ts';
 import { api } from '../../lib/api.ts';
 import { useCurrentUser } from '../../lib/auth.ts';
+import { emptyFilters } from '../../lib/filters.ts';
+import { todayString } from '../../lib/format.ts';
+import { useStatusesById, useTasks } from '../../lib/hooks.ts';
 import { LIST_POLL_MS, queryKeys } from '../../lib/queryClient.ts';
+import { listPollInterval } from '../../lib/sync.ts';
+import { useMarkInboxRead } from '../inbox/api.ts';
+import { useNow } from '../presence/usePresence.ts';
+import { commentKeys } from '../tasks/discussionApi.ts';
+import type { ThreadsPage } from '../tasks/discussionModel.ts';
 import { recordTodoCreate, recordTodoDelete, recordTodoUpdate } from '../undo/simpleUndo.ts';
+import {
+  agendaCounts,
+  buildAgenda,
+  doneTasks,
+  hasRepliedSince,
+  mentionCandidates,
+  type AgendaCounts,
+  type AgendaGroup,
+} from './model.ts';
 
 /** 個人清單的查詢鍵：皆以成員 id 區分（檢視他人時使用他人 id） */
 export const personalKeys = {
@@ -241,4 +260,114 @@ export function useTogglePin() {
     },
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
+}
+
+/* ── 我的工作：任務與個人待辦依時間分組 ─────────────────────── */
+
+const NO_TODOS: PersonalItem[] = [];
+
+export type Agenda = {
+  ready: boolean;
+  error: unknown;
+  retry: () => void;
+  today: string;
+  groups: AgendaGroup[];
+  counts: AgendaCounts;
+  done: Task[];
+};
+
+/** 某位成員的「我的工作」資料：指派給他的任務＋他的個人待辦，依時間分組（頁首摘要與清單共用） */
+export function useAgenda(userId: number): Agenda {
+  const filters = useMemo(() => ({ ...emptyFilters(), assignee: [userId] }), [userId]);
+  const tasks = useTasks(filters);
+  const todos = useTodos(userId);
+  const statuses = useStatusesById();
+  // 跨過午夜時自動換日（每分鐘檢查一次）
+  const today = todayString(useNow(60_000));
+  // 個人待辦載入失敗時仍顯示任務（待辦卡片會自己顯示錯誤）
+  const todoList = todos.data ?? (todos.isError ? NO_TODOS : undefined);
+  const taskList = tasks.data;
+  const ready = taskList != null && statuses.size > 0 && todoList != null;
+
+  const computed = useMemo(() => {
+    const groups = ready ? buildAgenda(taskList, todoList, statuses, today) : [];
+    return { groups, counts: agendaCounts(groups), done: ready ? doneTasks(taskList, statuses) : [] };
+  }, [ready, taskList, todoList, statuses, today]);
+
+  return {
+    ...computed,
+    ready,
+    today,
+    error: !ready && tasks.isError ? tasks.error : null,
+    retry: () => void tasks.refetch(),
+  };
+}
+
+/* ── 等我回覆（docs/design/ui-b-p2.md §5） ─────────────────────── */
+
+/** 放在 ['inbox'] 底下：SSE 收到自己的 notification 流水時會一起重抓（lib/sync.ts） */
+const awaitingKey = ['inbox', 'awaiting-reply'] as const;
+/** 一次看幾則未讀通知（後端上限 100） */
+const AWAITING_SCAN = 100;
+/** 最多列幾個任務 */
+export const AWAITING_MAX = 8;
+
+/**
+ * 「等我回覆」：別人在討論中 @ 我、我還沒處理的任務。不改資料表，用現有的兩個 API 推得：
+ * 1. 站內通知中還沒讀的「提到你」（同一個任務只留最新一則）；
+ * 2. 再看那個任務的討論：被提到之後我已經留過言的就不列。
+ * 只能查自己的通知，所以只在看自己的頁面時使用（enabled）。
+ */
+export function useAwaitingReply(enabled: boolean) {
+  const me = useCurrentUser()?.id;
+  const inbox = useQuery({
+    queryKey: awaitingKey,
+    queryFn: ({ signal }) => api.get<InboxPage>(`/inbox?unread=1&limit=${AWAITING_SCAN}`, { signal }),
+    enabled: enabled && me != null,
+    refetchInterval: listPollInterval,
+  });
+  const candidates = useMemo(
+    () => mentionCandidates(inbox.data?.items ?? []).slice(0, AWAITING_MAX),
+    [inbox.data],
+  );
+  // 鍵在 ['taskComments', taskId] 底下：有人（含自己）留言時會重抓；任務被刪除時不再重抓（lib/sync.ts 的 isTaskDetailOf）
+  const checks = useQueries({
+    queries: candidates.map((c) => ({
+      queryKey: [...commentKeys.task(c.taskId!), 'reply-check'] as const,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        api.get<ThreadsPage>(`/tasks/${c.taskId}/comments`, { signal }),
+      enabled: enabled && me != null,
+      retry: false,
+    })),
+  });
+  const items: InboxItem[] = candidates.filter((c, i) => {
+    const threads = checks[i]?.data?.threads;
+    return !(threads && me != null && hasRepliedSince(threads, me, c.createdAt));
+  });
+  return {
+    items,
+    isLoading: inbox.isPending && enabled,
+    isError: inbox.isError && !inbox.data,
+    error: inbox.error,
+    refetch: () => void inbox.refetch(),
+  };
+}
+
+/** 「不用回覆了」：把這個任務所有未讀的「提到你」通知標為已讀（鈴鐺的未讀數一起更新） */
+export function useDismissAwaiting() {
+  const qc = useQueryClient();
+  const mark = useMarkInboxRead();
+  return (item: InboxItem) => {
+    const all = qc.getQueryData<InboxPage>(awaitingKey)?.items ?? [];
+    const ids = all
+      .filter((i) => i.event === 'mentioned' && i.readAt == null && i.taskId === item.taskId)
+      .map((i) => i.id);
+    if (!ids.includes(item.id)) ids.push(item.id);
+    const readAt = Date.now();
+    qc.setQueryData<InboxPage>(
+      awaitingKey,
+      (d) => d && { ...d, items: d.items.map((i) => (ids.includes(i.id) ? { ...i, readAt } : i)) },
+    );
+    mark.mutate({ ids }, { onSettled: () => void qc.invalidateQueries({ queryKey: awaitingKey }) });
+  };
 }
