@@ -16,6 +16,8 @@ ALL_TABLES = [
     "audit_log",
     "automation_rules",
     "automation_runs",
+    "automation_schedule_fired",
+    "automation_schedule_state",
     "changes",
     "eng_github_links",
     "eng_statuses",

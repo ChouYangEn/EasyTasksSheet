@@ -212,3 +212,21 @@ fable 三方審查與修正：
 驗收數字（實測）：`npm run check` 全過（lint、typecheck、vitest 533 / 46 檔、pytest 873、build）；`E2E_PORT=4015 npx playwright test` 110/110（retries 0、無 skip；設 `SHOTS_DIR` 可輸出通知與串聯頁、個人設定通知卡片的 1440 / 768 截圖）。
 
 已知限制 / 待決策：152 本機的對外 SMTP / HTTPS 尚未實測（上線前跑 `Test-NetConnection smtp.gmail.com -Port 587`，DEPLOY-152.md 有步驟）；各家聊天工具只以通用 JSON 與本機接收端驗證，真實 Discord / Slack / Teams / Google Chat 未實測；Telegram、ntfy、關注者、退訂連結屬第二期。
+
+## 自動化：到期 / 逾期觸發＋全域規則開放給成員（2026-12-02，分支 `claude/automation-due`）
+
+使用者決定：(1) 「到期日 / 逾期」觸發現在就做；(2) 全域規則開放給一般成員，「先簡單就好」。規格見 [docs/design/automations.md](docs/design/automations.md) §13、§10。
+
+做了什麼：
+1. **三種日期觸發**：「到期日前 N 天（未完成）」（N = 0–60，0 = 到期當天）、「已逾期（過了到期日仍未完成）」、「開始日到了（未完成）」；全域與單一任務規則都能用，條件與五種動作照舊。句子讀成「當任務到期前 1 天且未完成，就寄 Email 通知負責人」。留言範本多一個 `{due}`。
+2. **每日排程＋補跑**：每天 `AUTOMATION_SCAN_TIME`（預設 08:00，站台時區 Asia/Taipei）檢查一次；服務停機錯過時，啟動後第一輪立刻補跑（以「最後一次排定掃描的日期」判斷）。管理者可在自動化頁按「立即檢查」，server 上也可 `python -m server.cli automation-scan [--at …]`。
+3. **去重**：同一條規則 × 同一個任務 × 同一個日期只觸發一次（`automation_schedule_fired`）；到期日改了就能再觸發；已完成 / 已刪除的任務不觸發；條件不符不記去重；動作失敗也算觸發過（不每天重試）。
+4. **共用背景迴圈**：新增 `server/app/background.py`，通知發送與日期觸發是同一個 lifespan 迴圈的兩個工作（通知原本的 `run_forever` 併入，不各做一套）。掃描以鎖序列化、分批 transaction、每筆在 transaction 內重新確認，不長時間占住資料庫鎖。
+5. **全域規則開放給成員**：`automations.manage` 預設改為全員（能建立全域規則、改 / 停用 / 刪除自己建立的）；新 capability `automations.manage_all`（預設管理者以上）管理別人建立的規則與「立即檢查」。自動化頁每條全域規則顯示建立者，別人的規則沒有編輯 / 停用按鈕，API 回 403「只能修改或刪除自己建立的全域規則」。root 仍可在權限設定調整。沒有審核流程。
+6. migration `0023_automation_schedule`（`automation_schedule_fired`、`automation_schedule_state`）；新環境變數 `AUTOMATION_SCHEDULE_ENABLED`、`AUTOMATION_SCAN_TIME`、`AUTOMATION_TEST_CLOCK`（僅 E2E，允許「立即檢查」指定假的現在時間；正式環境帶 `at` 回 400）。沒有新增套件。
+
+測試：pytest 新增 `test_automation_schedule.py`（全部以注入的時間驅動，不 sleep）；vitest 補日期觸發句子 / 檢查與編輯權限；E2E 新增 `automation-due.spec.ts`（對話框建立「逾期就留系統訊息」規則 → 測試時鐘觸發掃描 → 討論區出現系統訊息、再掃不重複；成員建立並編輯自己的全域規則、不能改別人的），`automations.spec.ts` 改成「成員看得到新增全域規則」。
+
+驗收數字（實測）：`npm run check` 全過（lint、typecheck、vitest 536 / 46 檔、pytest 895（新增 `test_automation_schedule.py` 17 個）、build）；`E2E_PORT=4012 npx playwright test` 112/112（retries 0、無 skip；新增 `automation-due.spec.ts` 2 個，設 `SHOTS_DIR` 可輸出編輯對話框、自動化頁的 1440 / 768 截圖）。
+
+已知限制 / 待決策：日期觸發一天只檢查一次（不是即時；改了到期日要等下一次檢查或按「立即檢查」）；新建「已逾期」「開始日到了」規則時，目前已符合的任務會在下一次檢查各觸發一次；成員建立的全域規則沒有審核（可用「通知成員」寄給某角色全體，受既有每人每小時 / 全站每日上限保護），若成為問題 root 可在權限設定收回 `automations.manage`；152 上的每日排程尚未實測（需部署後隔天確認「上次檢查」時間）。
