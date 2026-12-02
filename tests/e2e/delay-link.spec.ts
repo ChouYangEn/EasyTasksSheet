@@ -66,9 +66,9 @@ test('依賴：建立 A→B→C、看板標示、延遲鏈、循環被拒、完�
   await loginViaUi(page, E2E_USERS.admin, '/tasks/delay-link');
   const req = page.request;
 
-  // 分頁在甘特圖後面；空狀態（此 spec 之前沒有任何依賴時）
+  // 分頁在甘特圖、月曆後面；空狀態（此 spec 之前沒有任何依賴時）
   const tabs = page.getByRole('navigation', { name: '任務檢視' }).getByRole('link');
-  await expect(tabs).toHaveText(['清單', '看板', '甘特圖', '延遲鏈']);
+  await expect(tabs).toHaveText(['清單', '看板', '甘特圖', '月曆', '延遲鏈']);
   const empty = page.getByText('目前沒有依賴關係');
   if (await empty.isVisible().catch(() => false)) {
     await expect(page.getByText('在任務詳情的「依賴」加入前置任務，就能在這裡看到整條鏈')).toBeVisible();

@@ -189,7 +189,7 @@ test('篩選存在網址並生效、週檢視、子路徑導航', async ({ page 
 
   // 週檢視：18 日那一週
   await page.goto(`/tasks/calendar?q=${stamp}&date=${d(18)}&cal=week`);
-  await expect(page.getByRole('button', { name: '週' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '週', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(bar(page, ids.member)).toBeVisible();
   await expect(page.locator('.tc-week')).toHaveCount(1);
   await page.getByRole('button', { name: '下一週' }).click();
