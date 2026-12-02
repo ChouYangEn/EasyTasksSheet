@@ -12,21 +12,23 @@ import {
   Spinner,
   type SelectOption,
 } from '../../ui/index.ts';
+import { AgendaSection } from './AgendaSection.tsx';
+import { useAgenda } from './api.ts';
 import { ReportDialog } from './ReportDialog.tsx';
-import { readTodoParam, sectionText } from './model.ts';
-import { AssignedSection, PinnedSection } from './TaskSections.tsx';
+import { readTodoParam, sectionText, summaryText, todayHeading } from './model.ts';
+import { AwaitingReplyCard, PinnedCard } from './SideCards.tsx';
 import { TodoSection } from './TodoSection.tsx';
 import './personal.css';
 
 const USER_PARAM = 'user';
 
 /**
- * 個人清單（/me，docs/design/personal.md）：指派給我的任務、我標記的任務、自由待辦。
- * `?user=<id>` 唯讀檢視其他成員的清單；三區各自載入與報錯。
+ * 我的工作（/me，docs/design/ui-b-p2.md；原「個人清單」，docs/design/personal.md）：
+ * 一行摘要 → 任務與個人待辦依時間分組的清單 → 個人待辦卡片；右側「等我回覆」「我標記的」。
+ * `?user=<id>` 唯讀檢視其他成員的工作；各區各自載入與報錯。
  */
 export function PersonalPage() {
   const me = useCurrentUser();
-  const [reportOpen, setReportOpen] = useState(false);
   const [sp, setSp] = useSearchParams();
   const users = useUsers();
   const raw = sp.get(USER_PARAM);
@@ -63,12 +65,6 @@ export function PersonalPage() {
       return next;
     });
 
-  const backLink = (
-    <Link to="/me" className="pl-link">
-      回到我的清單
-    </Link>
-  );
-
   if (notFound) {
     return (
       <div className="pl-page">
@@ -77,7 +73,7 @@ export function PersonalPage() {
           title="找不到這位成員"
           action={
             <Button variant="secondary" onClick={() => switchTo(me.id)}>
-              回到我的清單
+              回到我的工作
             </Button>
           }
         />
@@ -95,17 +91,59 @@ export function PersonalPage() {
     );
   }
 
-  const name = isSelf ? null : (target?.displayName ?? '成員');
+  return (
+    <MyWork
+      key={viewingId}
+      viewingId={viewingId}
+      name={isSelf ? null : (target?.displayName ?? '成員')}
+      inspector={readTodoParam(sp) != null}
+      options={options}
+      onSwitch={switchTo}
+    />
+  );
+}
+
+function MyWork({
+  viewingId,
+  name,
+  inspector,
+  options,
+  onSwitch,
+}: {
+  viewingId: number;
+  /** 檢視其他成員時的名字；null = 自己 */
+  name: string | null;
+  inspector: boolean;
+  options: SelectOption<number>[];
+  onSwitch: (id: number) => void;
+}) {
+  const [reportOpen, setReportOpen] = useState(false);
+  const agenda = useAgenda(viewingId);
+  const isSelf = name == null;
   const t = sectionText(name);
 
   return (
-    <div className="pl-page" data-inspector={readTodoParam(sp) != null || undefined}>
+    <div className="pl-page" data-inspector={inspector || undefined}>
+      {!isSelf && (
+        <Alert
+          tone="info"
+          className="pl-readonly"
+          action={
+            <Link to="/me" className="pl-link">
+              回到我的工作
+            </Link>
+          }
+        >
+          正在檢視 {name} 的工作（唯讀）：看得到內容，不能修改
+        </Alert>
+      )}
       <div className="pl-head">
-        {!isSelf && (
-          <Alert tone="info" className="pl-readonly" action={backLink}>
-            正在檢視 {name} 的清單（唯讀）
-          </Alert>
-        )}
+        <div className="mw-lede">
+          <p className="mw-today">{todayHeading(agenda.today)}</p>
+          <p className="mw-summary" data-testid="mw-summary" aria-live="polite" aria-busy={!agenda.ready}>
+            {agenda.ready ? summaryText(agenda.counts, name) : ' '}
+          </p>
+        </div>
         <div className="pl-head-actions">
           <Button variant="secondary" icon="list" onClick={() => setReportOpen(true)}>
             產生匯報報告
@@ -115,13 +153,13 @@ export function PersonalPage() {
               檢視：
             </span>
             <Select
-              aria-label="檢視成員的清單"
+              aria-label="檢視成員的工作"
               className="pl-switch-select"
               align="end"
               placeholder={name ?? '我自己'}
               options={options}
               value={viewingId}
-              onChange={switchTo}
+              onChange={onSwitch}
             />
           </div>
         </div>
@@ -132,10 +170,22 @@ export function PersonalPage() {
         userId={viewingId}
         memberName={name}
       />
-      <div className="pl-grid" key={viewingId}>
+      <div className="pl-grid">
         <div className="pl-col">
-          <AssignedSection userId={viewingId} text={{ title: t.assigned, empty: t.assignedEmpty }} />
-          <PinnedSection
+          <AgendaSection agenda={agenda} readOnly={!isSelf} text={{ title: t.work, empty: t.workEmpty }} />
+          <TodoSection
+            userId={viewingId}
+            readOnly={!isSelf}
+            text={{
+              title: t.todos,
+              empty: t.todosEmpty,
+              note: isSelf ? '其他成員看得到、不能修改' : '你只能看，不能修改',
+            }}
+          />
+        </div>
+        <div className="pl-col mw-side">
+          {isSelf && <AwaitingReplyCard />}
+          <PinnedCard
             userId={viewingId}
             text={{
               title: t.pinned,
@@ -144,15 +194,6 @@ export function PersonalPage() {
             }}
           />
         </div>
-        <TodoSection
-          userId={viewingId}
-          readOnly={!isSelf}
-          text={{
-            title: t.todos,
-            empty: t.todosEmpty,
-            emptyDesc: isSelf ? '只有你能修改這份清單' : undefined,
-          }}
-        />
       </div>
     </div>
   );
