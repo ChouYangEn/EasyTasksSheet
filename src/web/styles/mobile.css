@@ -490,6 +490,79 @@
       padding: 0 4px;
     }
 
+    /* ── 篩選列：搜尋框＋「篩選」一列；點開才展開其餘條件（shell/FilterBar.tsx） ── */
+    .shell[data-mobile='true'] .filter-bar {
+      /* 這一列的輸入框、下拉、按鈕都用這個高度：點擊區 44px */
+      --control-md: 44px;
+      gap: 8px;
+      padding: 8px 12px;
+    }
+    .shell[data-mobile='true'] .filter-search {
+      flex: 1 1 0;
+      width: auto;
+      min-width: 0;
+    }
+    .shell[data-mobile='true'] .filter-search .ui-input {
+      /* 16px：iOS 對小於 16px 的輸入框會在聚焦時自動放大整個畫面 */
+      font-size: 16px;
+    }
+    .filter-toggle.ui-btn {
+      flex: none;
+      gap: 4px;
+      padding: 0 10px 0 12px;
+    }
+    .filter-toggle[data-active='true'] {
+      background: var(--color-accent-soft);
+      border-color: var(--color-info-border);
+      color: var(--color-accent-text);
+    }
+    .shell[data-mobile='true'] .filter-bar .filter-count {
+      margin-left: 0;
+    }
+    /* 展開的條件自成一列（折行），結果數留在第一列的最右邊 */
+    .shell[data-mobile='true'] .filter-controls:not([hidden]) {
+      order: 1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    /* ── 我的工作、通知頁：常用的小控制項把點擊區補到 44px（外觀不變） ── */
+    /* 頁首的「產生匯報報告」與成員切換 */
+    .shell[data-mobile='true'] .pl-head-actions {
+      --control-md: 44px;
+    }
+    /* 列上的狀態徽章：外觀維持 22px 高，上下用透明的延伸補足 */
+    .shell[data-mobile='true'] .mw-row button.ui-status-badge {
+      position: relative;
+    }
+    .shell[data-mobile='true'] .mw-row button.ui-status-badge::after {
+      content: '';
+      position: absolute;
+      inset: -11px -4px;
+    }
+    .shell[data-mobile='true'] .mw-row .pin-btn {
+      width: 44px;
+      height: 44px;
+    }
+    .shell[data-mobile='true'] .mw-foot .ui-checkbox-label {
+      min-height: 44px;
+    }
+    /* 通知頁：全部 / 未讀、全部標為已讀、通知設定 */
+    .shell[data-mobile='true'] .ib-panel--page {
+      --control-sm: 44px;
+    }
+    .shell[data-mobile='true'] .ib-panel--page .ib-tab {
+      min-height: 40px;
+      padding: 0 14px;
+      font-size: var(--text-sm);
+    }
+    .shell[data-mobile='true'] .ib-panel--page .ib-item {
+      min-height: 56px;
+    }
+
     /* 提示訊息：排在底部分頁列上方、左右留白 */
     .toast-viewport {
       left: 12px;

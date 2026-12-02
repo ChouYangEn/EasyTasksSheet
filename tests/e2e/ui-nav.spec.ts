@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { E2E_USERS, loginViaUi, mainNav, openAdminNav, type E2EUser } from '../helpers/e2e.ts';
+import { E2E_USERS, loginViaUi, mainNav, type E2EUser } from '../helpers/e2e.ts';
 import { useDataHygiene } from '../helpers/hygiene.ts';
+import { bottomNav, bottomTab, moreDrawer, openMore } from '../helpers/mobile.ts';
 
 useDataHygiene();
 
@@ -100,7 +101,7 @@ test('側欄分三組；管理區依角色顯示、預設收起', async ({ brows
   await root.context().close();
 });
 
-test('側欄收成圖示（1100 寬）與手機漢堡選單（390 寬）都能用', async ({ browser }) => {
+test('側欄收成圖示（1100 寬）與手機的底部分頁列＋「更多」選單（390 寬）都能用', async ({ browser }) => {
   // 1100：側欄只剩圖示，管理區是一個圖示，點一下浮出項目
   const mid = await openAs(browser, E2E_USERS.manager, '/me', 1100);
   await expect(mid.locator('.sidebar')).toHaveAttribute('data-collapsed', 'true');
@@ -111,27 +112,27 @@ test('側欄收成圖示（1100 寬）與手機漢堡選單（390 寬）都能�
   await expect(mid).toHaveURL(/\/admin\/audit$/);
   await mid.context().close();
 
-  // 390：側欄藏在漢堡選單裡，打開後分組與項目都在，點一項會換頁並收起選單
+  // 390（第 4 期，docs/design/ui-b-p4.md）：沒有側欄與漢堡選單，改成底部分頁列；
+  // 我的工作、通知、任務在分頁列上，其餘的頁面在「更多」選單裡（同一份導覽清單、同樣依權限顯示），
+  // 點一項會換頁並收起選單。
   // （loginViaUi 以側欄出現判斷登入完成，所以先用桌面寬度登入再縮成手機寬度）
   const phone = await openAs(browser, E2E_USERS.manager, '/me');
   await phone.setViewportSize({ width: 390, height: 800 });
-  await expect(mainNav(phone)).toBeHidden();
-  await phone.getByRole('button', { name: '開啟導覽選單' }).click();
-  await expect(sectionLinks(phone, '我的')).toHaveText(['我的工作', /^通知/]);
-  await expect(sectionLinks(phone, '團隊')).toHaveText([
-    '任務',
-    '清單',
-    '看板',
-    '月曆',
-    '甘特圖',
-    '團隊近況',
-    '回報箱',
-  ]);
-  await openAdminNav(phone);
-  await expect(mainNav(phone).getByRole('link', { name: '成員管理' })).toBeVisible();
-  await mainNav(phone).getByRole('link', { name: '團隊近況' }).click();
+  await expect(mainNav(phone)).toHaveCount(0);
+  await expect(phone.getByRole('button', { name: '開啟導覽選單' })).toHaveCount(0);
+  await expect(bottomNav(phone).getByRole('link')).toHaveText(['我的', '任務', /^通知/]);
+  await expect(bottomTab(phone, '我的')).toHaveAttribute('aria-current', 'page');
+  const more = await openMore(phone);
+  const moreLinks = (name: string) => more.getByRole('group', { name, exact: true }).getByRole('link');
+  await expect(moreLinks('團隊')).toHaveText(['團隊近況', '回報箱']);
+  await expect(moreLinks('工具')).toHaveText(['工程追蹤', '自動化']);
+  // 管理區預設收起，展開後看得到管理者有權限的項目
+  const adminToggle = more.getByRole('button', { name: '管理', exact: true });
+  if ((await adminToggle.getAttribute('aria-expanded')) !== 'true') await adminToggle.click();
+  await expect(more.getByRole('link', { name: '成員管理' })).toBeVisible();
+  await more.getByRole('link', { name: '團隊近況' }).click();
   await expect(phone).toHaveURL(/\/team$/);
-  await expect(mainNav(phone)).toBeHidden();
+  await expect(moreDrawer(phone)).toHaveCount(0);
   await expect(phone.getByRole('navigation', { name: '團隊近況' })).toBeVisible();
   const overflow = await phone.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

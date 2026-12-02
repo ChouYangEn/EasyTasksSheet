@@ -1,12 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors, E2E_USERS, loginViaUi } from '../helpers/e2e.ts';
 import { useDataHygiene } from '../helpers/hygiene.ts';
+import { bottomNav, openMore } from '../helpers/mobile.ts';
 
 useDataHygiene();
 
 /*
  * 命令面板（Ctrl+K）與快捷鍵說明（?）：docs/design/ui-b-p6.md。
- * 前五個測試全程只用鍵盤；最後一個測頂欄搜尋鈕（滑鼠）與 390px 寬。
+ * 前五個測試全程只用鍵盤；最後一個測頂欄搜尋鈕（滑鼠）與 390px 寬（手機的入口在底部分頁列「更多」的選單裡）。
  */
 
 const P = `E2E命令 ${Date.now()}`;
@@ -219,7 +220,7 @@ test('? 顯示快捷鍵說明；在輸入框內不觸發；也可從命令面板
   await expect(help).toBeHidden();
 });
 
-test('頂欄搜尋鈕：滑鼠也能開啟；390px 寬可用', async ({ page }) => {
+test('頂欄搜尋鈕：滑鼠也能開啟；390px 寬從「更多」選單開啟', async ({ page }) => {
   await loginViaUi(page, E2E_USERS.member, '/tasks/list');
   const task = await createTask(page, { title: `${P} 手機搜尋` });
   const button = page.getByRole('button', { name: '搜尋或跳到…' });
@@ -233,11 +234,12 @@ test('頂欄搜尋鈕：滑鼠也能開啟；390px 寬可用', async ({ page }) 
   await page.keyboard.press('Escape');
   await expect(button).toBeFocused();
 
-  // 手機寬：縮成圖示按鈕，面板不超出畫面，點結果開啟任務
+  // 手機寬（docs/design/ui-b-p4.md）：頂欄只留標題、鈴鐺、頭像，搜尋在「更多」選單最上面；
+  // 面板不超出畫面，點結果開啟任務
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(button).toBeVisible();
-  await expect(button.locator('.header-search-text')).toBeHidden();
-  await button.click();
+  await expect(bottomNav(page)).toBeVisible();
+  await expect(button).toHaveCount(0);
+  await (await openMore(page)).getByRole('button', { name: /搜尋/ }).click();
   await expect(palette(page)).toBeVisible();
   const box = await palette(page).boundingBox();
   expect(box).not.toBeNull();

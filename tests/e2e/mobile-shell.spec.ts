@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { collectErrors, E2E_USERS, loginViaUi, mainNav } from '../helpers/e2e.ts';
 import { useDataHygiene } from '../helpers/hygiene.ts';
 import {
@@ -90,26 +90,170 @@ async function meId(req: APIRequestContext): Promise<number> {
 
 /** 畫面上 (x, y) 這一點是不是任務詳情（全螢幕時頂欄與底部分頁列都被它蓋住） */
 const coveredByDrawer = (page: Page, x: number, y: number) =>
-  page.evaluate(
-    ([px, py]) => !!document.elementFromPoint(px!, py!)?.closest('aside.task-drawer'),
-    [x, y] as const,
-  );
+  page.evaluate(([px, py]) => !!document.elementFromPoint(px!, py!)?.closest('aside.task-drawer'), [
+    x,
+    y,
+  ] as const);
 
-async function shot(page: Page, name: string) {
-  if (!SHOTS) return;
-  mkdirSync(SHOTS, { recursive: true });
-  // 等進場動畫與提示訊息穩定
-  await page.waitForTimeout(350);
-  await page.screenshot({ path: join(SHOTS, `p4-${name}.png`) });
+/** 截圖用的示範專案（結束時封存，不影響後面的 spec） */
+const demoProjectIds: number[] = [];
+
+/**
+ * 設計文件截圖（docs/design/ui-b/p4-*.png）：放幾筆看得懂的示範資料，截 390 與 1280 兩種寬度。
+ * 只在設定 MOBILE_SHOTS 時執行，而且排在這個 spec 的最前面（資料庫裡還沒有其他測試建立的任務）。
+ * 示範任務截完就刪掉，示範專案在 afterAll 封存。
+ */
+async function designShots(browser: Browser, playwright: PlaywrightApi, baseURL: string) {
+  const dir = SHOTS!;
+  mkdirSync(dir, { recursive: true });
+  const admin = await apiAs(playwright, baseURL, E2E_USERS.admin);
+  const users = (await (await admin.get('/api/users')).json()) as { id: number; username: string }[];
+  const uid = (name: string) => users.find((u) => u.username === name)!.id;
+  const member = uid(E2E_USERS.member.username);
+  const statuses = await statusesOf(admin);
+  const doing = statuses.find((s) => s.name === '進行中')!.id;
+  const projects: Record<string, number> = {};
+  for (const [name, color] of [
+    ['感測資料平台', 'teal'],
+    ['國科會期末報告', 'purple'],
+    ['實驗室日常', 'orange'],
+  ] as const) {
+    const res = await admin.post('/api/projects', { data: { name, color } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    projects[name] = ((await res.json()) as { id: number }).id;
+    demoProjectIds.push(projects[name]);
+  }
+  const taskIds: number[] = [];
+  const mk = async (title: string, project: string, extra: Record<string, unknown> = {}) => {
+    const t = await createTask(admin, { title, projectId: projects[project], assigneeId: member, ...extra });
+    taskIds.push(t.id);
+    return t;
+  };
+  await mk('專利申請資料補件', '國科會期末報告', { dueDate: day(-1) });
+  const sensor = await mk('溫濕度感測器校正', '感測資料平台', { dueDate: day(0), statusId: doing });
+  await mk('第二章：研究方法', '國科會期末報告', { dueDate: day(1), statusId: doing });
+  await mk('訓練 6D 姿態估測模型 v1，並整理比較表', '感測資料平台', { dueDate: day(3) });
+  await mk('夾爪治具 3D 列印與組裝', '感測資料平台', {
+    dueDate: day(-3),
+    statusId: doing,
+    assigneeId: uid(E2E_USERS.peer.username),
+  });
+  await mk('訂購標籤機色帶', '實驗室日常');
+  await mk('跟廠商確認夾爪交期', '感測資料平台', { assigneeId: null });
+  await mk('經費核銷明細', '國科會期末報告', { assigneeId: uid(E2E_USERS.manager.username) });
+  expect(
+    (
+      await admin.post(`/api/tasks/${sensor.id}/comments`, {
+        data: { body: '校正用的標準品已經到了，放在乾燥箱第二層。' },
+      })
+    ).ok(),
+  ).toBeTruthy();
+
+  const snap = async (page: Page, name: string) => {
+    // 等進場動畫、字型與提示訊息穩定
+    await page.waitForTimeout(450);
+    await page.screenshot({ path: join(dir, `p4-${name}.png`) });
+  };
+
+  // ── 390 寬（一般成員） ──
+  const phoneCtx = await browser.newContext({ viewport: PHONE });
+  const phone = await phoneCtx.newPage();
+  await loginMobile(phone, E2E_USERS.member, '/me');
+  const todo = await phone.request.post('/api/personal', {
+    data: { title: '回覆廠商關於相機交期的 email', dueDate: day(0) },
+  });
+  expect(todo.ok()).toBeTruthy();
+  await phone.reload();
+  await expect(phone.getByRole('button', { name: '開啟任務：溫濕度感測器校正' })).toBeVisible();
+  await snap(phone, 'mywork-390');
+
+  await bottomTab(phone, '任務').click();
+  await expect(phone.getByTestId('list-cards')).toBeVisible();
+  await snap(phone, 'list-390');
+
+  await phone.getByRole('button', { name: '開啟任務：溫濕度感測器校正' }).click();
+  await expect(
+    mobileDrawer(phone)
+      .locator('section.disc')
+      .getByText(/標準品/),
+  ).toBeVisible();
+  await snap(phone, 'detail-390');
+  await phone.getByTestId('drawer-back').click();
+  await expect(mobileDrawer(phone)).toHaveCount(0);
+
+  const input = await openAddSheet(phone);
+  await input.fill('明天 交週報');
+  await expect(addSheet(phone).getByRole('group', { name: '會建立的任務' })).toContainText(/到期明天/);
+  await snap(phone, 'add-390');
+  await phone.keyboard.press('Escape');
+
+  await phone.getByTestId('filter-toggle').click();
+  await snap(phone, 'filter-390');
+  await phone.getByTestId('filter-toggle').click();
+
+  await phone.goto('/tasks/calendar');
+  await expect(phone.getByTestId('tc-remind')).toBeVisible();
+  await snap(phone, 'calendar-390');
+  await phone.getByTestId('tc-remind').click();
+  await snap(phone, 'calendar-open-390');
+
+  await phone.goto('/tasks/gantt');
+  await phone.getByTestId('view-tabs-more').click();
+  await expect(phone.getByTestId('gantt-delay-link')).toBeVisible();
+  await snap(phone, 'viewtabs-more-390');
+  await phoneCtx.close();
+
+  // 「更多」選單：用超級管理員，管理區展開
+  const adminCtx = await browser.newContext({ viewport: PHONE });
+  const adminPhone = await adminCtx.newPage();
+  await loginMobile(adminPhone, E2E_USERS.admin, '/me');
+  await (await openMore(adminPhone)).getByRole('button', { name: '管理', exact: true }).click();
+  await snap(adminPhone, 'more-390');
+  await adminCtx.close();
+
+  // ── 1280 寬對照（同一位成員、同一批資料） ──
+  const deskCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const desk = await deskCtx.newPage();
+  await loginViaUi(desk, E2E_USERS.member, '/me');
+  await expect(desk.getByRole('button', { name: '開啟任務：溫濕度感測器校正' })).toBeVisible();
+  await snap(desk, 'mywork-1280');
+  await desk.goto('/tasks/list');
+  await expect(desk.getByRole('grid')).toBeVisible();
+  await snap(desk, 'list-1280');
+  await desk.goto(`/tasks/list?task=${sensor.id}`);
+  await expect(desk.locator('section.disc').getByText(/標準品/)).toBeVisible();
+  await snap(desk, 'detail-1280');
+  await desk.goto('/tasks/calendar');
+  await expect(desk.getByRole('complementary', { name: '未排程任務' })).toBeVisible();
+  await snap(desk, 'calendar-1280');
+  // 個人待辦是成員自己的，用成員的登入刪掉
+  const todoId = ((await todo.json()) as { id: number }).id;
+  await desk.request.delete(`/api/personal/${todoId}`);
+  await deskCtx.close();
+
+  for (const id of taskIds) await admin.delete(`/api/tasks/${id}`);
+  await admin.dispose();
 }
+
+test.afterAll(async ({ playwright }, testInfo) => {
+  if (!demoProjectIds.length) return;
+  const admin = await apiAs(playwright, String(testInfo.project.use.baseURL), E2E_USERS.admin);
+  for (const id of demoProjectIds) await admin.patch(`/api/projects/${id}`, { data: { isArchived: true } });
+  await admin.dispose();
+});
 
 test.describe('手機 390 × 844', () => {
   test.use({ viewport: PHONE });
 
   test('底部分頁列五格導航正確、有選中態；頂欄只留標題、鈴鐺、頭像；點擊區 44px', async ({
     page,
+    browser,
     playwright,
   }, testInfo) => {
+    if (SHOTS) {
+      test.setTimeout(180_000);
+      await designShots(browser, playwright, String(testInfo.project.use.baseURL));
+    }
     const errors = collectErrors(page);
     await loginMobile(page, E2E_USERS.member, '/');
     // 登入後的首頁是我的工作
@@ -248,7 +392,6 @@ test.describe('手機 390 × 844', () => {
       '權限設定',
       '通知與串聯',
     ]);
-    await shot(adminPage, 'more-390');
     await adminDrawer.getByRole('link', { name: '成員管理' }).click();
     await expect(adminPage).toHaveURL(/\/admin\/users$/);
     await expect(moreDrawer(adminPage)).toHaveCount(0);
@@ -287,7 +430,6 @@ test.describe('手機 390 × 844', () => {
     await input.fill(`明天 ${title}`);
     await expect(chips).toContainText(/到期明天/);
     await expect(submit).toBeEnabled();
-    await shot(page, 'add-390');
 
     // Esc 收起，焦點回到「＋」；重開是空的
     await page.keyboard.press('Escape');
@@ -378,7 +520,6 @@ test.describe('手機 390 × 844', () => {
     const statuses = await statusesOf(page.request);
     const row = page.locator(`.mw-row[data-task-id="${task.id}"]`);
     await expect(row).toBeVisible(SYNC);
-    await shot(page, 'mywork-390');
 
     const check = row.getByRole('button', { name: `完成任務：${title}` });
     await expectTouchTarget(check);
@@ -438,7 +579,6 @@ test.describe('手機 390 × 844', () => {
     await expect(card(page, b.id).locator('.lc-due')).toHaveCount(0);
     for (const c of [cardA, card(page, b.id)]) await expectInViewportWidth(c);
     await expectNoHorizontalScroll(page);
-    await shot(page, 'list-390');
 
     // 點完成圈：直接完成（卡片移到完成那一組、圓圈打勾），提示上可以復原
     const check = cardA.getByRole('button', { name: `完成任務：${a.title}` });
@@ -486,7 +626,6 @@ test.describe('手機 390 × 844', () => {
       await expectTouchTarget(btn);
       await expectInViewportWidth(btn);
     }
-    await shot(page, 'detail-390');
     await seg.getByRole('button', { name: doing.name }).click();
     await expect(seg.getByRole('button', { name: doing.name })).toHaveAttribute('aria-pressed', 'true');
     await expect(seg.getByRole('button', { name: todo.name })).toHaveAttribute('aria-pressed', 'false');
@@ -572,13 +711,62 @@ test.describe('手機 390 × 844', () => {
     const entry = page.getByTestId('gantt-delay-link');
     await expectInViewportWidth(entry);
     await expectTouchTarget(entry);
-    await shot(page, 'viewtabs-more-390');
     await entry.click();
     await expect(page).toHaveURL(/\/tasks\/delay-link\?/);
     await expect(page).toHaveURL(/[?&]q=/);
     await expect(panel).toBeHidden();
     // 延遲鏈頁：頁籤多一段「› 延遲鏈」，⋯ 仍然在畫面內
     await expectInViewportWidth(more);
+    await expectNoHorizontalScroll(page);
+  });
+
+  test('篩選列收成一列：搜尋框＋「篩選」；點開才展開，已套用條件時預設展開並標示項數', async ({ page }) => {
+    await loginMobile(page, E2E_USERS.member, '/me');
+    const me = await meId(page.request);
+    await page.goto(`/tasks/list?q=${encodeURIComponent(`${P} 卡片`)}`);
+    await expect(page.getByTestId('list-cards')).toBeVisible();
+    const bar = page.getByRole('search', { name: '篩選任務' });
+    const toggle = page.getByTestId('filter-toggle');
+    const search = bar.getByRole('textbox', { name: '搜尋任務' });
+    // 只有搜尋條件：下拉收著，搜尋框、篩選鈕、結果數在同一列
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toHaveAccessibleName('篩選');
+    await expect(bar.getByRole('button', { name: /^負責人/ })).toBeHidden();
+    await expect(bar).toContainText('共 2 筆');
+    await expectTouchTarget(toggle);
+    await expectTouchTarget(search);
+    const sBox = await settledBox(search);
+    const tBox = await settledBox(toggle);
+    expect(Math.abs(sBox.y - tBox.y)).toBeLessThan(2);
+    const barHeight = (await settledBox(bar)).height;
+    expect(barHeight).toBeLessThanOrEqual(64);
+
+    // 點開：四個條件都在、都在畫面內、點擊區 44px
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    for (const name of [/^專案/, /^負責人/, /^狀態/, '只看']) {
+      const control = bar.getByRole('button', { name });
+      await expectInViewportWidth(control);
+      await expectTouchTarget(control);
+    }
+    // 選「負責人 = 自己」：卡片剩一張，按鈕標示套用了 1 項；收起後仍然看得出來
+    await bar.getByRole('button', { name: /^負責人/ }).click();
+    await page.getByRole('option', { name: E2E_USERS.member.displayName }).click();
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(new RegExp(`assignee=${me}`));
+    await expect(page.locator('.lc-card')).toHaveCount(1);
+    await expect(toggle).toHaveAccessibleName('篩選（已套用 1 項）');
+    await toggle.click();
+    await expect(bar.getByRole('button', { name: /^負責人/ })).toBeHidden();
+    await expect(toggle).toHaveText(/篩選 1/);
+    // 帶著條件重新整理：預設展開
+    await page.reload();
+    await expect(page.getByTestId('filter-toggle')).toHaveAttribute('aria-expanded', 'true');
+    await expect(bar.getByRole('button', { name: /^負責人/ })).toBeVisible();
+    // 清除篩選
+    await bar.getByRole('button', { name: '清除篩選' }).click();
+    await expect(page).not.toHaveURL(/assignee=|[?&]q=/);
+    await expect(page.getByTestId('filter-toggle')).toHaveAccessibleName('篩選');
     await expectNoHorizontalScroll(page);
   });
 
@@ -604,7 +792,6 @@ test.describe('手機 390 × 844', () => {
     expect(rBox.y + rBox.height).toBeLessThanOrEqual(cBox.y);
     // 手機沒有桌面版的側欄與「未排程」按鈕
     await expect(page.locator('aside.tc-side')).toHaveCount(0);
-    await shot(page, 'calendar-390');
 
     // 點開：清單與「排入日期」按鈕
     await expect(remind).toHaveAttribute('aria-expanded', 'false');
@@ -618,7 +805,6 @@ test.describe('手機 390 × 844', () => {
     await expect(schedule).toHaveText('排入日期');
     await expectTouchTarget(schedule);
     await expectInViewportWidth(schedule);
-    await shot(page, 'calendar-open-390');
 
     // 排入日期：預填今天，按儲存
     await schedule.click();
@@ -693,6 +879,94 @@ test.describe('手機 390 × 844', () => {
   });
 });
 
+test.describe('手機：螢幕鍵盤彈出', () => {
+  test.use({ viewport: PHONE });
+
+  test('模擬鍵盤（visual viewport 變矮）：分頁列收起，新增面板與詳情的輸入框墊到鍵盤上方', async ({
+    page,
+  }) => {
+    const KEYBOARD = 336;
+    // headless 瀏覽器沒有螢幕鍵盤：換掉 visualViewport，用 __setKeyboard(px) 模擬「看得到的範圍變矮」
+    await page.addInitScript(() => {
+      let covered = 0;
+      const fake = new EventTarget();
+      Object.defineProperties(fake, {
+        height: { get: () => window.innerHeight - covered },
+        width: { get: () => window.innerWidth },
+        offsetTop: { get: () => 0 },
+        offsetLeft: { get: () => 0 },
+        pageTop: { get: () => 0 },
+        pageLeft: { get: () => 0 },
+        scale: { get: () => 1 },
+      });
+      Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => fake });
+      (window as unknown as { __setKeyboard: (px: number) => void }).__setKeyboard = (px) => {
+        covered = px;
+        fake.dispatchEvent(new Event('resize'));
+      };
+    });
+    const setKeyboard = (px: number) =>
+      page.evaluate(
+        (v) => (window as unknown as { __setKeyboard: (px: number) => void }).__setKeyboard(v),
+        px,
+      );
+    const visibleBottom = PHONE.height - KEYBOARD;
+
+    await loginMobile(page, E2E_USERS.member, '/me');
+    const t = await createTask(page.request, { title: `${P} 鍵盤` });
+    expect(
+      (await page.request.post(`/api/tasks/${t.id}/comments`, { data: { body: '鍵盤測試的留言' } })).ok(),
+    ).toBe(true);
+    const html = page.locator('html');
+    await expect(html).not.toHaveAttribute('data-kb', 'open');
+    await expect(bottomNav(page)).toBeVisible();
+
+    // 新增面板：鍵盤彈出後面板底部貼在鍵盤上緣，輸入框與建立鈕都在看得到的範圍內
+    const input = await openAddSheet(page);
+    await setKeyboard(KEYBOARD);
+    await expect(html).toHaveAttribute('data-kb', 'open');
+    const sheetBox = await settledBox(addSheet(page));
+    expect(Math.round(sheetBox.y + sheetBox.height)).toBe(visibleBottom);
+    for (const el of [input, addSheet(page).getByRole('button', { name: '建立', exact: true })]) {
+      const box = await settledBox(el);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(visibleBottom);
+    }
+    // 分頁列收起，不佔鍵盤上方的空間
+    await expect(bottomNav(page)).toBeHidden();
+    // 鍵盤收起：一切復原
+    await page.keyboard.press('Escape');
+    await setKeyboard(0);
+    await expect(html).not.toHaveAttribute('data-kb', 'open');
+    await expect(bottomNav(page)).toBeVisible();
+
+    // 全螢幕詳情：在討論區打字時，輸入框在鍵盤上方
+    await page.goto(`/tasks/list?q=${encodeURIComponent(t.title)}&task=${t.id}`);
+    const drawer = mobileDrawer(page);
+    const composer = drawer.locator('section.disc').getByRole('combobox', { name: '討論區訊息' });
+    await composer.click();
+    await setKeyboard(KEYBOARD);
+    await expect(html).toHaveAttribute('data-kb', 'open');
+    const drawerBox = await settledBox(drawer);
+    expect(Math.round(drawerBox.y + drawerBox.height)).toBe(visibleBottom);
+    const cBox = await settledBox(composer);
+    expect(cBox.y).toBeGreaterThanOrEqual(0);
+    expect(cBox.y + cBox.height).toBeLessThanOrEqual(visibleBottom);
+    await setKeyboard(0);
+    await page.getByTestId('drawer-back').click();
+    await expect(mobileDrawer(page)).toHaveCount(0);
+
+    // 頁面上的輸入框（篩選列的搜尋）：內容區的底部讓出鍵盤的高度，提示訊息也移到鍵盤上方
+    await page.getByRole('textbox', { name: '搜尋任務' }).click();
+    await setKeyboard(KEYBOARD);
+    await expect(bottomNav(page)).toBeHidden();
+    const mainBox = await settledBox(page.locator('main#main'));
+    expect(Math.round(mainBox.y + mainBox.height)).toBe(visibleBottom);
+    await setKeyboard(0);
+    await expect(bottomNav(page)).toBeVisible();
+  });
+});
+
 test('桌面版（1280 寬）沒有變：側欄、頂欄快速新增、清單表格、右側抽屜、月曆的未排程側欄', async ({
   page,
 }) => {
@@ -715,7 +989,6 @@ test('桌面版（1280 寬）沒有變：側欄、頂欄快速新增、清單表
   await expect(header.getByRole('button', { name: '搜尋或跳到…' })).toBeVisible();
   await expect(header.getByRole('textbox', { name: '快速新增任務' })).toBeVisible();
   await expect(header.getByRole('group', { name: '復原與重做' }).getByRole('button')).toHaveCount(2);
-  await shot(page, 'mywork-1280');
 
   // 清單是表格，不是卡片；頁籤列右側的控制項直接排開，沒有「⋯」
   await page.goto(`/tasks/list?q=${encodeURIComponent(Q)}`);
@@ -745,17 +1018,14 @@ test('桌面版（1280 寬）沒有變：側欄、頂欄快速新增、清單表
   const discHeight = (await disc.boundingBox())!.height;
   expect(discHeight).toBeLessThan(336 - 80);
   expect(discHeight).toBeGreaterThan(120);
-  await shot(page, 'detail-1280');
   await drawer.getByRole('button', { name: '關閉任務詳情' }).click();
   await expect(drawer).toHaveCount(0);
-  await shot(page, 'list-1280');
 
   // 月曆：未排程是右側欄、預設展開；沒有手機的提醒條
   await page.goto(`/tasks/calendar?q=${encodeURIComponent(Q)}`);
   await expect(page.getByRole('complementary', { name: '未排程任務' })).toBeVisible();
   await expect(page.getByTestId(`tc-unscheduled-${t.id}`)).toBeVisible();
   await expect(page.getByTestId('tc-remind')).toHaveCount(0);
-  await shot(page, 'calendar-1280');
 
   // 768 寬（平板）仍是桌面外殼：收合的側欄，沒有底部分頁列
   await page.setViewportSize({ width: 768, height: 900 });

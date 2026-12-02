@@ -565,6 +565,13 @@
     width: 240px;
     flex: none;
   }
+  /* 專案 / 負責人 / 狀態 / 只看 / 清除：桌面版這一層不參與版面，控制項仍是 .filter-bar 的 flex 項目 */
+  .filter-controls {
+    display: contents;
+  }
+  .filter-controls[hidden] {
+    display: none;
+  }
   .filter-count {
     margin-left: auto;
     font-size: var(--text-xs);
