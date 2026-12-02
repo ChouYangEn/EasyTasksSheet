@@ -39,6 +39,7 @@ from ..errors import HttpError, bad_request, forbidden, not_found
 from ..github import GitHubClient, GitHubClientProtocol, GitHubError, normalize_repo, parse_issue_url
 from ..permissions import can, require
 from ..validate import parse_id, present, read_json
+from .. import worktree_path as wpath
 from .. import worktree_scan as ws
 from ..schemas import SQL_INT_MAX, UID_PATTERN, DbId, SqlInt
 from ..timeutil import DAY_MS
@@ -101,6 +102,10 @@ class RecordUpdateInput(_Input):
     note: _text(2000) = None  # type: ignore[valid-type]
     repo: _text(100) = None  # type: ignore[valid-type]
     headSha: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{7,64}$")] | None = None
+    #: 手動指定所屬專案（null = 不屬於任何專案）；與 projectAuto 互斥
+    projectId: DbId | None = None
+    #: true = 改回自動對應（依 repo 名稱 / GitHub 連動）
+    projectAuto: bool | None = None
 
 
 MachineId = Annotated[str, StringConstraints(pattern=UID_PATTERN)]
@@ -174,6 +179,11 @@ def _record(r: sqlite3.Row) -> dict[str, Any]:
         "source": r["source"],
         "repo": r["repo"],
         "headSha": r["head_sha"],
+        #: 路徑可能有亂碼（含 U+FFFD / `?`，或 cp950 / cp1252 誤解碼）；重新掃描 / 回報可用正確路徑覆蓋
+        "pathSuspect": wpath.is_garbled(r["path"]),
+        #: 手動指定的專案（projectSet = false 時為自動對應，見 GET /worktrees 的 projectId）
+        "projectId": r["project_id"] if r["project_set"] else None,
+        "projectSet": bool(r["project_set"]),
         "deletedAt": r["deleted_at"],
         "deletedBy": r["deleted_by"],
         "createdBy": r["created_by"],
@@ -643,6 +653,20 @@ _RECORD_COLUMNS = {
     "machineId": "machine_id",
     "source": "source",
 }
+
+
+def _project_fields(conn: sqlite3.Connection, fields: dict[str, Any]) -> dict[str, Any]:
+    """projectId / projectAuto → 資料表欄位（project_id、project_set）；指定的專案必須存在"""
+    auto = fields.pop("projectAuto", None)
+    if auto:
+        fields.pop("projectId", None)
+        return {"project_id": None, "project_set": 0}
+    if "projectId" not in fields:
+        return {}
+    pid = fields.pop("projectId")
+    if pid is not None and not conn.execute("SELECT 1 FROM projects WHERE id = ?", (pid,)).fetchone():
+        raise bad_request("專案不存在")
+    return {"project_id": pid, "project_set": 1}
 _RECORD_NOT_FOUND = "此紀錄不存在或已被刪除"
 
 
@@ -673,14 +697,16 @@ async def create_record(request: Request):
     with ctx.db.tx() as conn:
         _check_user(conn, fields.get("ownerId"), "負責人")
         _check_record(conn, fields["machine"], fields["path"], fields.get("machineId"))
+        project = _project_fields(conn, fields)
         if "status" in fields:
             check_value(conn, "worktree", fields["status"])
         else:
             fields["status"] = default_key(conn, "worktree")
-        cols = [_RECORD_COLUMNS[k] for k in fields] + ["created_by", "updated_by", "created_at", "updated_at"]
+        values = {_RECORD_COLUMNS[k]: v for k, v in fields.items()} | project
+        cols = [*values, "created_by", "updated_by", "created_at", "updated_at"]
         cur = conn.execute(
             f"INSERT INTO worktree_records ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
-            (*fields.values(), uid, uid, t, t),
+            (*values.values(), uid, uid, t, t),
         )
         rid = int(cur.lastrowid)  # type: ignore[arg-type]
         record_change(conn, "worktree_plan", rid, "create", uid, t)
@@ -709,7 +735,8 @@ async def update_record(request: Request, id: str):
         )
         if "status" in fields:
             check_value(conn, "worktree", fields["status"], current["status"])
-        sets = {_RECORD_COLUMNS[k]: v for k, v in fields.items()}
+        project = _project_fields(conn, fields)
+        sets = {_RECORD_COLUMNS[k]: v for k, v in fields.items()} | project
         sets.update(updated_by=uid, updated_at=t)
         conn.execute(
             f"UPDATE worktree_records SET {', '.join(f'{c} = ?' for c in sets)} WHERE id = ?", (*sets.values(), rid)
@@ -803,6 +830,52 @@ def _move_key(branch: str | None, head: str | None) -> tuple[str, str] | None:
     return (branch or "", head) if head else None
 
 
+def find_garbled_record(
+    recs: list[Any], path: str, branch: str | None, used: set[int], taken: set[str]
+) -> Any | None:
+    """路徑有亂碼的紀錄 ↔ 正確路徑（呼叫端已限定同一台電腦）：紀錄路徑可能有亂碼、去掉亂碼段後對得上、分支相容；
+    只有唯一一筆符合時才採用（避免誤蓋）。taken：這次掃描 / 回報 / 貼上中有出現的路徑（那些紀錄不是亂碼的對象）"""
+    hits = [
+        r
+        for r in recs
+        if r["id"] not in used
+        and path_key(r["path"]) not in taken
+        and wpath.branch_compatible(r["branch"], branch)
+        and wpath.garbled_matches(r["path"], path)
+    ]
+    return hits[0] if len(hits) == 1 else None
+
+
+def repair_garbled_records(
+    conn: sqlite3.Connection, machine_id: str | None, machine: str, worktrees: list[dict[str, Any]], t: int
+) -> int:
+    """回報採用後：以回報中的正確路徑覆蓋這台電腦上「路徑有亂碼」的紀錄（只改路徑，其餘不動；不刪除任何紀錄）"""
+    recs = [
+        r
+        for r in conn.execute("SELECT * FROM worktree_records WHERE deleted_at IS NULL").fetchall()
+        if _same_machine(r, machine, machine_id)
+    ]
+    if not any(wpath.is_garbled(r["path"]) for r in recs):
+        return 0
+    registered = {path_key(r["path"]) for r in recs}
+    reported = {path_key(w["path"]) for w in worktrees}
+    used: set[int] = set()
+    fixed = 0
+    for w in worktrees:
+        if path_key(w["path"]) in registered or wpath.is_garbled(w["path"]):
+            continue
+        rec = find_garbled_record(recs, w["path"], w.get("branch"), used, reported)
+        if rec is None:
+            continue
+        used.add(rec["id"])
+        conn.execute(
+            "UPDATE worktree_records SET path = ?, updated_at = ? WHERE id = ?", (w["path"][:500], t, rec["id"])
+        )
+        record_change(conn, "worktree_plan", rec["id"], "update", None, t)
+        fixed += 1
+    return fixed
+
+
 def build_overview(
     records: list[dict[str, Any]],
     reports: list[dict[str, Any]],
@@ -883,7 +956,7 @@ def build_overview(
             rep["movedFrom"] = None
 
     for rec, g in rec_groups:
-        out = {**rec, "hint": None, "lastSeenAt": None, "moveTo": None}
+        out = {**rec, "hint": None, "lastSeenAt": None, "moveTo": None, "garbledFix": False}
         g["records"].append(out)
         if g["reportedAt"] is None or rec["status"] in done_keys:
             continue
@@ -895,19 +968,17 @@ def build_overview(
         if seen is not None:
             out["lastSeenAt"] = seen["reportedAt"]
         mk = _move_key(seen["branch"], seen["headSha"]) if seen else _move_key(rec.get("branch"), rec.get("headSha"))
-        if mk is None:
-            continue
-        cand = next(
-            (
+        free = [r for r in g["reports"] if r["missingSince"] is None and not r["registered"] and r["movedFrom"] is None]
+        cand = next((r for r in free if _move_key(r["branch"], r["headSha"]) == mk), None) if mk else None
+        if cand is None and wpath.is_garbled(rec["path"]):
+            # 紀錄路徑有亂碼：回報中有對得上的正確路徑 → 一樣提示「更新路徑」
+            hits = [
                 r
-                for r in g["reports"]
-                if r["missingSince"] is None
-                and not r["registered"]
-                and r["movedFrom"] is None
-                and _move_key(r["branch"], r["headSha"]) == mk
-            ),
-            None,
-        )
+                for r in free
+                if wpath.branch_compatible(rec.get("branch"), r["branch"]) and wpath.garbled_matches(rec["path"], r["path"])
+            ]
+            cand = hits[0] if len(hits) == 1 else None
+            out["garbledFix"] = cand is not None
         if cand is not None:
             out["hint"] = "moved"
             out["moveTo"] = {"path": cand["path"], "reportId": cand["id"]}
@@ -917,6 +988,64 @@ def build_overview(
         for g in groups.values():
             g["stale"] = g["reportedAt"] is not None and now - g["reportedAt"] > stale_days * DAY_MS
     return sorted(groups.values(), key=lambda g: (machine_key(g["machine"]), g["key"]))
+
+
+# ── 所屬專案（worktree 紀錄 ↔ 本系統的專案） ──
+
+
+def _name_key(s: str | None) -> str:
+    """名稱比對鍵：不分大小寫，忽略空白、底線、連字號、句點（pyDMS / py-dms / PY_DMS 視為相同）"""
+    return re.sub(r"[\s_.\-]+", "", (s or "").strip().lower())
+
+
+class ProjectResolver:
+    """依 repo 名稱自動對應專案：
+    1. 專案名稱與 repo 名稱相同（_name_key）；
+    2. 工程追蹤「GitHub 連動」設定中，名稱或 GitHub repo（owner/name 的 name）與 repo 相同者 → 該設定的專案名稱 → 專案。
+    名稱對到多個專案時優先未封存者，仍不唯一則不對應（寧可不顯示也不要顯示錯的）。"""
+
+    def __init__(self, projects: list[dict[str, Any]], links: list[dict[str, Any]]):
+        by_key: dict[str, list[dict[str, Any]]] = {}
+        for p in projects:
+            by_key.setdefault(_name_key(p["name"]), []).append(p)
+        self._by_name: dict[str, int] = {}
+        for k, ps in by_key.items():
+            live = [p for p in ps if not p["is_archived"]] or ps
+            if k and len(live) == 1:
+                self._by_name[k] = live[0]["id"]
+        self._by_link: dict[str, int] = {}
+        ambiguous: set[str] = set()
+        for link in links:
+            pid = self._by_name.get(_name_key(link["project"]))
+            if pid is None:
+                continue
+            for k in {_name_key(link["project"]), _name_key(str(link["github_repo"]).split("/")[-1])}:
+                if not k:
+                    continue
+                if k in self._by_link and self._by_link[k] != pid:
+                    ambiguous.add(k)
+                self._by_link[k] = pid
+        for k in ambiguous:
+            del self._by_link[k]
+
+    @classmethod
+    def load(cls, conn: sqlite3.Connection) -> "ProjectResolver":
+        projects = [dict(r) for r in conn.execute("SELECT id, name, is_archived FROM projects").fetchall()]
+        links = [dict(r) for r in conn.execute("SELECT project, github_repo FROM eng_github_links").fetchall()]
+        return cls(projects, links)
+
+    def resolve(self, repo: str | None) -> int | None:
+        k = _name_key(repo)
+        if not k:
+            return None
+        return self._by_name.get(k) or self._by_link.get(k)
+
+    def for_record(self, rec: dict[str, Any]) -> tuple[int | None, bool]:
+        """(專案 id, 是否為自動對應)；手動指定（projectSet）時以指定值為準（None = 不屬於任何專案）"""
+        if rec.get("projectSet"):
+            return rec.get("projectId"), False
+        pid = self.resolve(rec.get("repo"))
+        return pid, pid is not None
 
 
 def _report_token(request: Request) -> str | None:
@@ -960,6 +1089,11 @@ async def worktrees_overview(request: Request):
         sources = [_source(r) for r in conn.execute("SELECT * FROM worktree_report_sources ORDER BY repo").fetchall()]
         done = keys_in_category(conn, "worktree", "done")
         trash = conn.execute("SELECT count(*) FROM worktree_records WHERE deleted_at IS NOT NULL").fetchone()[0]
+        resolver = ProjectResolver.load(conn)
+    for rec in records:
+        rec["projectId"], rec["projectAuto"] = resolver.for_record(rec)
+    for rep in reports:
+        rep["projectId"] = resolver.resolve(rep["repo"])
     stale_days = _stale_days(request)
     roots = _scan_roots(request)
     scan: dict[str, Any] = {"enabled": roots is not None and len(roots) > 0}
@@ -995,12 +1129,25 @@ def apply_snapshot(
 ) -> dict[str, int]:
     """採用一份回報快照：有出現的更新（清除 missing_since），沒出現的只標 missing_since。**不刪除任何列**"""
     rows = {path_key(r["path"]): r for r in _group_reports(conn, machine_id, machine, repo)}
+    incoming = {path_key(w["path"]) for w in worktrees}
     seen: set[str] = set()
     for w in worktrees:
         pk = path_key(w["path"])
         if pk in seen:
             continue
         seen.add(pk)
+        if pk not in rows and not wpath.is_garbled(w["path"]):
+            # 舊快照的路徑有亂碼（例如舊版工具誤解碼）：以這次的正確路徑覆蓋該列，不另外新增
+            old = [
+                (k, r)
+                for k, r in rows.items()
+                if k not in incoming
+                and k not in seen
+                and wpath.branch_compatible(r["branch"], w.get("branch"))
+                and wpath.garbled_matches(r["path"], w["path"])
+            ]
+            if len(old) == 1:
+                rows[pk] = rows.pop(old[0][0])
         values = (
             machine,
             machine_id,
@@ -1073,6 +1220,9 @@ async def report_worktrees(request: Request):
     ctx = get_ctx(request)
     t = ctx.now()
     worktrees = [w.model_dump() for w in data.worktrees]
+    for w in worktrees:  # 舊版回報腳本可能送來 git 的 "..." 八進位跳脫路徑
+        w["path"] = wpath.unquote_c(w["path"])
+    repaired = 0
     with ctx.db.tx() as conn:
         src = conn.execute(
             "SELECT * FROM worktree_report_sources WHERE machine_key = ? AND repo = ?", (key, repo)
@@ -1109,6 +1259,7 @@ async def report_worktrees(request: Request):
             )
         else:
             apply_snapshot(conn, mid, machine, repo, worktrees, t)
+            repaired = repair_garbled_records(conn, mid, machine, worktrees, t)
             conn.execute(
                 "UPDATE worktree_report_sources SET machine = ?, last_report_at = ?, last_applied_at = ?, pending_json = NULL, "
                 "pending_reason = NULL, pending_count = NULL, pending_previous = NULL, pending_at = NULL WHERE id = ?",
@@ -1116,6 +1267,8 @@ async def report_worktrees(request: Request):
             )
         record_change(conn, "repo", 0, "update", None, t)
     body: dict[str, Any] = {"ok": True, "machine": machine, "repo": repo, "count": len(worktrees)}
+    if not reason and repaired:
+        body["repairedPaths"] = repaired
     if mid:
         body["machineId"] = mid
     if reason:
@@ -1141,6 +1294,7 @@ async def accept_pending(request: Request, id: str):
         src = _pending_source(conn, sid)
         worktrees = json.loads(src["pending_json"])
         result = apply_snapshot(conn, src["machine_id"], src["machine"], src["repo"], worktrees, src["pending_at"])
+        result["repairedPaths"] = repair_garbled_records(conn, src["machine_id"], src["machine"], worktrees, t)
         conn.execute(
             "UPDATE worktree_report_sources SET last_applied_at = ?, pending_json = NULL, pending_reason = NULL, "
             "pending_count = NULL, pending_previous = NULL, pending_at = NULL WHERE id = ?",
@@ -1211,7 +1365,7 @@ def plan_scan(
     used: set[int] = set()
     items: list[dict[str, Any]] = []
     for w in result.worktrees:
-        item = {**w.to_dict(), "action": "new", "recordId": None, "recordPath": None}
+        item = {**w.to_dict(), "action": "new", "recordId": None, "recordPath": None, "fixesGarbled": False}
         rec = by_path.get(path_key(w.path))
         if rec is not None:
             item.update(action="existing", recordId=rec["id"], recordPath=rec["path"])
@@ -1228,6 +1382,10 @@ def plan_scan(
                 ),
                 None,
             )
+            if moved is None:
+                moved = find_garbled_record(recs, w.path, w.branch, used, scanned)
+                if moved is not None:
+                    item["fixesGarbled"] = True
             if moved is not None:
                 used.add(moved["id"])
                 item.update(action="moved", recordId=moved["id"], recordPath=moved["path"])

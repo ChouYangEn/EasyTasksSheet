@@ -22,6 +22,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .worktree_path import unquote_c
+
 #: 單次掃描最多處理的 worktree 數
 MAX_WORKTREES = 200
 #: 單一 git 指令的輸出上限（位元組）
@@ -41,6 +43,8 @@ SAFE_CONFIG = (
     "-c", "status.submoduleSummary=false",
     "-c", "submodule.recurse=false",
     "-c", "gc.auto=0",
+    # 路徑一律以原始 UTF-8 輸出（不做八進位跳脫）；輸出以位元組讀取後用 UTF-8 解碼
+    "-c", "core.quotepath=false",
     "--no-optional-locks",
 )  # fmt: skip
 
@@ -203,7 +207,7 @@ def parse_porcelain(text: str) -> list[dict[str, Any]]:
         if key == "worktree":
             if cur:
                 entries.append(cur)
-            cur = {"path": normalize_path(value), "head": None, "branch": None, "bare": False, "prunable": False, "detached": False}
+            cur = {"path": normalize_path(unquote_c(value)), "head": None, "branch": None, "bare": False, "prunable": False, "detached": False}
         elif cur is not None:
             if key == "HEAD":
                 cur["head"] = value or None

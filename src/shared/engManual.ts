@@ -182,6 +182,11 @@ export type WorktreeRecord = {
   source: WorktreeSource;
   repo: string;
   headSha: string | null;
+  /** 路徑可能有亂碼（含 U+FFFD / ?，或中文被以 cp950 誤解碼）；重新掃描 / 回報 / 貼上可用正確路徑覆蓋 */
+  pathSuspect: boolean;
+  /** 所屬專案：projectSet = true 為手動指定（null = 不屬於任何專案）；GET /worktrees 另含自動對應的結果 */
+  projectId: number | null;
+  projectSet: boolean;
   /** 移到回收區的時間（未刪除為 null） */
   deletedAt: number | null;
   deletedBy: number | null;
@@ -204,6 +209,10 @@ export type WorktreeRecordInput = {
   repo?: string;
   headSha?: string | null;
   source?: 'manual' | 'report';
+  /** 手動指定所屬專案（null = 不屬於任何專案） */
+  projectId?: number | null;
+  /** true = 改回依 repo 名稱自動對應 */
+  projectAuto?: boolean;
 };
 
 /** 各電腦以 scripts/report-worktrees.mjs 回報的快照（僅供參考；不見的項目只標 missingSince，不刪除） */
@@ -265,9 +274,13 @@ export type MachineGroup = {
     hint: RecordHint | null;
     lastSeenAt: number | null;
     moveTo: { path: string; reportId: number } | null;
+    /** moveTo 是「亂碼路徑 → 回報中的正確路徑」 */
+    garbledFix: boolean;
+    /** 所屬專案為自動對應（依 repo 名稱 / GitHub 連動）；手動指定或無對應為 false */
+    projectAuto: boolean;
   })[];
-  /** registered = false：回報有、但沒有對應紀錄（未登記）；movedFrom：疑似由哪筆紀錄搬來 */
-  reports: (WorktreeReport & { registered: boolean; movedFrom: number | null })[];
+  /** registered = false：回報有、但沒有對應紀錄（未登記）；movedFrom：疑似由哪筆紀錄搬來；projectId：依 repo 自動對應 */
+  reports: (WorktreeReport & { registered: boolean; movedFrom: number | null; projectId: number | null })[];
 };
 
 /** GET /api/eng/worktrees */
@@ -304,6 +317,8 @@ export type ScanItem = {
   action: ScanAction;
   recordId: number | null;
   recordPath: string | null;
+  /** moved 的原因是「既有紀錄的路徑有亂碼，這是正確路徑」 */
+  fixesGarbled: boolean;
 };
 
 /** POST /api/eng/worktrees/scan（預覽，不寫入） */
@@ -354,6 +369,11 @@ export type PasteItem = {
   recordPath: string | null;
   /** 貼上內容中重複的路徑（只會登記第一筆） */
   duplicate: boolean;
+  /** 路徑編碼：'' 正常；repaired = 已自動還原亂碼（原文 originalPath）；garbled = 可能有亂碼、無法還原 */
+  pathEncoding: '' | 'repaired' | 'garbled';
+  originalPath: string;
+  /** moved 的原因是「既有紀錄的路徑有亂碼，這是正確路徑」 */
+  fixesGarbled: boolean;
 };
 
 export type PasteUnparsed = { lineNo: number; text: string };

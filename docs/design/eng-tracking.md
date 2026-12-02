@@ -51,9 +51,34 @@
 | 用途   | 選填，200 字內                                                             |
 | 狀態   | 可自訂（§10）；內建：使用中／閒置／已合併待清理／損毀／技術債／舊版保留／未知／已遺失／已清理 |
 | 備註   | 選填（編輯對話框）                                                         |
+| 專案   | 所屬專案（本系統的專案）；預設依 repo 名稱自動對應，編輯對話框可手動指定（§16） |
 
 - 同一台電腦（不分大小寫）的同一路徑（斜線方向、Windows 大小寫正規化）只能有一筆，重複時 409「此電腦的這個路徑已有紀錄」。
 - 清單依**電腦**分組（各為一張卡片），標題列顯示「回報於 …」或「尚未回報（僅手動紀錄）」。
+
+### 2.1 中文路徑與亂碼（2026-12-02）
+
+git 輸出的路徑一律是 UTF-8 位元組。問題來源：中文 Windows 的 **PowerShell 5.1** 預設以 cp950（Big5）解讀外部程式的輸出，
+`git worktree list | Set-Clipboard` 會把中文路徑變成亂碼——無法解碼的位元組變成 `?`（或 U+FFFD），**資訊已遺失、無法還原**
+（使用者的實例：`C:/Users/629/Desktop/local?洌???worktrees/pyDMS_ntr`）。另外 git 在 `core.quotepath` 或路徑含特殊字元時會輸出
+C 風格的 `"..."` 與八進位跳脫（`\346\270\254`）。各來源的處理（共用 `server/app/worktree_path.py`）：
+
+| 來源 | 處理 |
+| ---- | ---- |
+| 掃描本機專案（伺服器 / `server.cli scan-worktrees`） | 以位元組讀取 git 輸出再用 UTF-8 解碼（原本即如此），git 一律加 `-c core.quotepath=false`；porcelain 的 `"..."` 會還原。pytest 以真實 git 建立含中文、空白、全形字元的 worktree 驗證。CLI 輸出被導向檔案時，無法編碼的字元以 `?` 顯示、不中斷（只影響畫面，寫入資料庫的路徑正確） |
+| 各電腦回報腳本 `scripts/report-worktrees.mjs` | `execFile` 直接取得 UTF-8（不經主控台字碼頁，在 PowerShell / cmd 執行都正確），加 `-c core.quotepath=false`，並還原 `"..."` 跳脫；伺服器端對回報的路徑也會再還原一次（相容舊版腳本） |
+| 貼上 `git worktree list` | 還原 `"..."` 跳脫；「UTF-8 被當 cp950 / cp1252 解讀但沒有遺失」的亂碼自動還原（標「已還原編碼」）；已遺失者標「路徑可能有亂碼」、預設不勾，對話框顯示改用 UTF-8 的複製方式：`[Console]::OutputEncoding = [Text.Encoding]::UTF8; git worktree list \| Set-Clipboard`，或 Git Bash `git worktree list > /dev/clipboard` |
+| 手動新增 / 編輯 | 路徑含 `?` 或 U+FFFD 時欄位下方提示「路徑可能有亂碼，請重新掃描或手動修正」 |
+
+部署腳本（`deploy/windows/*.bat`、`ensure-node.ps1`）不讀取 worktree 路徑，不參與；批次檔維持純 ASCII。
+
+**以正確路徑覆蓋舊的亂碼紀錄**（不另外新增一筆）：紀錄的 `pathSuspect`（路徑含 U+FFFD / `?`，或是可還原的 cp950 / cp1252 亂碼）為真時，
+比對「同一台電腦、分支相容、去掉亂碼段後對得上」——ASCII 字元必須依序都在，每段亂碼對應到「至少含一個非 ASCII 字元」的片段
+（cp950 解碼時亂碼段會吃掉相鄰的空白或斜線，所以片段可含任何字元）；ASCII 部分至少 6 個字元、只有**唯一**一筆符合時才採用。
+
+- 回報：採用後自動把亂碼紀錄的路徑改成回報中的正確路徑（只改路徑；回應帶 `repairedPaths`）；舊快照中路徑亂碼的那一列也直接改成正確路徑（不另增一列、不標「回報中找不到」）。工作樹頁上，若回報已有正確路徑而紀錄尚未改，紀錄列顯示「回報中的正確路徑 → …」與「更新路徑」按鈕（`garbledFix`）。
+- 掃描 / 貼上：預覽中該項目標「修正亂碼路徑」（`fixesGarbled`，action 為 `moved`，預設勾選），登記時改正既有紀錄的路徑。
+- 頁面：紀錄列在路徑下方顯示「路徑可能有亂碼」標籤（tooltip 說明如何修正），編輯對話框路徑欄下方顯示同樣的提示。
 
 ## 3. 各人電腦回報（集中管理）
 
@@ -75,7 +100,7 @@
 | `GET /issues`                                       | `{ githubEnabled, syncMinutes, links, issues }`（不做網路呼叫）                        |
 | `POST /issues/sync`、`POST /issues/import`、`POST /issues/:id/publish`、`PUT /github-links` | GitHub 連動（見 §6；未設定 token 一律 503）                      |
 | `POST /issues`、`PATCH /issues/:id`、`DELETE …`      | 新增 / 只送改動欄位 / 刪除                                                             |
-| `GET /worktrees`                                    | `{ reportEnabled, staleDays, trashCount, scan, machines: [{ key, machine, machineId, reportedAt, stale, repos(+pending), records(+hint/lastSeenAt/moveTo), reports(+registered/movedFrom) }] }` |
+| `GET /worktrees`                                    | `{ reportEnabled, staleDays, trashCount, scan, machines: [{ key, machine, machineId, reportedAt, stale, repos(+pending), records(+hint/lastSeenAt/moveTo/garbledFix/projectId/projectAuto), reports(+registered/movedFrom/projectId) }] }`；紀錄另含 `pathSuspect`、`projectSet`（§2.1、§16） |
 | `POST /worktree-records`、`PATCH …/:id`、`DELETE …` | 紀錄新增 / 修改 / 移到回收區（軟刪除）                                                 |
 | `GET /worktree-records/trash`、`POST …/:id/restore`、`POST …/trash/purge` | 回收區清單 / 還原 / 永久清空（§13）                              |
 | `POST /worktrees/report`                            | 回報（見 §3、§12）                                                                     |
@@ -88,7 +113,7 @@
 
 `GET /issues` 另回傳 `attachments`（問題 id → 附件清單）、`previews`（問題 id → 預覽）、`attachmentLimits`、`linkPreviewEnabled`。
 
-資料表（`server/migrations/0002_eng_manual.sql`、`0004_eng_github.sql`、`0008_attachments.sql`、`0011_eng_v2.sql`）：`manual_issues`（含 `github_*` 欄位）、`worktree_records`（0011 加 `machine_id`、`source`、`repo`、`head_sha`、`deleted_at`、`deleted_by`）、`worktree_reports`（0011 加 `machine_id`、`missing_since`）、`worktree_report_sources`、`eng_statuses`、`eng_github_links`、`attachments`、`link_previews`。
+資料表（`server/migrations/0002_eng_manual.sql`、`0004_eng_github.sql`、`0008_attachments.sql`、`0011_eng_v2.sql`）：`manual_issues`（含 `github_*` 欄位）、`worktree_records`（0011 加 `machine_id`、`source`、`repo`、`head_sha`、`deleted_at`、`deleted_by`；0024 加 `project_id`、`project_set`）、`worktree_reports`（0011 加 `machine_id`、`missing_since`）、`worktree_report_sources`、`eng_statuses`、`eng_github_links`、`attachments`、`link_previews`。
 即時同步沿用既有實體類型：問題與回報記為 `repo`、紀錄記為 `worktree_plan`（前端皆對應 `['eng']`）。
 型別：`src/shared/engManual.ts`。
 
@@ -197,7 +222,7 @@
 - 回收區中的紀錄不參與比對與重複路徑檢查；狀態的「使用中筆數」仍計入（還原後會用到）。
 ## 14. 貼上 git worktree list 快速登記
 
-- **用途**：不用伺服器掃描、不需資料夾路徑也不需 `WORKTREE_SCAN_ROOTS`——在自己的電腦執行 `git worktree list`（或 `--porcelain`；PowerShell 可 `git worktree list | Set-Clipboard`），整段貼到工作樹分頁「貼上 git worktree list」對話框 → 自動預覽 → 勾選 → 登記。**伺服器只解析文字，不執行任何 git、不讀檔案系統**。權限沿用 `eng.edit`（預設 user 以上），不新增權限、不需 migration（沿用 `worktree_records`，`source = 'paste'`）。
+- **用途**：不用伺服器掃描、不需資料夾路徑也不需 `WORKTREE_SCAN_ROOTS`——在自己的電腦執行 `git worktree list`（或 `--porcelain`；路徑有中文時 PowerShell 5.1 請用 `[Console]::OutputEncoding = [Text.Encoding]::UTF8; git worktree list | Set-Clipboard`，否則中文會變亂碼，見 §2.1），整段貼到工作樹分頁「貼上 git worktree list」對話框 → 自動預覽 → 勾選 → 登記。**伺服器只解析文字，不執行任何 git、不讀檔案系統**。權限沿用 `eng.edit`（預設 user 以上），不新增權限、不需 migration（沿用 `worktree_records`，`source = 'paste'`）。
 - **解析器**（`server/app/worktree_paste.py`，純函式）：
   - 預設格式 `<path> <sha> [<branch>]`／`(detached HEAD)`／`(bare)`，結尾旗標 `locked [原因]`、`prunable [原因]`；`--verbose` 的縮排續行（`locked: …`）；`--porcelain`（`worktree <path>` 區塊，含 `HEAD`、`branch refs/heads/…`、`detached`、`bare`、`locked`、`prunable`，`-z` 的 NUL 視同換行）。
   - 路徑以「路徑 + 空白 + 7–40 位十六進位 sha + 空白 + `[`／`(`」為邊界解析（不用空白切），可含空白、中文、Windows 反斜線 / 正斜線；`(bare)` 無 sha。
@@ -216,3 +241,27 @@
 - **計數**：分頁標籤「工作樹 N」與提示徽章維持全站總數；檢視內另顯示「共 M 筆」（目前範圍、套用電腦篩選後）。回收區只列目前檢視範圍的已刪除紀錄（我自己 = 負責人為我；全部成員 = 全部）；範圍篩選在前端（`GET /worktree-records/trash` 不變）。
 - **負責人預設**：新增紀錄表單的「負責人」預設為目前登入者（可改為其他人或未指派）；未登記回報的「登記」也帶入目前登入者。貼上 `git worktree list`、掃描本機專案的登記對話框新增「負責人」欄（預設自己），`POST /worktrees/paste/apply` 與 `/worktrees/scan/apply` 接受選填 `ownerId`（須為存在且啟用的使用者，否則 400；省略 = 呼叫者），只影響**新增**的紀錄（`worktree_records.owner_id`），既有紀錄的更新不改負責人；`server.cli scan-worktrees` 仍不設定負責人。無需 migration。
 - **前端**：`personView.ts`（純函式：`readPersonView` / `writePersonView`、`groupByOwner`、`countByStatus`、`inView`；vitest `personView.test.ts`）、`WorktreesTab.tsx`（`OwnerCard`、`MachineSection`）；E2E `tests/e2e/eng-person-view.spec.ts`。
+
+## 16. worktree 所屬專案（2026-12-02）
+
+使用者：「worktree 管理那裡沒有顯示專案，不方便。」本系統的「專案」（`projects`）原本與 worktree 沒有關係，工程問題的「專案 / Repo」是自由文字。
+
+- **自動對應**（`ProjectResolver`，`server/app/features/eng.py`）：依紀錄的 `repo`（回報 / 掃描 / 貼上會帶入；手動新增可在編輯中指定專案）——
+  1. 專案名稱與 repo 名稱相同（不分大小寫，忽略空白、`_`、`-`、`.`：`pyDMS` = `py-dms` = `PY_DMS`）；
+  2. 工程追蹤「GitHub 連動」設定中，設定名稱或 GitHub repo（`owner/name` 的 name）與 repo 相同者 → 該設定的專案名稱 → 專案。
+  名稱對到多個專案時優先未封存者，仍不唯一就不對應（寧可不顯示也不顯示錯的）。未登記的回報也依 repo 對應（`reports[].projectId`）。
+- **手動指定**：migration `0024_worktree_project`（`worktree_records.project_id`，刪除專案時 SET NULL；`project_set`：0 = 自動、1 = 手動，手動且 `project_id` 為 NULL = 不屬於任何專案）。
+  `POST /worktree-records`、`PATCH …/:id` 接受 `projectId`（數字或 null；專案不存在 400）與 `projectAuto: true`（改回自動）。
+  `GET /worktrees` 的紀錄 `projectId` 為最終結果、`projectAuto` 表示是否自動對應；單筆回應（POST / PATCH）的 `projectId` 只含手動指定值。
+- **畫面**：紀錄列（與未登記列）的分支前面顯示專案標籤（專案顏色色點 + 名稱；自動對應者 tooltip 註明「依 repo 名稱自動對應」）；
+  工具列「依專案篩選」：全部專案 / 各專案（含筆數）/ 未對應專案（只留符合的紀錄與未登記回報，沒有內容的電腦整組隱藏）；
+  編輯對話框「專案」：自動（顯示目前對應到的專案）/ 不屬於任何專案 / 各專案（封存的專案只在已指定時出現）。
+- 匯出 / 匯入：`worktreeRecords` 加 `projectUid`、`projectSet`（舊匯出檔缺少時為自動）；`source` 允許 `paste`。
+- 測試：pytest `test_eng_worktree_fix.py`；vitest `projectModel.test.ts`；E2E `eng-worktree-fix.spec.ts`。
+
+## 17. 總覽「工程問題」區塊（2026-12-02）
+
+使用者：「工程追蹤的『問題』部分，感覺可以也列在總覽裡面。」規格見 [gantt-overview.md §B6](gantt-overview.md)。
+
+- 資料沿用 `GET /api/eng/issues`（前端 `useIssues`，query key `['eng','issues']`；`repo` 變更經 SSE 失效重抓），不新增 API。
+- 點一筆開到 `/eng?issue=<id>`：問題分頁展開該列、左緣 accent 色條並捲到畫面中；若已結案則預設勾「顯示已結案」。收合後不再自動展開。

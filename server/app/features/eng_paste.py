@@ -19,7 +19,7 @@ from ..permissions import require
 from ..validate import read_json
 from .. import worktree_paste as wp
 from ..schemas import DbId, SqlInt
-from .eng import _same_machine, check_active_owner, path_key
+from .eng import _same_machine, check_active_owner, find_garbled_record, path_key
 from .eng_status import check_value, default_key
 
 router = APIRouter()
@@ -77,7 +77,15 @@ def plan(conn: sqlite3.Connection, machine: str, entries: list[wp.ParsedWorktree
     seen: set[str] = set()
     for e in entries:
         k = path_key(e.path)
-        item = {**e.to_dict(), "key": k, "action": "new", "recordId": None, "recordPath": None, "duplicate": k in seen}
+        item = {
+            **e.to_dict(),
+            "key": k,
+            "action": "new",
+            "recordId": None,
+            "recordPath": None,
+            "duplicate": k in seen,
+            "fixesGarbled": False,
+        }
         seen.add(k)
         rec = by_path.get(k)
         if rec is not None:
@@ -97,6 +105,12 @@ def plan(conn: sqlite3.Connection, machine: str, entries: list[wp.ParsedWorktree
             if moved is not None:
                 used.add(moved["id"])
                 item.update(action="moved", recordId=moved["id"], recordPath=moved["path"])
+        if item["action"] == "new" and e.pathEncoding != "garbled":
+            # 既有紀錄的路徑有亂碼、這次貼上的是正確路徑 → 勾選即以正確路徑覆蓋（不另外新增一筆）
+            fix = find_garbled_record(recs, e.path, e.branch, used, pasted)
+            if fix is not None:
+                used.add(fix["id"])
+                item.update(action="moved", recordId=fix["id"], recordPath=fix["path"], fixesGarbled=True)
         items.append(item)
     return items
 

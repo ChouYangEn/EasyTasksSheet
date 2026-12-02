@@ -25,6 +25,7 @@ import {
   defaultPicked,
   DEFAULT_PASTE_MACHINE,
   dropUnpickable,
+  hasGarbled,
   isPickable,
   middleEllipsis,
   pasteSummary,
@@ -155,8 +156,16 @@ export function PasteDialog({
       <div className="eng-paste" onKeyDown={onKeyDown}>
         <p className="eng-help">
           在專案資料夾執行 <code>git worktree list</code>，把輸出整段貼到下面即可（也支援{' '}
-          <code>--porcelain</code>）。PowerShell 可用 <code>git worktree list | Set-Clipboard</code>{' '}
-          直接複製。這裡只解析文字，不會執行任何指令。
+          <code>--porcelain</code>）。這裡只解析文字，不會執行任何指令。
+        </p>
+        <p className="eng-help" data-testid="paste-copy-tip">
+          路徑有中文時，Windows PowerShell 請先切換成 UTF-8 再複製（否則中文會變成亂碼）：
+          <br />
+          <code className="eng-copy-cmd">
+            [Console]::OutputEncoding = [Text.Encoding]::UTF8; git worktree list | Set-Clipboard
+          </code>
+          <br />
+          Git Bash 可用 <code>git worktree list &gt; /dev/clipboard</code>。
         </p>
         <Field label="git worktree list 輸出">
           <Textarea
@@ -205,6 +214,15 @@ export function PasteDialog({
           </p>
         )}
 
+        {preview && hasGarbled(items) && (
+          <Alert tone="warning">
+            <span data-testid="paste-garbled-note">
+              有路徑的中文已變成亂碼（例如 <code>?</code> 或 <code>�</code>），無法自動還原，預設不勾選。
+              請依上方說明改用 UTF-8
+              重新複製後再貼上；已登記的亂碼紀錄，重新貼上正確內容時會標示「修正亂碼路徑」並直接改正。
+            </span>
+          </Alert>
+        )}
         {preview && (
           <div className="eng-scan" data-testid="paste-preview" aria-busy={run.isPending}>
             <p className="eng-scan-summary" data-testid="paste-summary">
@@ -309,7 +327,12 @@ function PasteRow({
 }) {
   const label = item.branch ?? item.path;
   return (
-    <tr className="eng-paste-row" data-action={item.action} data-temp={item.isTemp || undefined}>
+    <tr
+      className="eng-paste-row"
+      data-action={item.action}
+      data-temp={item.isTemp || undefined}
+      data-encoding={item.pathEncoding || undefined}
+    >
       <td className="eng-paste-col-check">
         <input
           type="checkbox"

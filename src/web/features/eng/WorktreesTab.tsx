@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type FormEvent } from 'react';
+import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import type {
   MachineGroup,
@@ -9,7 +9,8 @@ import type {
 } from '../../../shared/engManual.ts';
 import { errorMessage } from '../../lib/api.ts';
 import { useCurrentUser } from '../../lib/auth.ts';
-import { useUsers, useUsersById } from '../../lib/hooks.ts';
+import { tagColor } from '../../lib/colors.ts';
+import { useProjects, useProjectsById, useUsers, useUsersById } from '../../lib/hooks.ts';
 import { useCan } from '../../lib/permissions.ts';
 import { notifySuccess } from '../../lib/toast.ts';
 import { readStorage, writeStorage } from '../../lib/storage.ts';
@@ -19,6 +20,7 @@ import {
   Badge,
   Button,
   Checkbox,
+  ColorDot,
   Dialog,
   EmptyState,
   ErrorState,
@@ -44,12 +46,22 @@ import { NONE, useUserOptions } from './userOptions.ts';
 import {
   ago,
   isDoneRecord,
+  looksGarbled,
   MACHINE_STORAGE_KEY,
   reportFor,
   reportSummary,
   statusView,
   unregisteredReports,
 } from './model.ts';
+import {
+  filterGroupsByProject,
+  PROJECT_ALL,
+  PROJECT_NONE,
+  projectChoiceOf,
+  projectCounts,
+  projectPatch,
+  type ProjectChoice,
+} from './projectModel.ts';
 import {
   countByStatus,
   extrasCount,
@@ -135,7 +147,12 @@ function AddRecordForm({ machineListId, defaultOwnerId }: { machineListId: strin
             onChange={(e) => set({ machine: e.target.value })}
           />
         </Field>
-        <Field label="路徑" error={pathError} className="eng-add-path">
+        <Field
+          label="路徑"
+          error={pathError}
+          hint={looksGarbled(form.path) ? <GarbledHint /> : undefined}
+          className="eng-add-path"
+        >
           <Input
             className="eng-mono"
             value={form.path}
@@ -183,12 +200,43 @@ function AddRecordForm({ machineListId, defaultOwnerId }: { machineListId: strin
   );
 }
 
+/** 路徑可能有亂碼的說明（新增表單、編輯對話框） */
+function GarbledHint() {
+  return (
+    <span className="eng-garbled-hint" data-testid="path-garbled-hint">
+      路徑可能有亂碼，請重新掃描或手動修正（中文路徑請以 UTF-8 複製，見「貼上 git worktree list」的說明）
+    </span>
+  );
+}
+
+type EditableRecord = WorktreeRecord & { projectAuto?: boolean };
+
+/** 編輯對話框的「專案」選項：自動（依 repo）/ 不屬於任何專案 / 各專案 */
+function useProjectOptions(record: EditableRecord): SelectOption<ProjectChoice>[] {
+  const projects = useProjects().data ?? [];
+  const byId = useProjectsById();
+  const autoName =
+    record.projectAuto && record.projectId != null ? byId.get(record.projectId)?.name : undefined;
+  const current = record.projectSet ? record.projectId : null;
+  return [
+    { value: 'auto', label: autoName ? `自動（${autoName}）` : '自動（依 repo 名稱，目前沒有對應的專案）' },
+    { value: 'none', label: '不屬於任何專案' },
+    ...projects
+      .filter((p) => !p.isArchived || p.id === current)
+      .map((p) => ({
+        value: p.id,
+        label: p.isArchived ? `${p.name}（已封存）` : p.name,
+        leading: <ColorDot color={p.color} />,
+      })),
+  ];
+}
+
 function RecordDialog({
   record,
   machineListId,
   onClose,
 }: {
-  record: WorktreeRecord;
+  record: EditableRecord;
   machineListId: string;
   onClose: () => void;
 }) {
@@ -202,18 +250,26 @@ function RecordDialog({
     note: record.note,
   };
   const [form, setForm] = useState(initial);
+  const initialProject = projectChoiceOf(record);
+  const [project, setProject] = useState<ProjectChoice>(initialProject);
+  const projectOptions = useProjectOptions(record);
   const [error, setError] = useState<string | null>(null);
   const save = useSaveRecord({ silent: true });
   const userOptions = useUserOptions(form.ownerId);
   const set = (patch: Partial<Draft>) => setForm((f) => ({ ...f, ...patch }));
-  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial) || project !== initialProject;
   const ready = form.machine.trim() !== '' && form.path.trim() !== '';
+  const garbled = looksGarbled(form.path) || (record.pathSuspect && form.path === record.path);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!ready || save.isPending) return;
     save.mutate(
-      { id: record.id, ...trimDraft(form) },
+      {
+        id: record.id,
+        ...trimDraft(form),
+        ...(project !== initialProject ? projectPatch(project) : {}),
+      },
       { onSuccess: onClose, onError: (err) => setError(errorMessage(err)) },
     );
   };
@@ -253,13 +309,16 @@ function RecordDialog({
             data-autofocus
           />
         </Field>
-        <Field label="路徑">
+        <Field label="路徑" hint={garbled ? <GarbledHint /> : undefined}>
           <Input
             className="eng-mono"
             value={form.path}
             maxLength={500}
             onChange={(e) => set({ path: e.target.value })}
           />
+        </Field>
+        <Field label="專案" hint="預設依 repo 名稱自動對應；也可以手動指定">
+          <Select options={projectOptions} value={project} onChange={setProject} aria-label="所屬專案" />
         </Field>
         <Field label="分支">
           <Input
@@ -341,15 +400,53 @@ function TrashConfirm({ record, onClose }: { record: WorktreeRecord; onClose: ()
   );
 }
 
-function PathCell({ branch, path, sub }: { branch: string | null; path: string; sub?: string }) {
+/** 所屬專案標籤（色點 + 名稱）；自動對應者 tooltip 註明 */
+function ProjectBadge({ projectId, auto }: { projectId: number | null; auto: boolean }) {
+  const byId = useProjectsById();
+  const p = projectId != null ? byId.get(projectId) : undefined;
+  if (!p) return null;
+  return (
+    <Tooltip content={auto ? `專案：${p.name}（依 repo 名稱自動對應）` : `專案：${p.name}`}>
+      <span className="eng-wt-project" tabIndex={0} data-testid="wt-project" data-auto={auto || undefined}>
+        <Badge tone={tagColor(p.color)} dot>
+          {p.name}
+        </Badge>
+      </span>
+    </Tooltip>
+  );
+}
+
+function PathCell({
+  branch,
+  path,
+  sub,
+  project,
+  suspect = false,
+}: {
+  branch: string | null;
+  path: string;
+  sub?: string;
+  project?: ReactNode;
+  suspect?: boolean;
+}) {
   return (
     <div className="eng-two-line">
-      <span className="eng-mono">{branch || '（無分支）'}</span>
+      <span className="eng-wt-line1">
+        {project}
+        <span className="eng-mono eng-ellipsis">{branch || '（無分支）'}</span>
+      </span>
       <Tooltip content={path}>
         <span className="eng-path eng-ellipsis" tabIndex={0} aria-label={`路徑 ${path}`}>
           {path}
         </span>
       </Tooltip>
+      {suspect && (
+        <Tooltip content="路徑中的中文可能被錯誤解碼。重新掃描、回報或貼上正確的 git worktree list 會自動改正；也可以按「⋯ → 編輯」手動修正">
+          <span className="eng-garbled" tabIndex={0} data-testid="path-garbled">
+            <Badge tone="warning">路徑可能有亂碼</Badge>
+          </span>
+        </Tooltip>
+      )}
       {sub && <span className="eng-sub eng-ellipsis">{sub}</span>}
     </div>
   );
@@ -369,7 +466,7 @@ function HintCell({
     const to = record.moveTo.path;
     return (
       <div className="eng-hint">
-        <Badge tone="accent">可能是搬動 / 改名</Badge>
+        <Badge tone="accent">{record.garbledFix ? '回報中的正確路徑' : '可能是搬動 / 改名'}</Badge>
         <Tooltip content={to}>
           <span className="eng-path eng-ellipsis" tabIndex={0}>
             → {to}
@@ -458,7 +555,13 @@ function RecordRow({
         )}
       </td>
       <td className="eng-col-path">
-        <PathCell branch={record.branch} path={record.path} sub={sub || undefined} />
+        <PathCell
+          branch={record.branch}
+          path={record.path}
+          sub={sub || undefined}
+          suspect={record.pathSuspect}
+          project={<ProjectBadge projectId={record.projectId} auto={record.projectAuto} />}
+        />
       </td>
       <td>
         <span className="eng-owner">
@@ -512,7 +615,7 @@ function UnregisteredRow({
   group,
   readOnly,
 }: {
-  report: WorktreeReport;
+  report: MachineGroup['reports'][number];
   group: MachineGroup;
   readOnly: boolean;
 }) {
@@ -526,7 +629,11 @@ function UnregisteredRow({
         </Badge>
       </td>
       <td className="eng-col-path">
-        <PathCell branch={report.branch} path={report.path} />
+        <PathCell
+          branch={report.branch}
+          path={report.path}
+          project={<ProjectBadge projectId={report.projectId} auto />}
+        />
       </td>
       <td>
         <span className="eng-text-tertiary">—</span>
@@ -819,13 +926,16 @@ export function WorktreesTab({
   const me = useCurrentUser();
   const users = useUsers();
   const [sp, setSp] = useSearchParams();
-  const [editing, setEditing] = useState<WorktreeRecord | null>(null);
+  const [editing, setEditing] = useState<EditableRecord | null>(null);
   const [deleting, setDeleting] = useState<WorktreeRecord | null>(null);
   const [showDone, setShowDone] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
   /** 電腦篩選（'' = 全部）；貼上登記後自動套用 */
   const [machineFilter, setMachineFilter] = useState('');
+  /** 專案篩選（'' = 全部、'none' = 未對應專案、其餘為專案 id） */
+  const [projectFilter, setProjectFilter] = useState(PROJECT_ALL);
+  const projectsQ = useProjects();
   const [trashOpen, setTrashOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const canScan = useCan('eng.scan');
@@ -837,9 +947,27 @@ export function WorktreesTab({
   const trash = useTrash(view.kind === 'user');
   const allMachines = useMemo(() => data?.machines ?? [], [data]);
   const filterKey = machineFilter.trim().toLowerCase();
+  const counts = useMemo(() => projectCounts(allMachines), [allMachines]);
+  const projectOptions = useMemo<SelectOption<string>[]>(() => {
+    const list = (projectsQ.data ?? []).filter((p) => counts.has(p.id) || !p.isArchived);
+    return [
+      { value: PROJECT_ALL, label: '全部專案' },
+      ...list.map((p) => ({
+        value: String(p.id),
+        label: `${p.name}（${counts.get(p.id) ?? 0}）`,
+        leading: <ColorDot color={p.color} />,
+      })),
+      { value: PROJECT_NONE, label: `未對應專案（${counts.get(PROJECT_NONE) ?? 0}）` },
+    ];
+  }, [projectsQ.data, counts]);
+  const projectKey = projectOptions.some((o) => o.value === projectFilter) ? projectFilter : PROJECT_ALL;
   const machines = useMemo(
-    () => (filterKey ? allMachines.filter((g) => g.machine.trim().toLowerCase() === filterKey) : allMachines),
-    [allMachines, filterKey],
+    () =>
+      filterGroupsByProject(
+        filterKey ? allMachines.filter((g) => g.machine.trim().toLowerCase() === filterKey) : allMachines,
+        projectKey,
+      ),
+    [allMachines, filterKey, projectKey],
   );
   const machineOptions = useMemo(
     () => [
@@ -987,6 +1115,16 @@ export function WorktreesTab({
               value={machineOptions.some((o) => o.value === filterKey) ? filterKey : ''}
               onChange={setMachineFilter}
               aria-label="依電腦篩選"
+            />
+          </span>
+        )}
+        {allMachines.length > 0 && (
+          <span className="eng-machine-filter">
+            <Select
+              options={projectOptions}
+              value={projectKey}
+              onChange={setProjectFilter}
+              aria-label="依專案篩選"
             />
           </span>
         )}

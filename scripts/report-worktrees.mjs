@@ -45,12 +45,16 @@ if (values.help) {
 
 const timeoutMs = Number(process.env.GIT_TIMEOUT_MS) || 10_000;
 
-/** 以參數陣列執行 git（不經 shell）、有逾時 */
+/**
+ * 以參數陣列執行 git（不經 shell）、有逾時。
+ * 路徑含中文時：`core.quotepath=false` 讓 git 直接輸出 UTF-8（不做八進位跳脫），輸出以 UTF-8 解碼
+ * （不經主控台，不受 PowerShell / cmd 的 cp950 字碼頁影響）；萬一仍是 "..." 跳脫格式，由 unquoteC 還原。
+ */
 const git = (args) =>
   new Promise((done, reject) => {
     execFile(
       'git',
-      args,
+      ['-c', 'core.quotepath=false', ...args],
       { timeout: timeoutMs, windowsHide: true, maxBuffer: 4 * 1024 * 1024, encoding: 'utf8' },
       (err, stdout, stderr) => {
         if (err) {
@@ -68,6 +72,36 @@ const git = (args) =>
       },
     );
   });
+
+const C_ESCAPES = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, '\\': 92 };
+
+/** git 的 C 風格引號路徑（"C:/a/\346\270\254"）→ 原字串（八進位為 UTF-8 位元組）；非引號格式原樣回傳 */
+function unquoteC(s) {
+  const t = s.trim();
+  if (t.length < 2 || !t.startsWith('"') || !t.endsWith('"')) return s;
+  const body = t.slice(1, -1);
+  const bytes = [];
+  for (let i = 0; i < body.length;) {
+    const c = String.fromCodePoint(body.codePointAt(i));
+    if (c !== '\\' || i + 1 >= body.length) {
+      bytes.push(...Buffer.from(c, 'utf8'));
+      i += c.length;
+      continue;
+    }
+    const oct = body.slice(i + 1, i + 4);
+    if (/^[0-3][0-7]{2}$/.test(oct)) {
+      bytes.push(parseInt(oct, 8));
+      i += 4;
+    } else if (body[i + 1] in C_ESCAPES) {
+      bytes.push(C_ESCAPES[body[i + 1]]);
+      i += 2;
+    } else {
+      bytes.push(...Buffer.from(`\\${body[i + 1]}`, 'utf8'));
+      i += 2;
+    }
+  }
+  return Buffer.from(bytes).toString('utf8');
+}
 
 const normalizePath = (p) => {
   let n = posix.normalize(p.trim().replace(/\\/g, '/'));
@@ -91,7 +125,7 @@ function parsePorcelain(text) {
     const value = sp < 0 ? '' : line.slice(sp + 1);
     if (key === 'worktree') {
       if (cur) entries.push(cur);
-      cur = { path: normalizePath(value), head: null, branch: null, bare: false, prunable: false };
+      cur = { path: normalizePath(unquoteC(value)), head: null, branch: null, bare: false, prunable: false };
     } else if (cur) {
       if (key === 'HEAD') cur.head = value || null;
       else if (key === 'branch') cur.branch = value.replace(/^refs\/heads\//, '') || null;
