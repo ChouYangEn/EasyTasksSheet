@@ -51,7 +51,7 @@ TasksSheets 是給實驗室內部用的多人任務 / 專案管理網站。本�
 | 稽核紀錄 `/admin/audit`               | 重要改動的前後內容與一鍵還原（`audit.view` / `audit.revert`，含衝突保護）；任務詳情底部「活動歷史」（[audit-log.md](design/audit-log.md)） |
 | 全站                                  | 即時同步（SSE）、在線感知（頂欄雲朵頭像）、登入逾時與鎖定                                                            |
 | 全站外觀                              | 設計 token 與共用元件集中在 `src/web/styles`、`src/web/ui`；英數用隨站附帶的 Inter、中文用系統字型；2026-12 做過一輪視覺精修（[design/ui-polish.md](design/ui-polish.md)）。新頁面的卡片、輔助文字、捲軸等請照該文件第 8 節 |
-| 全站日期選擇 / 到期日顏色             | 所有日期欄位共用 `ui/DatePicker`（可打「明天」「下週五」「+3」、快捷選項、週一起始月曆、鍵盤操作、開始 / 到期區間標示）；到期日在清單、看板、抽屜、個人清單、甘特、總覽統一標色：逾期＝overdue 色、今天到期＝warning 色、已完成不標（`ui/DueDate`、`lib/dates.ts`，[design/date-picker.md](design/date-picker.md)） |
+| 全站日期選擇 / 到期日顏色             | 所有日期欄位共用 `ui/DatePicker`（可打「明天」「下週五」「+3」、快捷選項、週一起始月曆、鍵盤操作；開始 / 到期成對的欄位標出區間：兩端實心、中間連續色帶、滑鼠 / 鍵盤 / 打字即時預覽、上方「開始 → 結束 · N 天」摘要，甘特與稽核另有一次填兩端的快捷區間）；到期日在清單、看板、抽屜、個人清單、甘特、總覽統一標色：逾期＝overdue 色、今天到期＝warning 色、已完成不標（`ui/DueDate`、`lib/dates.ts`，[design/date-picker.md](design/date-picker.md)） |
 | 全站復原 / 重做                       | `Ctrl+Z` / `Ctrl+Shift+Z`（頂欄按鈕）：任務編輯 / 拖曳 / 新增 / 刪除、個人待辦、回饋新增；純記憶體（[design/undo.md](design/undo.md)） |
 
 ## 2. 技術架構與目錄地圖

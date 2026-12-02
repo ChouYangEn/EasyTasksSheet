@@ -23,9 +23,16 @@ import {
   parseDateText,
   parseYmd,
   quickPicks,
+  formatRangeDate,
+  inclusiveDayCount,
+  rangeSummaryText,
+  rangeView,
   relativeLabel,
   weekdayLabel,
   WEEKDAY_HEADERS,
+  type QuickPick,
+  type RangePart,
+  type RangePick,
 } from '../lib/dates.ts';
 import { Icon } from './Icon.tsx';
 import './date.css';
@@ -45,6 +52,11 @@ type Bounds = {
   /** 區間標示（例如編輯到期日時標出開始日到到期日） */
   rangeStart?: string;
   rangeEnd?: string;
+  /**
+   * 這個欄位是區間的哪一端。有給時：滑鼠停留 / 鍵盤移動 / 打字會預覽「選這天之後的區間」，
+   * 面板上方顯示「開始 → 結束 · N 天」摘要。
+   */
+  rangePart?: RangePart;
 };
 
 // ── Calendar ─────────────────────────────────
@@ -57,8 +69,10 @@ export function Calendar({
   max,
   rangeStart,
   rangeEnd,
+  rangePart,
   focusOnMount,
   preview,
+  onCandidateChange,
 }: Bounds & {
   value: string;
   onPick: (v: string) => void;
@@ -66,6 +80,8 @@ export function Calendar({
   focusOnMount?: boolean;
   /** 文字輸入解析出的日期：月曆跟著跳過去並標示 */
   preview?: string;
+  /** 候選日期（滑鼠停留或鍵盤焦點所在的可選日期）改變時通知，供面板更新區間摘要 */
+  onCandidateChange?: (d: string | null) => void;
 }) {
   const initial = preview || value || today;
   const [active, setActive] = useState(initial);
@@ -80,6 +96,14 @@ export function Calendar({
   }
   const gridRef = useRef<HTMLDivElement>(null);
   const wantFocus = useRef(!!focusOnMount);
+  // 候選日期：滑鼠停留的那格，其次是鍵盤焦點所在的那格
+  const [hover, setHover] = useState<string | null>(null);
+  const [gridFocused, setGridFocused] = useState(false);
+  const pointed = hover ?? (gridFocused ? active : null);
+  const candidate = pointed && inBounds(pointed, min, max) ? pointed : null;
+  useEffect(() => {
+    onCandidateChange?.(candidate);
+  }, [candidate, onCandidateChange]);
 
   useEffect(() => {
     if (!wantFocus.current) return;
@@ -89,6 +113,7 @@ export function Calendar({
 
   const move = (next: string) => {
     wantFocus.current = true;
+    setHover(null); // 鍵盤移動後，預覽跟著焦點而不是停在原處的滑鼠
     setActive(next);
     setView(next.slice(0, 7));
   };
@@ -143,8 +168,11 @@ export function Calendar({
   };
 
   const weeks = monthMatrix(`${view}-01`);
-  const lo = rangeStart && rangeEnd && rangeStart <= rangeEnd ? rangeStart : null;
-  const hi = lo ? rangeEnd! : null;
+  // 區間：有 rangePart 時把候選日期（或打字解析出的日期）代入正在編輯的那一端，即時預覽
+  const rv = rangeView(rangePart, rangeStart, rangeEnd, candidate ?? preview);
+  const lo = rv.valid ? rv.start : null;
+  const hi = rv.valid ? rv.end : null;
+  const previewDay = rangePart && rv.preview ? (rangePart === 'start' ? rv.start : rv.end) : null;
   const title = monthTitle(`${view}-01`);
   const stepMonth = (n: number) => {
     const next = addMonthsYmd(`${view}-01`, n);
@@ -155,17 +183,41 @@ export function Calendar({
   return (
     <div className="ui-cal">
       <div className="ui-cal-head">
-        <button type="button" className="ui-cal-nav" aria-label="上個月" onClick={() => stepMonth(-1)}>
-          <Icon name="chevronRight" style={{ transform: 'rotate(180deg)' }} />
-        </button>
         <span className="ui-cal-title" aria-live="polite">
           {title}
         </span>
+        {view !== today.slice(0, 7) && (
+          <button
+            type="button"
+            className="ui-cal-today"
+            title={formatLongDate(today)}
+            onClick={() => {
+              setView(today.slice(0, 7));
+              setActive(today);
+            }}
+          >
+            回今天
+          </button>
+        )}
+        <button type="button" className="ui-cal-nav" aria-label="上個月" onClick={() => stepMonth(-1)}>
+          <Icon name="chevronRight" style={{ transform: 'rotate(180deg)' }} />
+        </button>
         <button type="button" className="ui-cal-nav" aria-label="下個月" onClick={() => stepMonth(1)}>
           <Icon name="chevronRight" />
         </button>
       </div>
-      <div ref={gridRef} role="grid" aria-label={title} className="ui-cal-grid" onKeyDown={onKeyDown}>
+      <div
+        ref={gridRef}
+        role="grid"
+        aria-label={title}
+        className={`ui-cal-grid${previewDay ? ' is-previewing' : ''}`}
+        onKeyDown={onKeyDown}
+        onPointerLeave={() => setHover(null)}
+        onFocus={() => setGridFocused(true)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) setGridFocused(false);
+        }}
+      >
         <div role="row" className="ui-cal-row">
           {WEEKDAY_HEADERS.map((w, i) => (
             <span key={w} role="columnheader" className={`ui-cal-wd${i >= 5 ? ' is-weekend' : ''}`}>
@@ -183,9 +235,11 @@ export function Calendar({
                 isWeekend(d) && 'is-weekend',
                 d === today && 'is-today',
                 d === value && 'is-selected',
-                d === preview && d !== value && 'is-preview',
+                ((d === preview && d !== value) || d === previewDay) && 'is-preview',
                 lo && d >= lo && d <= hi! && 'is-in-range',
-                (d === lo || d === hi) && 'is-range-edge',
+                (d === rv.start || d === rv.end) && 'is-range-edge',
+                lo && d === lo && 'is-range-start',
+                hi && d === hi && 'is-range-end',
               ]
                 .filter(Boolean)
                 .join(' ');
@@ -202,13 +256,14 @@ export function Calendar({
                   aria-selected={d === value}
                   aria-current={d === today ? 'date' : undefined}
                   aria-disabled={disabled || undefined}
+                  onPointerEnter={() => setHover(d)}
                   onClick={() => {
                     if (disabled) return;
                     setActive(d);
                     onPick(d);
                   }}
                 >
-                  {Number(d.slice(8))}
+                  <span className="ui-cal-num">{Number(d.slice(8))}</span>
                 </button>
               );
             })}
@@ -234,7 +289,55 @@ export type DatePanelProps = Bounds & {
   /** 開啟時焦點直接進月曆（鍵盤開啟） */
   focusCalendar?: boolean;
   footer?: ReactNode;
+  /** 快捷選項（預設：今天 / 明天 / 下週一 / 一週後） */
+  quick?: QuickPick[];
+  /** 一次設定兩端的快捷區間（例如本週、下週、本月）；需同時提供 onRangeCommit */
+  rangePicks?: RangePick[];
+  onRangeCommit?: (start: string, end: string) => void;
 };
+
+/** 區間摘要：「開始 2026-12-05（六）→ 結束 2026-12-12（六）· 8 天」，正在編輯的一端加強顯示 */
+function RangeSummary({
+  start,
+  end,
+  part,
+  preview,
+}: {
+  start: string;
+  end: string;
+  part?: RangePart;
+  preview: boolean;
+}) {
+  const days = inclusiveDayCount(start, end);
+  const side = (which: RangePart, v: string) => (
+    <span
+      className={`ui-datepanel-range-side${part === which ? ' is-editing' : ''}${v ? '' : ' is-empty'}`}
+      data-part={which}
+    >
+      <span className="ui-datepanel-range-cap">{which === 'start' ? '開始' : '結束'}</span>
+      <span className="ui-datepanel-range-date">{v ? formatRangeDate(v) : '未設定'}</span>
+    </span>
+  );
+  return (
+    <div
+      className="ui-datepanel-range"
+      role="group"
+      aria-label={`區間：${rangeSummaryText(start, end)}`}
+      data-preview={preview || undefined}
+    >
+      <span aria-hidden className="ui-datepanel-range-body">
+        {side('start', start)}
+        <span className={`ui-datepanel-range-mid${days == null && start && end ? ' is-error' : ''}`}>
+          <span className="ui-datepanel-range-days">
+            {days != null ? `${days} 天` : start && end ? '順序顛倒' : ''}
+          </span>
+          <span className="ui-datepanel-range-arrow">→</span>
+        </span>
+        {side('end', end)}
+      </span>
+    </div>
+  );
+}
 
 /** 解析預覽：「→ 2026/12/02（週三）· 明天」或「看不懂這個日期」 */
 function PreviewLine({ text, today }: { text: string | null | undefined; today: string }) {
@@ -262,7 +365,12 @@ export function DatePanel({
   clearable = true,
   focusCalendar,
   footer,
+  rangePart,
+  quick,
+  rangePicks,
+  onRangeCommit,
 }: DatePanelProps) {
+  const [candidate, setCandidate] = useState<string | null>(null);
   const [text, setText] = useState(value);
   const [edited, setEdited] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -278,6 +386,8 @@ export function DatePanel({
 
   const draft = inputLabel ? (edited ? text : null) : externalDraft;
   const parsed = draft != null && draft.trim() ? parseDateText(draft, today) : null;
+  const showRange = rangePart != null || !!rangeStart || !!rangeEnd;
+  const rv = rangeView(rangePart, rangeStart, rangeEnd, candidate ?? (parsed || null));
 
   const onInputKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing) return;
@@ -321,8 +431,9 @@ export function DatePanel({
         </span>
       )}
       <PreviewLine text={draft} today={today} />
+      {showRange && <RangeSummary start={rv.start} end={rv.end} part={rangePart} preview={rv.preview} />}
       <div className="ui-datepanel-quick" role="group" aria-label="快捷日期">
-        {quickPicks(today).map((q) => (
+        {(quick ?? quickPicks(today)).map((q) => (
           <button
             key={q.label}
             type="button"
@@ -333,10 +444,28 @@ export function DatePanel({
             onClick={() => onCommit(q.value)}
           >
             {q.label}
-            <span className="ui-datepanel-chip-sub">{weekdayLabel(q.value).slice(1)}</span>
+            <span className="ui-datepanel-chip-sub">
+              {`${Number(q.value.slice(5, 7))}/${Number(q.value.slice(8))} ${weekdayLabel(q.value)}`}
+            </span>
           </button>
         ))}
       </div>
+      {rangePicks && onRangeCommit && (
+        <div className="ui-datepanel-ranges" role="group" aria-label="快捷區間">
+          {rangePicks.map((r) => (
+            <button
+              key={r.label}
+              type="button"
+              className="ui-datepanel-pill"
+              title={rangeSummaryText(r.start, r.end)}
+              aria-pressed={r.start === rangeStart && r.end === rangeEnd}
+              onClick={() => onRangeCommit(r.start, r.end)}
+            >
+              {r.label}
+            </button>
+          ))}
+        </div>
+      )}
       <Calendar
         value={value}
         today={today}
@@ -344,9 +473,11 @@ export function DatePanel({
         max={max}
         rangeStart={rangeStart}
         rangeEnd={rangeEnd}
+        rangePart={rangePart}
         onPick={onCommit}
         focusOnMount={focusCalendar}
         preview={parsed || undefined}
+        onCandidateChange={setCandidate}
       />
       {(clearable || footer) && (
         <div className="ui-datepanel-foot">
@@ -384,11 +515,16 @@ export type DateInputProps = Bounds & {
   placeholder?: string;
   today?: string;
   className?: string;
+  /** 面板的快捷選項（預設：今天 / 明天 / 下週一 / 一週後） */
+  quick?: QuickPick[];
+  /** 一次設定兩端的快捷區間；選取時呼叫 onRangeChange（由呼叫端同時更新開始與結束） */
+  rangePicks?: RangePick[];
+  onRangeChange?: (start: string, end: string) => void;
   'data-autofocus'?: boolean;
   'data-testid'?: string;
 };
 
-const POP_W = 288;
+const POP_W = 300;
 
 /**
  * 表單日期輸入：可直接打字（2026-12-05、12/5、明天、下週五、+3），旁邊顯示星期；
@@ -412,6 +548,10 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
     max,
     rangeStart,
     rangeEnd,
+    rangePart,
+    quick,
+    rangePicks,
+    onRangeChange,
     className = '',
     'data-autofocus': dataAutofocus,
     'data-testid': testId,
@@ -625,6 +765,18 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
             max={max}
             rangeStart={rangeStart}
             rangeEnd={rangeEnd}
+            rangePart={rangePart}
+            quick={quick}
+            rangePicks={rangePicks}
+            onRangeCommit={
+              onRangeChange &&
+              ((a, b) => {
+                setDraft(null);
+                setBad(false);
+                onRangeChange(a, b);
+                close(true);
+              })
+            }
             clearable={clearable}
             focusCalendar={open === 'keyboard'}
             onCommit={(v) => {

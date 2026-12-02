@@ -426,6 +426,7 @@ function DateEditor({
           max={isStart ? (task.dueDate ?? undefined) : undefined}
           rangeStart={isDue ? (task.startDate ?? undefined) : isStart ? original || undefined : undefined}
           rangeEnd={isStart ? (task.dueDate ?? undefined) : isDue ? original || undefined : undefined}
+          rangePart={isStart ? 'start' : isDue ? 'end' : undefined}
           onCommit={(v) => commit(v || null)}
         />
       </div>
