@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { collectErrors, E2E_USERS, loginViaUi } from '../helpers/e2e.ts';
 import { useDataHygiene } from '../helpers/hygiene.ts';
+import { addSheet, openAddSheet } from '../helpers/mobile.ts';
 
 useDataHygiene();
 
@@ -148,13 +149,16 @@ async function designShots(page: Page, playwright: PlaywrightApi, baseURL: strin
   await snap('p1-quickadd-unassigned-1280', top);
   await quickAdd.press('Escape');
 
+  // 手機寬度的新增入口是底部的「＋」（第 4 期，docs/design/ui-b-p4.md）；同一套解析
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto('/me');
-  await quickAddOf(page).click();
-  await quickAddOf(page).fill('明天 交週報 #國科會');
-  await expect(chipsOf(page)).toContainText('專案國科會期末報告');
+  const sheetInput = await openAddSheet(page);
+  await sheetInput.fill('明天 交週報 #國科會');
+  await expect(addSheet(page).getByRole('group', { name: '會建立的任務' })).toContainText(
+    '專案國科會期末報告',
+  );
   await snap('p1-quickadd-390');
-  await quickAddOf(page).press('Escape');
+  await sheetInput.press('Escape');
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/me');
 }
@@ -379,7 +383,7 @@ test('中文輸入法組字中按 Enter 不送出', async ({ page }) => {
   expect(errors.filter((e) => !/status of 401/.test(e))).toEqual([]);
 });
 
-test('鍵盤可以操作標籤；面板不被詳情抽屜蓋住；390 寬不超出畫面', async ({ page }) => {
+test('鍵盤可以操作標籤；面板不被詳情抽屜蓋住；390 寬改用底部新增面板、不超出畫面', async ({ page }) => {
   const errors = collectErrors(page);
   await loginViaUi(page, E2E_USERS.member, '/tasks/list');
   const seed = await page.request.post('/api/tasks', { data: { title: `抽屜用${stamp}` } });
@@ -417,20 +421,26 @@ test('鍵盤可以操作標籤；面板不被詳情抽屜蓋住；390 寬不超�
   await quickAdd.press('Escape');
   await expect(panel).toHaveCount(0);
 
-  // 390 寬：面板在畫面內、沒有水平捲軸
+  // 390 寬（docs/design/ui-b-p4.md）：頂欄沒有快速新增框，按底部的「＋」開新增面板；
+  // 同一套解析，標籤排在輸入框下方，面板在畫面內、沒有水平捲軸
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto('/me');
-  await quickAddOf(page).click();
-  await quickAddOf(page).fill(`明天 交週報 @peer #${PROJECT_PREFIX}甲`);
-  await expect(chipsOf(page)).toContainText(`專案${PROJECT_A}`);
-  const box = (await panelOf(page).boundingBox())!;
+  await expect(quickAddOf(page)).toHaveCount(0);
+  const sheetInput = await openAddSheet(page);
+  await sheetInput.fill(`明天 交週報 @peer #${PROJECT_PREFIX}甲`);
+  const sheetChips = addSheet(page).getByRole('group', { name: '會建立的任務' });
+  await expect(sheetChips).toContainText(/到期明天/);
+  await expect(sheetChips).toContainText('指派給晴恩');
+  await expect(sheetChips).toContainText(`專案${PROJECT_A}`);
+  const box = (await addSheet(page).boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(390);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
-  await quickAddOf(page).press('Escape');
+  await sheetInput.press('Escape');
+  await expect(addSheet(page)).toBeHidden();
   expect(errors.filter((e) => !/status of 401/.test(e))).toEqual([]);
 });
 

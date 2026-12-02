@@ -1,6 +1,7 @@
-import { useContext, type ReactNode } from 'react';
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, NavLink, useLocation } from 'react-router';
+import { useIsMobile } from '../lib/storage.ts';
 import { Icon, Tooltip, type IconName } from '../ui/index.ts';
 import { DELAY_LINK_PATH, type TaskView } from './nav.ts';
 import { ViewTabsActionsContext } from './viewTabsContext.ts';
@@ -45,12 +46,54 @@ export function DelayLinkEntry() {
 /**
  * 清單 / 看板 / 月曆 / 甘特圖切換；為路由連結，切換時保留目前 query string（篩選不重置）。
  * 在延遲鏈頁時，甘特圖後面多一段「› 延遲鏈」，看得出自己在甘特圖底下、也能一鍵回甘特圖。
+ *
+ * 手機（< 768px，docs/design/ui-b-p4.md §6）：右側的控制項（分組、顏色、時間刻度、延遲鏈入口…）放不下，
+ * 改收進頁籤列右端的「⋯」；點開是一張往下展開的小面板，控制項仍是同一批元件（只是換了擺放的位置），
+ * 所以收起再打開不會遺失狀態。頁籤本身放不下時可以橫向滑動，「⋯」固定在右端不會被擠走。
  */
 export function ViewTabs({ actionsRef }: { actionsRef: (el: HTMLDivElement | null) => void }) {
   const { search, pathname } = useLocation();
   const onDelayLink = pathname.replace(/\/+$/, '') === DELAY_LINK_PATH;
+  const mobile = useIsMobile();
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const open = mobile && optionsOpen;
+
+  // 換檢視（路徑變了）就收起
+  const [lastPath, setLastPath] = useState(pathname);
+  if (lastPath !== pathname) {
+    setLastPath(pathname);
+    if (optionsOpen) setOptionsOpen(false);
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      if (!t || rootRef.current?.contains(t)) return;
+      // 面板裡的控制項自己開的浮層（下拉選單、日期、欄位面板）掛在 body 底下，點它們不算點外面
+      if (t.closest?.('[role="listbox"], [role="menu"], [role="dialog"], .tl-pop')) return;
+      setOptionsOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (!rootRef.current?.contains(e.target as Node)) return;
+      e.preventDefault();
+      setOptionsOpen(false);
+      moreRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
   return (
-    <div className="view-tabs">
+    <div className="view-tabs" ref={rootRef}>
       <nav className="view-tabs-nav" aria-label="任務檢視">
         {VIEWS.map((v) => (
           <NavLink
@@ -73,7 +116,29 @@ export function ViewTabs({ actionsRef }: { actionsRef: (el: HTMLDivElement | nul
           </>
         )}
       </nav>
-      <div ref={actionsRef} className="view-tabs-actions" />
+      {mobile && (
+        <button
+          ref={moreRef}
+          type="button"
+          className="view-tabs-more"
+          aria-label="檢視選項"
+          aria-haspopup="true"
+          aria-expanded={open}
+          aria-controls={open ? panelId : undefined}
+          data-testid="view-tabs-more"
+          onClick={() => setOptionsOpen((v) => !v)}
+        >
+          <Icon name="more" size={20} strokeWidth={2.5} />
+        </button>
+      )}
+      <div
+        ref={actionsRef}
+        id={panelId}
+        className="view-tabs-actions"
+        data-open={open || undefined}
+        role={mobile ? 'group' : undefined}
+        aria-label={mobile ? '檢視選項' : undefined}
+      />
     </div>
   );
 }

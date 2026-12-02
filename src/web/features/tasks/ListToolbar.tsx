@@ -12,6 +12,7 @@ export function ListToolbar({
   onGroup,
   columns,
   hidden,
+  cards = false,
   onToggleColumn,
   scopeProjectId,
   onPropertyCreated,
@@ -20,11 +21,14 @@ export function ListToolbar({
   onGroup: (g: GroupMode) => void;
   columns: ColumnDef[];
   hidden: string[];
+  /** 手機的卡片列：沒有欄位可以顯示 / 隱藏，只留分組 */
+  cards?: boolean;
   onToggleColumn: (key: string, visible: boolean) => void;
   scopeProjectId: number | null;
   onPropertyCreated: (p: PropertyDef) => void;
 }) {
-  const compact = !useMediaQuery('(min-width: 1024px)');
+  // 卡片列（手機）：控制項收在「⋯」選單裡，有空間把文字寫全
+  const compact = !useMediaQuery('(min-width: 1024px)') && !cards;
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [adding, setAdding] = useState(false);
   const close = () => {
@@ -50,20 +54,22 @@ export function ListToolbar({
           )}
         />
       </Tooltip>
-      <Tooltip content={compact ? '欄位' : undefined}>
-        <Button
-          variant="secondary"
-          size="sm"
-          icon="eye"
-          iconOnly={compact}
-          aria-label="欄位"
-          aria-haspopup="dialog"
-          aria-expanded={!!anchor}
-          onClick={(e) => (anchor ? close() : setAnchor(e.currentTarget))}
-        >
-          欄位
-        </Button>
-      </Tooltip>
+      {!cards && (
+        <Tooltip content={compact ? '欄位' : undefined}>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="eye"
+            iconOnly={compact}
+            aria-label="欄位"
+            aria-haspopup="dialog"
+            aria-expanded={!!anchor}
+            onClick={(e) => (anchor ? close() : setAnchor(e.currentTarget))}
+          >
+            欄位
+          </Button>
+        </Tooltip>
+      )}
       {anchor && (
         <Popover
           anchor={anchor}

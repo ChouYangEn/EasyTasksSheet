@@ -65,7 +65,7 @@ function initialMode(): Mode {
 
 /**
  * 任務抽屜最下方的討論區（docs/design/task-discussion.md）：
- * 固定高度的獨立捲動區（clamp(240px, 42vh, 460px)），輸入框固定在底部；可切換聚焦（全高）或收合。
+ * 獨立的捲動區，高度跟著留言多寡（上限 clamp(240px, 42vh, 460px)），輸入框固定在底部；可切換聚焦（全高）或收合。
  */
 export function DiscussionSection({
   task,
@@ -296,7 +296,8 @@ export function DiscussionSection({
   if (query.isPending)
     content = (
       <div className="disc-loading" aria-busy="true" aria-label="載入討論中">
-        {[0, 1, 2].map((i) => (
+        {/* 載入中的骨架列數跟著留言數（最多 3 列）：只有一則留言時不會先撐高再縮回去 */}
+        {Array.from({ length: Math.min(3, Math.max(1, total)) }, (_, i) => i).map((i) => (
           <div key={i} className="disc-skel">
             <Skeleton height={24} width={24} />
             <div className="flex flex-1 flex-col gap-2">

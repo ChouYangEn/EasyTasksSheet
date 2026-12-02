@@ -12,11 +12,12 @@ import {
 } from '../../lib/hooks.ts';
 import { readTaskParam } from '../../lib/openTask.ts';
 import { useCan } from '../../lib/permissions.ts';
-import { readStorage, writeStorage } from '../../lib/storage.ts';
+import { readStorage, useIsMobile, writeStorage } from '../../lib/storage.ts';
 import { useTaskFilters } from '../../lib/useTaskFilters.ts';
 import { NoFilterResults } from '../../shell/FilterBar.tsx';
 import { ViewTabsActions } from '../../shell/ViewTabs.tsx';
 import { ErrorState, Skeleton } from '../../ui/index.ts';
+import { ListCards } from './ListCards.tsx';
 import { ListDnd } from './ListDnd.tsx';
 import { ListTable } from './ListTable.tsx';
 import { ListToolbar } from './ListToolbar.tsx';
@@ -60,6 +61,8 @@ export function ListPage() {
   const emptyInsertRef = useRef<HTMLDivElement | null>(null);
   const canEdit = useCan('tasks.edit');
   const selectedId = readTaskParam(sp);
+  // 手機（< 768px）：表格改成卡片列（docs/design/ui-b-p4.md §5）
+  const mobile = useIsMobile();
 
   const columns = useMemo(() => allColumns(properties ?? []), [properties]);
   const shown = useMemo(() => visibleColumns(columns, hidden), [columns, hidden]);
@@ -148,6 +151,12 @@ export function ListPage() {
         )}
       </div>
     );
+  else if (mobile)
+    body = (
+      <div className="tl-block tl-block--cards">
+        <ListCards groups={groups} mode={group} />
+      </div>
+    );
   else
     body = (
       <ListDnd groups={groups} mode={group} sort={sort} scrollRef={scrollRef}>
@@ -181,6 +190,7 @@ export function ListPage() {
           onGroup={(g: GroupMode) => setParam({ group: g === 'status' ? null : g })}
           columns={columns}
           hidden={hidden}
+          cards={mobile}
           onToggleColumn={toggleColumn}
           scopeProjectId={scopeProjectId}
           onPropertyCreated={onPropertyCreated}

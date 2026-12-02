@@ -2,14 +2,9 @@ import { useId, useMemo, useState, type KeyboardEvent, type MouseEvent, type Rea
 import type { PersonalItem, PersonalStatus } from '../../../shared/personal.ts';
 import type { Status } from '../../../shared/projects.ts';
 import type { Task } from '../../../shared/tasks.ts';
-import { useCurrentUser } from '../../lib/auth.ts';
 import { useProjectsById, useStatuses, useStatusesById } from '../../lib/hooks.ts';
 import { openTask } from '../../lib/openTask.ts';
-import { GLOBAL_QUICKADD_ATTR } from '../../lib/shortcuts.ts';
-import { quote } from '../../lib/taskUndoModel.ts';
-import type { UndoHandleRef } from '../../lib/taskUndo.ts';
-import { toast } from '../../lib/toast.ts';
-import { performUndoEntry } from '../../lib/undo.ts';
+import { focusGlobalQuickAdd } from '../../lib/quickAddFocus.ts';
 import {
   Badge,
   Button,
@@ -26,7 +21,7 @@ import {
 import { HourglassIcon } from '../delay-link/DependencyBadge.tsx';
 import { depFields } from '../delay-link/depFields.ts';
 import { blockedTooltip } from '../delay-link/depText.ts';
-import { useOptimisticUpdate } from '../tasks/data.ts';
+import { useStatusChange } from '../tasks/useStatusChange.ts';
 import { useUpdateTodo, type Agenda } from './api.ts';
 import {
   agendaDateText,
@@ -43,8 +38,6 @@ import { SkeletonRows } from './TaskSections.tsx';
 import { StatusChip } from './TodoStatus.tsx';
 import { useOpenTodo } from './todoNav.ts';
 
-/** 完成後的提示停留時間（帶「復原」鈕） */
-const DONE_TOAST_MS = 6000;
 /** 「已完成」那一組預設顯示的筆數 */
 const DONE_LIMIT = 5;
 
@@ -335,13 +328,6 @@ function Group({
   );
 }
 
-/** 把頂欄的快速新增叫出來（與快捷鍵 N 相同；QuickAdd 本身由 P1 負責） */
-function focusQuickAdd() {
-  const el = document.querySelector<HTMLElement>(`[${GLOBAL_QUICKADD_ATTR}]`);
-  el?.scrollIntoView({ block: 'nearest' });
-  el?.focus();
-}
-
 /**
  * 「我的工作」主清單：任務與個人待辦依時間分組（逾期 / 今天 / 本週 / 之後 / 沒有日期）。
  * 每列左邊的圓圈一點就完成（可用 Ctrl+Z 或提示上的「復原」取消）；狀態徽章點開可以直接改。
@@ -356,10 +342,10 @@ export function AgendaSection({
   readOnly: boolean;
   text: { title: string; empty: string };
 }) {
-  const me = useCurrentUser();
   const statusList = useStatuses().data;
   const statusesById = useStatusesById();
-  const update = useOptimisticUpdate();
+  // 完成後的「已完成『…』· 復原」提示與手機任務清單卡片共用（tasks/useStatusChange.ts）
+  const patchStatus = useStatusChange();
   const updateTodo = useUpdateTodo();
   const openTodo = useOpenTodo();
   const [showDone, setShowDone] = useState(false);
@@ -377,31 +363,6 @@ export function AgendaSection({
       else next.add(bucket);
       return next;
     });
-
-  const patchStatus = (task: Task, statusId: number, done: boolean) => {
-    const handle: UndoHandleRef = { id: null };
-    const name = quote(task.title);
-    update
-      .mutateAsync({
-        id: task.id,
-        patch: { statusId },
-        userId: me?.id,
-        undo: done ? { label: `完成任務${name}`, handle } : { handle },
-      })
-      .then(
-        () => {
-          if (!done) return;
-          toast({
-            tone: 'success',
-            title: `已完成${name}`,
-            action: { label: '復原', onClick: () => void performUndoEntry(handle.id) },
-            duration: DONE_TOAST_MS,
-          });
-        },
-        // 失敗：樂觀更新已回復，錯誤由全域 toast 顯示
-        () => undefined,
-      );
-  };
 
   const taskActions: TaskActions = {
     statuses,
@@ -455,7 +416,7 @@ export function AgendaSection({
             }
             action={
               readOnly ? undefined : (
-                <Button variant="primary" icon="plus" onClick={focusQuickAdd}>
+                <Button variant="primary" icon="plus" onClick={() => focusGlobalQuickAdd()}>
                   新增任務
                 </Button>
               )

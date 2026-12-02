@@ -9,27 +9,13 @@ import {
   ADMIN_NAV_KEY,
   isChildActive,
   isInSection,
-  LAST_TASK_VIEW_KEY,
-  TASK_VIEWS,
   visibleSections,
   type NavEntry,
   type NavSection,
 } from './nav.ts';
+import { taskHomePath } from './taskHome.ts';
 
-const isTaskView = (v: string | null | undefined) => (TASK_VIEWS as readonly string[]).includes(v ?? '');
-
-/**
- * 任務群組標題的去處：人在某個檢視裡就是那個檢視，否則是上次使用的檢視（預設 List）。
- * 不能只讀 localStorage：「上次使用的檢視」是換頁後才寫入的，側欄這時已經畫完，會慢一拍。
- */
-function taskHomePath(pathname: string): string {
-  const current = pathname.startsWith('/tasks/') ? pathname.split('/')[2] : null;
-  if (isTaskView(current)) return `/tasks/${current}`;
-  const stored = readStorage(LAST_TASK_VIEW_KEY);
-  return `/tasks/${isTaskView(stored) ? stored : 'list'}`;
-}
-
-function NavItemLink({ entry, collapsed }: { entry: NavEntry; collapsed: boolean }) {
+export function NavItemLink({ entry, collapsed }: { entry: NavEntry; collapsed: boolean }) {
   // 通知：未讀數與頂欄鈴鐺共用同一個查詢（不會多打一次 API）
   const wantsInbox = entry.badge === 'inbox';
   const summary = useInboxSummary(wantsInbox);
@@ -114,7 +100,7 @@ function TaskGroup({ entry, collapsed }: { entry: NavEntry; collapsed: boolean }
  * 管理區：預設收起（多數時候用不到），點「管理 ›」展開並記住；進入管理頁時自動展開。
  * 側欄只剩圖示時整組收成一個圖示，滑過或點一下浮出項目選單。
  */
-function AdminSection({ section, collapsed }: { section: NavSection; collapsed: boolean }) {
+export function AdminSection({ section, collapsed }: { section: NavSection; collapsed: boolean }) {
   const { pathname } = useLocation();
   const inSection = isInSection(section, pathname);
   const [open, setOpen] = useState(() => readStorage(ADMIN_NAV_KEY) === 'open' || inSection);
