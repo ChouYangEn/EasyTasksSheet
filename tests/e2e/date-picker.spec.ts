@@ -80,12 +80,10 @@ test('到期日語意上色：逾期 / 今天到期 / 已完成不標（清單�
   await expect(card(OVERDUE).locator('[data-due="overdue"]')).toBeVisible();
   await expect(card(TODAY).locator('[data-due="today"]')).toHaveText(/今天/);
 
-  // 個人清單（指派給我）
+  // 我的工作
   await page.goto('/me');
-  await expect(
-    page.locator('.pl-task-row', { hasText: OVERDUE }).locator('[data-due="overdue"]'),
-  ).toBeVisible();
-  await expect(page.locator('.pl-task-row', { hasText: TODAY }).locator('[data-due="today"]')).toBeVisible();
+  await expect(page.locator('.mw-row', { hasText: OVERDUE }).locator('[data-due="overdue"]')).toBeVisible();
+  await expect(page.locator('.mw-row', { hasText: TODAY }).locator('[data-due="today"]')).toBeVisible();
 
   // 甘特左欄
   await page.goto(`/tasks/gantt${q}`);

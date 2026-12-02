@@ -1,4 +1,4 @@
-/* 個人清單 + PinButton（docs/design/personal.md）；只用 core token，不新增色碼 */
+/* 我的工作（原個人清單）+ PinButton（docs/design/ui-b-p2.md、personal.md）；只用 core token，不新增色碼 */
 
 /* 本檔可能早於全域樣式載入：先宣告與 Tailwind 相同的 layer 順序，避免 components 被排到 base 之前 */
 @layer theme, base, components, utilities;
@@ -50,13 +50,32 @@
   }
   .pl-head {
     display: flex;
-    align-items: center;
-    gap: var(--space-4);
+    align-items: flex-end;
+    gap: var(--space-3) var(--space-4);
     flex-wrap: wrap;
   }
   .pl-readonly {
-    flex: 1 1 360px;
     min-width: 0;
+  }
+  /* 頁首：今天的日期 + 一行摘要 */
+  .mw-lede {
+    flex: 1 1 320px;
+    min-width: 0;
+  }
+  .mw-today {
+    margin: 0;
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-tertiary);
+  }
+  .mw-summary {
+    margin: 2px 0 0;
+    font-size: var(--text-lg);
+    line-height: var(--text-lg--line-height);
+    font-weight: var(--font-semibold);
+    color: var(--color-text);
+    text-wrap: pretty;
   }
   .pl-link {
     color: var(--color-accent-text);
@@ -129,6 +148,16 @@
   .pl-card-count {
     border-radius: var(--radius-full);
   }
+  .pl-card-note {
+    min-width: 0;
+    margin-left: var(--space-1);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    color: var(--color-text-tertiary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .pl-card-controls {
     margin-left: auto;
     display: flex;
@@ -160,103 +189,333 @@
     padding: 0 var(--space-4) var(--space-3);
   }
 
-  /* ── 任務列 ─────────────────────── */
-  .pl-task-list {
+  /* ── 我的工作：依時間分組的清單 ─────────────────────── */
+  /* 狀態選單是就地展開的浮層，卡片不能裁切 */
+  .mw-agenda {
+    overflow: visible;
+  }
+  .mw-group + .mw-group {
+    border-top: 1px solid var(--color-border-subtle);
+  }
+  .mw-group-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    height: 32px;
+    margin: 0;
+    padding: 0 var(--space-4);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    font-weight: var(--font-semibold);
+    color: var(--color-text-secondary);
+    background: var(--color-bg);
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+  .mw-group:first-child .mw-group-head {
+    border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0;
+  }
+  .mw-group[data-bucket='overdue'] .mw-group-label {
+    color: var(--color-status-overdue-text);
+  }
+  .mw-group[data-bucket='today'] .mw-group-label {
+    color: var(--color-warning-text);
+  }
+  .mw-group-sep {
+    color: var(--color-text-tertiary);
+  }
+  .mw-group-count {
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-tertiary);
+  }
+  .mw-list {
     list-style: none;
     margin: 0;
     padding: 0;
   }
-  .pl-task-row {
+  .mw-row {
     display: flex;
     align-items: center;
     gap: var(--space-2);
     min-height: var(--row-height);
-    padding: 0 var(--space-3) 0 0;
+    padding: 0 var(--space-3) 0 var(--space-2);
     border-bottom: 1px solid var(--color-border-subtle);
     cursor: pointer;
   }
-  .pl-task-row:last-child {
+  .mw-list > .mw-row:last-child {
     border-bottom: 0;
   }
-  .pl-task-row:hover {
+  .mw-row:hover {
     background: var(--color-surface-hover);
   }
-  .pl-task-main {
-    flex: 1;
-    min-width: 0;
-    align-self: stretch;
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    padding: 0 0 0 var(--space-4);
-    outline: none;
-    border-radius: var(--radius-sm);
+  /* 唯讀（檢視其他成員）：沒有完成圈，標題對齊分組標題 */
+  .mw-row[data-readonly] {
+    padding-left: var(--space-3);
   }
-  .pl-task-main:focus-visible {
+
+  /* 完成圈：一次點擊完成 */
+  .mw-check {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-full);
+    color: transparent;
+  }
+  button.mw-check {
+    cursor: pointer;
+  }
+  .mw-check-ring {
+    display: inline-grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border: 1.5px solid var(--color-border-strong);
+    border-radius: var(--radius-full);
+    background: var(--color-surface);
+    transition:
+      border-color var(--duration-fast) var(--ease-standard),
+      background-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
+  }
+  button.mw-check:hover .mw-check-ring {
+    border-color: var(--color-success);
+    background: var(--color-success-soft);
+    color: var(--color-success-text);
+  }
+  .mw-check[data-checked] .mw-check-ring {
+    border-color: var(--color-success);
+    background: var(--color-success);
+    color: var(--color-text-on-accent);
+  }
+  button.mw-check:focus-visible {
     outline: 2px solid var(--color-focus-ring);
     outline-offset: -2px;
   }
-  .pl-task-main > .ui-status-badge {
-    flex: none;
-  }
-  .pl-task-title {
-    flex: 1;
+
+  .mw-title {
+    flex: 1 1 0;
     min-width: 0;
+    align-self: stretch;
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-sm);
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
+    text-align: left;
+    color: var(--color-text);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    cursor: pointer;
   }
-  .pl-task-row.is-done .pl-task-title {
+  .mw-title:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+  }
+  .mw-row.is-done .mw-title {
     color: var(--color-text-tertiary);
     text-decoration: line-through;
   }
-  .pl-task-assignee {
-    display: inline-flex;
+  .mw-meta {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex: none;
+    min-width: 0;
+  }
+  .mw-meta .ui-popover-anchor {
     flex: none;
   }
-  .pl-task-project {
+  .mw-status,
+  .mw-waiting,
+  .mw-kind {
+    flex: none;
+  }
+  .mw-menu-gap {
+    display: inline-block;
+    width: 16px;
+  }
+  .mw-project,
+  .mw-kind-slot {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
     flex: none;
-    max-width: 140px;
+    width: 132px;
+    min-width: 0;
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
   }
-  .pl-task-project-name {
+  .mw-project-name {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .pl-task-due {
+  .mw-date {
     flex: none;
-    width: 76px;
+    width: 64px;
     text-align: right;
     font-size: var(--text-xs);
     line-height: var(--text-xs--line-height);
     font-variant-numeric: tabular-nums;
     color: var(--color-text-secondary);
+    white-space: nowrap;
   }
-  .pl-task-due.is-overdue {
-    color: var(--color-status-overdue-text);
+  .mw-date--start {
+    width: auto;
+    min-width: 64px;
   }
-  .pl-task-updated {
-    flex: none;
-    width: 64px;
-    text-align: right;
-    font-size: var(--text-xs);
-    color: var(--color-text-tertiary);
-  }
-  .pl-task-pin {
+  .mw-pin {
     display: inline-flex;
     flex: none;
     min-width: 28px;
   }
+  .mw-more {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 32px;
+    padding: 0 var(--space-4) 0 calc(var(--space-2) + 32px + var(--space-2) + var(--space-1));
+    border-top: 1px solid var(--color-border-subtle);
+    font-size: var(--text-sm);
+    color: var(--color-accent-text);
+    text-align: left;
+    cursor: pointer;
+  }
+  .mw-more:hover {
+    background: var(--color-surface-hover);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .mw-more:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+  }
+  .mw-note {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--color-border-subtle);
+    font-size: var(--text-sm);
+    color: var(--color-text-tertiary);
+  }
+  .mw-foot {
+    display: flex;
+    justify-content: flex-end;
+    padding: var(--space-2) var(--space-4);
+    border-top: 1px solid var(--color-border-subtle);
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
 
-  /* ── 自由待辦 ─────────────────────── */
+  /* ── 右側小卡：等我回覆 / 我標記的 ─────────────────────── */
+  .mw-side-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mw-hint {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    color: var(--color-text-tertiary);
+  }
+  .mw-reply,
+  .mw-pinrow {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding-right: var(--space-2);
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+  .mw-reply {
+    align-items: flex-start;
+  }
+  .mw-side-list > li:last-child {
+    border-bottom: 0;
+  }
+  .mw-reply:hover,
+  .mw-pinrow:hover {
+    background: var(--color-surface-hover);
+  }
+  .mw-reply-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-1) var(--space-3) var(--space-4);
+    text-align: left;
+    cursor: pointer;
+  }
+  .mw-reply-main:focus-visible,
+  .mw-pinrow-main:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+  }
+  .mw-reply-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+  }
+  .mw-reply-line {
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+  }
+  .mw-reply-line strong {
+    font-weight: var(--font-semibold);
+  }
+  .mw-reply-excerpt {
+    color: var(--color-text-secondary);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .mw-reply-time {
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    color: var(--color-text-tertiary);
+  }
+  .mw-reply-dismiss {
+    flex: none;
+    margin-top: var(--space-2);
+    color: var(--color-text-tertiary);
+  }
+  .mw-pinrow {
+    min-height: var(--row-height);
+  }
+  .mw-pinrow-main {
+    flex: 1;
+    min-width: 0;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-1) 0 var(--space-4);
+    text-align: left;
+    cursor: pointer;
+  }
+  .mw-pinrow-main > .ui-status-badge {
+    flex: none;
+  }
+  .mw-pinrow-title {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    color: var(--color-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ── 個人待辦 ─────────────────────── */
   .pl-add {
     padding: var(--space-3) var(--space-4);
     border-bottom: 1px solid var(--color-border-subtle);
@@ -484,10 +743,6 @@
   .pl-page[data-inspector='true'] .pl-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* 開著 inspector 時只剩單欄：把自由待辦排到最前面，被點的那一列不會被推到畫面外 */
-  .pl-page[data-inspector='true'] .pl-card--todos {
-    order: -1;
-  }
   .pl-todo-row.is-static .pl-todo-line {
     padding-left: 24px;
   }
@@ -625,16 +880,17 @@
     .pl-grid {
       grid-template-columns: minmax(0, 1fr) 320px;
     }
-    .pl-task-project-name {
+    .mw-project,
+    .mw-kind-slot {
+      width: auto;
+    }
+    .mw-project-name {
       display: none;
     }
   }
   @media (max-width: 1023px) {
     .pl-grid {
       grid-template-columns: minmax(0, 1fr);
-    }
-    .pl-task-project {
-      display: none;
     }
     .pl-todo-handle,
     .pl-todo-actions {
@@ -649,13 +905,111 @@
       height: 36px;
     }
   }
+  /* 手機：每列兩行。第一行完成圈 + 標題，第二行狀態、到期日、專案（都看得到） */
   @media (max-width: 767px) {
-    .pl-task-due,
-    .pl-task-main > .ui-status-badge {
-      display: none;
-    }
+    /* 匯報與成員切換排成一行，清單盡量往上 */
     .pl-head-actions {
       margin-left: 0;
+      width: 100%;
+      flex-wrap: nowrap;
+    }
+    .pl-head-actions > .ui-btn {
+      flex: none;
+    }
+    .pl-switch {
+      flex: 1;
+      min-width: 0;
+    }
+    .pl-switch-label {
+      display: none;
+    }
+    .pl-switch .ui-popover-anchor,
+    .pl-switch-select {
+      width: 100%;
+    }
+    .mw-row {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) auto;
+      grid-template-rows: auto auto;
+      column-gap: var(--space-1);
+      row-gap: 2px;
+      min-height: 56px;
+      padding: var(--space-2) var(--space-2) var(--space-2) 0;
+    }
+    .mw-row[data-readonly] {
+      grid-template-columns: 0 minmax(0, 1fr) auto;
+      padding-left: var(--space-3);
+    }
+    .mw-check {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+      width: 44px;
+      height: 44px;
+      align-self: center;
+    }
+    .mw-check-ring {
+      width: 22px;
+      height: 22px;
+    }
+    .mw-title {
+      grid-column: 2;
+      grid-row: 1;
+      align-self: auto;
+      padding: 2px var(--space-1);
+      font-size: var(--text-base);
+      line-height: var(--text-base--line-height);
+      white-space: normal;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow-wrap: anywhere;
+    }
+    .mw-meta {
+      grid-column: 2;
+      grid-row: 2;
+      flex-wrap: wrap;
+      row-gap: var(--space-1);
+      padding: 0 var(--space-1) 2px;
+    }
+    .mw-date {
+      order: 1;
+      width: auto;
+      text-align: left;
+    }
+    .mw-date--none {
+      display: none;
+    }
+    .mw-date--start {
+      min-width: 0;
+    }
+    .mw-project,
+    .mw-kind-slot {
+      order: 2;
+      flex: 0 1 auto;
+      width: auto;
+      font-size: var(--text-xs);
+    }
+    .mw-project-name {
+      display: inline;
+    }
+    .mw-pin {
+      grid-column: 3;
+      grid-row: 1 / span 2;
+      align-self: center;
+    }
+    .mw-pin:empty {
+      display: none;
+    }
+    .mw-more {
+      height: 44px;
+      padding-left: calc(44px + var(--space-1) + var(--space-1));
+    }
+    .mw-summary {
+      font-size: var(--text-base);
+      line-height: var(--text-base--line-height);
+    }
+    .pl-card-note {
+      white-space: normal;
     }
   }
 
