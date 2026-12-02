@@ -239,9 +239,20 @@ def parse_document(raw: bytes | str | dict[str, Any]) -> dict[str, Any]:
             p["doneAt"] = p["updatedAt"]
         elif not p["isDone"]:
             p["doneAt"] = None
+    normalize_feedback_items(doc["feedbackItems"])
     _check_integrity(doc)
     doc[DEP_KEY] = _parse_dependencies(doc.get(DEP_KEY) or [])
     return doc
+
+
+def normalize_feedback_items(items: list[dict[str, Any]]) -> None:
+    """回報箱（0024，docs/design/report-box.md）的狀態與關聯一致：
+    舊版的 scheduled → open（排程日照常保留）；有 taskUid 的未解決回報為 converted；converted 卻沒有 taskUid → open。
+    匯入與 sync-push 共用，讓舊版電腦上傳的資料與中央比對時不會因狀態名稱不同而誤判為衝突。"""
+    for f in items:
+        if f["status"] == "resolved":
+            continue
+        f["status"] = "converted" if f.get("taskUid") else "open"
 
 
 def _check_integrity(doc: dict[str, Any]) -> None:

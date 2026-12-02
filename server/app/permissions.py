@@ -40,7 +40,7 @@ CONFIGURABLE_ROLES: tuple[Role, ...] = ("manager", "user")
 CAPABILITIES: dict[str, Role] = {
     # ── user：一般協作（全員）──
     "tasks.edit": "user",  # 任務 CRUD（全員可互改，含軟刪除）
-    "feedback.edit": "user",  # 回饋
+    "feedback.edit": "user",  # 回報箱：新增回報；編輯 / 刪除 / 解決自己的回報
     "personal.edit": "user",  # 個人清單
     "eng.edit": "user",  # 問題與 worktree 紀錄（含 GitHub 同步 / 匯入 / 建立 issue、回收區還原、確認可疑回報）
     "eng.status.manage": "user",  # 工程追蹤的問題 / 工作樹狀態：新增、改名、改色、排序、封存、刪除未使用的自訂狀態
@@ -65,6 +65,7 @@ CAPABILITIES: dict[str, Role] = {
     "sync.resolve": "manager",  # 多台電腦同步：處理待確認衝突、檢視同步紀錄
     "comments.moderate": "manager",  # 任務討論區：刪除他人的訊息、標記任何討論串已解決
     "tasks.lock": "manager",  # 鎖定 / 解鎖任務描述；鎖定後仍可修改描述
+    "feedback.manage": "manager",  # 回報箱：轉成任務、處理任何人的回報（docs/design/report-box.md）
     "automations.manage": "manager",  # 全域自動化規則（任何任務發生事件都會檢查）的新增 / 修改 / 刪除
     # ── root（damageable-command）──
     "data.backup_db": "root",  # 完整資料庫 .db 備份下載（含密碼雜湊與 session）
@@ -97,7 +98,8 @@ CAPABILITY_INFO: dict[str, tuple[str, str, str]] = {
     "projects.create": ("建立專案", "新增專案", "work"),
     "projects.manage": ("管理專案", "專案改名、改色、排序與封存", "work"),
     "properties.edit": ("自訂欄位", "新增與編輯任務的自訂欄位", "work"),
-    "feedback.edit": ("問題回饋", "新增與編輯問題回饋", "work"),
+    "feedback.edit": ("回報箱", "新增回報；編輯、刪除、標記解決自己的回報", "work"),
+    "feedback.manage": ("管理回報箱", "把回報轉成任務，並可編輯、標記已解決、刪除任何人的回報", "work"),
     "personal.edit": ("個人清單", "使用自己的個人清單", "work"),
     "comments.write": ("任務討論", "在任務討論區留言、回覆，並編輯或刪除自己的訊息", "work"),
     "comments.moderate": ("管理任務討論", "刪除他人在任務討論區的訊息、標記任何討論串為已解決", "work"),

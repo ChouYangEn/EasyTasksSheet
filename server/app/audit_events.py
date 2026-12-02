@@ -90,7 +90,9 @@ def _compact(snap: dict[str, Any]) -> dict[str, Any]:
 # ── 任務 ─────────────────────────────────────────────────
 
 
-def task_created(conn: sqlite3.Connection, actor: Any, row: Any, ts: int, source: str = "web") -> int | None:
+def task_created(
+    conn: sqlite3.Connection, actor: Any, row: Any, ts: int, source: str = "web", note: str | None = None
+) -> int | None:
     return record_audit(
         conn,
         actor=actor,
@@ -104,6 +106,7 @@ def task_created(conn: sqlite3.Connection, actor: Any, row: Any, ts: int, source
         source=source,
         revertable=True,
         entity_label=row["title"],
+        note=note,
         ts=ts,
     )
 
