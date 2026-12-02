@@ -35,7 +35,6 @@ import {
   type RangePick,
 } from '../lib/dates.ts';
 import { Icon } from './Icon.tsx';
-import './date.css';
 
 /*
  * 全站共用的日期選擇（docs/design/date-picker.md）：

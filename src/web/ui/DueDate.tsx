@@ -1,6 +1,5 @@
 import { todayString } from '../lib/format.ts';
 import { dueAttrs, formatLongDate, formatShortYmd } from '../lib/dates.ts';
-import './date.css';
 
 /**
  * 到期日顯示（全站共用）：未完成且已過期 → overdue 色；今天到期 → warning 色；已完成不標。
