@@ -340,6 +340,6 @@ fable 三方審查與修正：
 
 測試：vitest 新增 `features/personal/agenda.test.ts`（39 個：跨週、週日／週一邊界、時區、沒有日期、只有開始日、混排順序、摘要句、等我回覆的篩選）；E2E 新增 `my-work.spec.ts`（7 個：分組標題數量與待辦混排、390 寬看得到狀態與到期日、完成圈 + `Ctrl+Z` / 提示復原 + 狀態選單、待辦勾選與復原、等我回覆、空畫面按鈕、檢視他人唯讀）；`personal.spec.ts`、`date-picker.spec.ts` 依新版面更新（沒有刪測試）。另以 `BASE_PATH=/easytasks` 建置實際點過這一頁的導航（開任務、開待辦、等我回覆、切換成員、回到我的工作、重新整理），都留在 `/easytasks/me` 底下。
 
-驗收數字（實測）：`npm run check` 全過（lint、typecheck、vitest 626 / 51 檔、pytest 943、build）；`E2E_PORT=4022 npx playwright test` 129/129（retries 0、無 skip；新增 `my-work.spec.ts` 7 個）。
+驗收數字（實測）：`npm run check` 全過（lint、typecheck、vitest 657 / 52 檔、pytest 943、build）；`E2E_PORT=4022 npx playwright test` 135/135（retries 0、無 skip；新增 `my-work.spec.ts` 7 個）。以上為合併最新 `main`（含 `claude/ui-command`）後重跑的數字；合併前本分支單獨為 vitest 626、E2E 129/129。
 
 已知限制：見設計文件 §10（「等我回覆」是近似；P1 合併前從空畫面新增的任務沒有負責人、不會出現在這一頁；一週固定週一到週日）。
