@@ -32,7 +32,7 @@ TasksSheets 是給實驗室內部用的多人任務 / 專案管理網站。本�
 
 | 頁面（路由）                          | 功能                                                                                                                 |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| 總覽 `/`                              | 每位成員的進行中任務卡、近三週完成 / 處理件數；語氣中性、不排名（[product-principles.md](product-principles.md)）   |
+| 總覽 `/`                              | 每位成員的進行中任務卡、近三週完成 / 處理件數；語氣中性、不排名（[product-principles.md](product-principles.md)）；「工程問題」區塊（未結案數 + 最近更新 5 筆，點一筆開到 `/eng?issue=<id>`，[design/gantt-overview.md §B6](design/gantt-overview.md)）   |
 | 任務 `/tasks/list` `kanban` `gantt`   | 清單（就地編輯、快速新增、自訂欄位、拖曳列換群組 / 排序；標題旁徽章放不下時收成「+N」）、看板（拖曳改狀態與排序）、甘特圖；可直接管理狀態與專案。詳情抽屜：相關任務（`task_relations`，0013）與複製任務（`features/task_relations.py`，[design/task-list.md §13](design/task-list.md)）、待辦清單 checklist（`task_checklist_items` 0014，列表 / 看板顯示 ☑ 3/5 徽章，[design/task-list.md §16](design/task-list.md)）、下方討論區（討論串、@提及、未讀徽章）與描述鎖定（[task-discussion.md](design/task-discussion.md)） |
 | 延遲鏈 `/tasks/delay-link`          | 任務依賴（前置任務 → 等待中的任務，禁止循環）、看板琥珀色「等待中 · 預計延後 N 天」、整條依賴鏈與最長延遲路徑（[design/delay-link.md](design/delay-link.md)） |
 | 甘特圖依賴 / 任務「只看」             | 甘特圖畫依賴箭頭、等待中與時程衝突標示（琥珀色、提示寫出兩個日期與差幾天），右上「顯示依賴」開關記住選擇；任務區 FilterBar「只看」條件（網址 `focus`：時程衝突 / 關鍵前置任務 / 逾期 / 7 天內到期 / 一陣子沒更新 / 尚未排程），清單 / 看板 / 甘特圖共用；總覽「逾期 查看 →」帶 `focus=overdue`（[design/admin-oversight.md](design/admin-oversight.md)） |
@@ -41,7 +41,7 @@ TasksSheets 是給實驗室內部用的多人任務 / 專案管理網站。本�
 | 問題回饋 `/feedback`                  | 回饋 / 問題清單與月曆排程（拖曳排程）                                                                                |
 | 個人清單 `/me`                        | 我的任務、釘選、自由待辦（含延後 / 取消等小狀態）；「產生匯報報告」依日期區間彙整完成事項（`personal_report.py`、`personal_items.done_at` 0020，規格見 [design/personal.md §10](design/personal.md)） |
 | 個人設定 `/settings`                  | 改顯示名稱、帳號、密碼（改密碼後其他裝置登出）；「Email 通知」：Email、即時 / 每日摘要 / 關閉、逐項事件、寄測試信（[design/notifications.md](design/notifications.md)） |
-| 工程追蹤 `/eng`                       | 問題（含附件圖片 / 影片 / 檔案、連結預覽、選配 GitHub 連動）、工作樹（worktree）紀錄、自訂狀態、掃描本機專案、貼上 `git worktree list` 快速登記、回收區；工作樹分頁「每人一份」（`?user=<id|all>` 檢視切換，唯讀他人，負責人預設自己，見 [design/eng-tracking.md §15](design/eng-tracking.md)） |
+| 工程追蹤 `/eng`                       | 問題（含附件圖片 / 影片 / 檔案、連結預覽、選配 GitHub 連動）、工作樹（worktree）紀錄、自訂狀態、掃描本機專案、貼上 `git worktree list` 快速登記、回收區；工作樹分頁「每人一份」（`?user=<id|all>` 檢視切換，唯讀他人，負責人預設自己，見 [design/eng-tracking.md §15](design/eng-tracking.md)）；worktree 所屬專案（依 repo 自動對應 / 手動指定、依專案篩選，§16，0024）；中文路徑亂碼的偵測與以正確路徑覆蓋（§2.1，`worktree_path.py`） |
 | 成員管理 `/admin/users`               | 新增 / 停用 / 重設密碼 / 角色 / 解鎖（`members.manage`）                                                             |
 | 資料管理 `/admin/data`                | JSON 匯出 / 匯入（預覽、衝突策略）、完整 .db 備份下載（root）                                                        |
 | 資料同步 `/admin/data/sync`           | 多台電腦 sync-push 的來源金鑰與待確認衝突                                                                            |
@@ -65,7 +65,7 @@ server/
   cli.py                 管理指令：user-add / backup / restore / export / import / sync-push / scan-worktrees / attachments-prune
   sync_client.py         sync-push 本機端
   e2e_setup.py           E2E 前建立專用 DB 與固定帳號
-  migrations/            0000_init.sql … 0022_notifications.sql（共 23 個，下一個編號 0023），啟動時自動套用
+  migrations/            0000_init.sql … 0023_worktree_project.sql（共 24 個，下一個編號 0024），啟動時自動套用
   app/
     main.py / app.py     組裝 app、掛全部 router、middleware（CSRF、登入、寫入權限守門）
     config.py            唯一的環境變數來源（預設值、驗證）
@@ -100,7 +100,7 @@ docs/                    規格與說明；docs/design/ 為各頁面介面規格
 | 總覽          | `overview.py`、`_overview_compute.py`      | `overview/`                   |
 | 回饋 / 月曆   | `feedback.py`                              | `feedback/`、`calendar/`      |
 | 個人清單      | `personal.py`                              | `personal/`                   |
-| 工程追蹤      | `eng.py`、`eng_status.py`、`eng_attach.py`、`eng_paste.py`（+ `worktree_paste.py` 解析器） | `eng/`                        |
+| 工程追蹤      | `eng.py`、`eng_status.py`、`eng_attach.py`、`eng_paste.py`（+ `worktree_paste.py` 解析器、`worktree_path.py` 路徑編碼 / 亂碼比對、`worktree_scan.py` 掃描） | `eng/`（`projectModel.ts` 專案篩選）；總覽的 `overview/EngIssues.tsx` |
 | 成員 / 權限   | `admin.py`、`users.py`、`permissions_admin.py` | `admin/`                  |
 | 資料匯出入 / 備份下載 | `data_admin.py`                    | `admin/DataPage.tsx`          |
 | 多電腦同步    | `sync_push.py`、`sync.py`（SSE）           | `admin/SyncPage.tsx`          |
@@ -304,7 +304,7 @@ npx prettier --check .
 
 1. **後端 router**：在 `server/app/features/<name>.py` 建 `APIRouter`，於 `server/app/app.py` 以 `app.include_router(<name>.router, prefix="/api/<name>")` 掛上；請求內容用 pydantic 驗證（`schemas.py` 或該檔內），錯誤用 `errors.py` 的 `HttpError`。需登入的路由預設就受 `api_guard` 保護；免登入的要加進 `PUBLIC_PATHS`（慎用）。
 2. **寫入要記變更流水**：在 transaction 內呼叫 `record_change(conn, entity_type, id, action, actor, t)`，SSE 才會推給其他使用者；前端 `src/web/lib/sync.ts` 的 `ENTITY_QUERY_KEYS` 依 `entity_type` 重抓對應查詢（新的 entity_type 要在此登記）。
-3. **migration 編號**：在 `server/migrations/` 新增下一個編號（目前為 `0023_<說明>.sql`）（四位數字連號，**已合併的 migration 不要修改**）。純 SQL，語句可用 `--> statement-breakpoint` 分隔；啟動時自動套用。需要的 trigger / uid 欄位參考 `0005_uid.sql`。
+3. **migration 編號**：在 `server/migrations/` 新增下一個編號（目前為 `0024_<說明>.sql`）（四位數字連號，**已合併的 migration 不要修改**）。純 SQL，語句可用 `--> statement-breakpoint` 分隔；啟動時自動套用。需要的 trigger / uid 欄位參考 `0005_uid.sql`。
 4. **權限 capability 登錄**：在 `server/app/permissions.py` 的 `CAPABILITIES` 加入 `名稱: 最低角色`，在 `CAPABILITY_INFO` 補中文名稱 / 說明 / 分組；端點用 `Depends(require("名稱"))`；寫入類的一般協作路徑則加進 `WRITE_GUARDS`。受保護項目加進 `PROTECTED_CAPABILITIES`。前端名稱表 `src/shared/permissions.ts` 要同步（pytest 會比對兩邊一致）。新 capability 不需 migration，自動採預設。更新 [permissions.md](permissions.md) 的矩陣。
 5. **前端 feature 資料夾**：`src/web/features/<name>/` 放頁面元件、`api.ts`（fetch 與 TanStack Query hooks）、`model.ts`（純邏輯，附 `model.test.ts`）、`<name>.css`；在 `src/web/routes.tsx` 註冊路由、`src/shared/<name>.ts` 放 zod schema；導覽項目依 capability 以 `useCan()` 顯示。
 6. **介面規格**：先在 `docs/design/<name>.md` 寫規格（現有 19 份可參考）。

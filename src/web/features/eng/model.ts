@@ -122,6 +122,25 @@ export function pathKey(p: string): string {
   return s;
 }
 
+/**
+ * 路徑可能有亂碼：含 U+FFFD 或 `?`（Windows 路徑不允許 `?`，git 也不會輸出）。
+ * 典型來源：在中文 Windows 的 PowerShell 5.1 執行 `git worktree list | Set-Clipboard`（以 cp950 解讀 UTF-8）。
+ * 伺服器另會偵測「可完整還原的 cp950 亂碼」（WorktreeRecord.pathSuspect）。
+ */
+export const looksGarbled = (path: string) => /[�?]/.test(path);
+
+/** 從其他頁面（總覽）開到某個問題：/eng?issue=<id>（問題分頁） */
+export const ISSUE_PARAM = 'issue';
+
+export function readIssueFocus(sp: URLSearchParams): number | null {
+  const raw = sp.get(ISSUE_PARAM);
+  if (!raw || !/^\d{1,15}$/.test(raw)) return null;
+  const n = Number(raw);
+  return n > 0 ? n : null;
+}
+
+export const issueHref = (id: number) => `/eng?${ISSUE_PARAM}=${id}`;
+
 /** 紀錄對應的回報（同電腦群組內、同路徑） */
 export function reportFor(group: MachineGroup, path: string): WorktreeReport | undefined {
   const k = pathKey(path);

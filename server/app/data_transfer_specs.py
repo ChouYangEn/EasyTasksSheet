@@ -242,10 +242,13 @@ SPECS: tuple[Spec, ...] = (
             _UPDATED,
             # eng-v2（0011）新增欄位：舊匯出檔沒有時用預設值
             F("machineId", "machine_id", "str", True, 64, default=None),
-            F("source", "source", "str", extra=("manual", "report", "scan"), default="manual"),
+            F("source", "source", "str", extra=("manual", "report", "scan", "paste"), default="manual"),
             F("repo", "repo", "str", extra=200, default=""),
             F("headSha", "head_sha", "str", True, 64, default=None),
             F("deletedAt", "deleted_at", "int", True, default=None),
+            # 所屬專案（0024）：projectSet = false 為自動對應（projectUid 不使用）
+            F("projectUid", "project_id", "ref", True, "projects", default=None),
+            F("projectSet", "project_set", "bool", default=False),
         ),
         title="path",
     ),

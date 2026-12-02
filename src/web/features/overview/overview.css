@@ -536,3 +536,112 @@
     }
   }
 }
+
+/* ── 工程問題（§B6）：未結案數 + 最近更新的幾筆；0 筆時一行 ── */
+@layer components {
+  .ov-eng-card {
+    gap: 0;
+    padding: var(--space-2) var(--space-4);
+  }
+  .ov-eng-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .ov-eng-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 36px;
+    min-width: 0;
+    font-size: var(--text-sm);
+  }
+  .ov-eng-row + .ov-eng-row {
+    border-top: 1px solid var(--color-border-subtle);
+  }
+  .ov-eng-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--color-text);
+    text-decoration: none;
+  }
+  .ov-eng-title:hover {
+    color: var(--color-accent-text);
+  }
+  .ov-eng-title:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+  .ov-eng-project {
+    flex: none;
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--color-text-secondary);
+  }
+  .ov-eng-owner {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex: none;
+    max-width: 140px;
+    color: var(--color-text-secondary);
+  }
+  .ov-eng-owner-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ov-eng-updated {
+    flex: none;
+  }
+  .ov-eng-more {
+    align-self: flex-start;
+    padding: var(--space-2) 0;
+  }
+  .ov-eng-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-2) 0;
+  }
+  /* 0 筆：精簡的一行，不佔大位置 */
+  .ov-eng-empty {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-3);
+    margin: 0;
+    padding: var(--space-2) var(--space-4);
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xs);
+  }
+  .ov-eng-empty-title {
+    font-weight: var(--font-semibold);
+    color: var(--color-text);
+  }
+  @media (max-width: 767px) {
+    .ov-eng-row {
+      flex-wrap: wrap;
+      row-gap: var(--space-1);
+      padding: var(--space-2) 0;
+    }
+    .ov-eng-title {
+      flex-basis: calc(100% - 120px);
+    }
+    .ov-eng-project {
+      max-width: none;
+    }
+  }
+}

@@ -566,7 +566,18 @@ def _sync_push(argv: list[str]) -> int:
     return sync_push_cmd(argv)
 
 
+def _safe_console() -> None:
+    """輸出被導向檔案 / 管線時（Windows 預設 cp950），遇到無法編碼的字元改以 ? 取代，不讓指令中斷
+    （例如 scan-worktrees 列出含特殊字元的路徑；寫入資料庫的路徑不受影響）"""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")  # type: ignore[union-attr]
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv: list[str]) -> int:
+    _safe_console()
     if argv[:1] in (["-h"], ["--help"]):
         print(USAGE)
         return 0
