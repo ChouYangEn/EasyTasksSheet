@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
+import { openHelp, openPalette, PALETTE_ATTR } from '../features/command/store.ts';
 import {
   FILTER_SEARCH_ATTR,
   GLOBAL_QUICKADD_ATTR,
   isEditableTarget,
+  isPaletteShortcut,
   resolveShortcut,
   resolveUndoShortcut,
   shortcutsSuspended,
@@ -12,7 +14,7 @@ import { performUndo, undoManager } from '../lib/undo.ts';
 
 const G_TIMEOUT_MS = 1200;
 
-/** 掛載全域快捷鍵（N、/、G 序列、[、Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y） */
+/** 掛載全域快捷鍵（N、/、?、G 序列、[、Ctrl+K、Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y） */
 export function useGlobalShortcuts(toggleSidebar: () => void) {
   const navigate = useNavigate();
   const toggleRef = useRef(toggleSidebar);
@@ -23,6 +25,16 @@ export function useGlobalShortcuts(toggleSidebar: () => void) {
   useEffect(() => {
     let pendingG = false;
     let timer: number | undefined;
+    // Ctrl+K / Cmd+K：開啟命令面板。焦點在輸入框裡也要能開，而不少輸入框（例如頂欄快速新增）會
+    // stopPropagation，所以在 capture 階段攔；開著其他對話框、鍵盤拖曳中、輸入法組字中不觸發。
+    const onPaletteKey = (e: KeyboardEvent) => {
+      if (e.isComposing || !isPaletteShortcut(e) || shortcutsSuspended()) return;
+      const dialog = document.querySelector('dialog[open]');
+      if (dialog && !dialog.hasAttribute(PALETTE_ATTR)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openPalette();
+    };
     const onKey = (e: KeyboardEvent) => {
       const undoKind = e.defaultPrevented || e.isComposing ? null : resolveUndoShortcut(e);
       if (undoKind) {
@@ -57,10 +69,15 @@ export function useGlobalShortcuts(toggleSidebar: () => void) {
         case 'goto':
           navigate(action.path);
           break;
+        case 'show-help':
+          openHelp();
+          break;
       }
     };
+    window.addEventListener('keydown', onPaletteKey, true);
     window.addEventListener('keydown', onKey);
     return () => {
+      window.removeEventListener('keydown', onPaletteKey, true);
       window.removeEventListener('keydown', onKey);
       window.clearTimeout(timer);
     };

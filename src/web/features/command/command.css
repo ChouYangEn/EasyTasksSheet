@@ -1,0 +1,353 @@
+/* 命令面板（Ctrl+K）、快捷鍵說明、頂欄搜尋鈕（docs/design/ui-b-p6.md）；只用 core token，不新增色碼 */
+
+/* 本檔可能早於全域樣式載入：先宣告與 Tailwind 相同的 layer 順序 */
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* ── 頂欄搜尋鈕 ───────────────────────── */
+  .header-search {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    width: 200px;
+    height: var(--control-md);
+    padding: 0 6px 0 10px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-xs);
+    color: var(--color-text-tertiary);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+    transition:
+      border-color var(--duration-fast) var(--ease-standard),
+      background-color var(--duration-fast) var(--ease-standard);
+  }
+  .header-search:hover {
+    border-color: var(--color-border-strong);
+    color: var(--color-text-secondary);
+  }
+  .header-search:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
+    border-color: var(--color-accent);
+  }
+  .header-search-text {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .header-search-kbd {
+    display: inline-flex;
+    gap: 2px;
+  }
+  /* 窄螢幕：縮成圖示按鈕（外觀同頂欄其他圖示鈕） */
+  @media (max-width: 1279px) {
+    .header-search {
+      width: var(--control-md);
+      padding: 0;
+      justify-content: center;
+      border-color: transparent;
+      background: transparent;
+      box-shadow: none;
+      color: var(--color-text-secondary);
+    }
+    .header-search:hover {
+      border-color: transparent;
+      background: var(--color-surface-hover);
+      color: var(--color-text);
+    }
+    .header-search-text,
+    .header-search-kbd {
+      display: none;
+    }
+  }
+
+  /* ── 命令面板 ─────────────────────────── */
+  .cmdk {
+    width: min(600px, calc(100vw - 32px));
+    max-height: min(560px, calc(100vh - 12vh - 32px));
+    margin: 12vh auto auto;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-xl);
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow:
+      0 0 0 1px rgba(16, 24, 40, 0.06),
+      var(--shadow-lg);
+    overflow: hidden;
+  }
+  .cmdk::backdrop {
+    background: var(--color-overlay);
+  }
+  .cmdk[open] {
+    display: flex;
+    flex-direction: column;
+    /* 沿用對話框的進場動畫（styles/motion.css），用較短的時間；減少動態時 token 為 0ms */
+    animation: ui-dialog-in var(--duration-fast) var(--ease-enter);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cmdk[open] {
+      animation: none;
+    }
+  }
+  .cmdk-input-row {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .cmdk-input-icon {
+    flex: none;
+    color: var(--color-text-tertiary);
+  }
+  .cmdk-input {
+    flex: 1;
+    min-width: 0;
+    height: 48px;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    /* 16px：iOS 不會因為字太小而自動放大頁面 */
+    font-size: var(--text-lg);
+  }
+  .cmdk-input::placeholder {
+    color: var(--color-text-tertiary);
+  }
+  .cmdk-esc {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: var(--text-xs);
+    color: var(--color-text-tertiary);
+  }
+  .cmdk-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 4px 0 8px;
+    scroll-padding-block: 32px 8px;
+  }
+  .cmdk-group-label {
+    padding: 8px 16px 4px;
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    font-weight: var(--font-semibold);
+    color: var(--color-text-tertiary);
+  }
+  .cmdk-group-note {
+    padding: 4px 16px 6px;
+    font-size: var(--text-sm);
+    color: var(--color-text-tertiary);
+  }
+  .cmdk-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 36px;
+    margin: 0 6px;
+    padding: 6px 10px;
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    cursor: pointer;
+  }
+  .cmdk-item[aria-selected='true'] {
+    background: var(--color-accent-soft);
+  }
+  .cmdk-item-icon {
+    flex: none;
+    color: var(--color-text-tertiary);
+  }
+  .cmdk-item[aria-selected='true'] .cmdk-item-icon {
+    color: var(--color-accent-text);
+  }
+  .cmdk-status {
+    flex: none;
+  }
+  .cmdk-item-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cmdk-item-title mark {
+    background: transparent;
+    color: inherit;
+    font-weight: var(--font-semibold);
+    text-decoration: underline;
+    text-decoration-color: var(--color-accent);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+  .cmdk-item-group {
+    color: var(--color-text-tertiary);
+  }
+  .cmdk-item-meta {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 50%;
+    font-size: var(--text-xs);
+    color: var(--color-text-tertiary);
+    white-space: nowrap;
+  }
+  .cmdk-item-meta > span + span::before {
+    content: '·';
+    margin-right: 6px;
+    color: var(--color-text-tertiary);
+  }
+  .cmdk-item-id {
+    font-variant-numeric: tabular-nums;
+  }
+  .cmdk-foot {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 10px 6px 16px;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-bg);
+    font-size: var(--text-xs);
+    color: var(--color-text-tertiary);
+  }
+  .cmdk-foot-hints {
+    display: inline-flex;
+    gap: 14px;
+  }
+  .cmdk-foot-hints > span,
+  .cmdk-foot-help {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .cmdk-foot-help {
+    height: 24px;
+    padding: 0 6px;
+    border: none;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--color-text-secondary);
+    font: inherit;
+    font-size: var(--text-xs);
+    cursor: pointer;
+  }
+  .cmdk-foot-help:hover {
+    background: var(--color-surface-active);
+    color: var(--color-text);
+  }
+  .cmdk-foot-help:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
+  }
+
+  @media (max-width: 767px) {
+    .cmdk {
+      width: calc(100vw - 16px);
+      max-height: calc(100dvh - 24px);
+      margin-top: 12px;
+    }
+    .cmdk-esc,
+    .cmdk-foot-hints {
+      display: none;
+    }
+    .cmdk-foot {
+      justify-content: flex-end;
+    }
+    /* 任務列改兩行：狀態 + 標題；第二行是負責人與到期提示 */
+    .cmdk-item--task {
+      flex-wrap: wrap;
+      row-gap: 2px;
+      min-height: 44px;
+    }
+    .cmdk-item--task .cmdk-item-title {
+      flex-basis: 0;
+    }
+    .cmdk-item--task .cmdk-item-meta {
+      flex-basis: 100%;
+      max-width: none;
+    }
+    .cmdk-item {
+      min-height: 40px;
+    }
+  }
+
+  /* ── 快捷鍵說明 ───────────────────────── */
+  .kbd-help {
+    columns: 2;
+    column-gap: var(--space-8);
+  }
+  .kbd-help-section {
+    break-inside: avoid;
+    padding-bottom: var(--space-5);
+  }
+  .kbd-help-title {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    font-weight: var(--font-semibold);
+  }
+  .kbd-help-note {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    color: var(--color-text-tertiary);
+  }
+  .kbd-help-rows {
+    margin: 0;
+  }
+  .kbd-help-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: 5px 0;
+    border-top: 1px solid var(--color-border-subtle);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+  }
+  .kbd-help-row dt {
+    flex: none;
+    max-width: 60%;
+  }
+  .kbd-help-row dd {
+    margin: 0;
+    min-width: 0;
+    text-align: right;
+    color: var(--color-text-secondary);
+  }
+  .kbd-help-keys {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+  .kbd-help-combo {
+    display: inline-flex;
+    gap: 2px;
+  }
+  .kbd-help-sep {
+    font-size: var(--text-xs);
+    color: var(--color-text-tertiary);
+  }
+  @media (max-width: 767px) {
+    .kbd-help {
+      columns: 1;
+    }
+  }
+}
