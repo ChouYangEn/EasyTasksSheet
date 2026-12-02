@@ -55,6 +55,7 @@ TasksSheets 是給實驗室內部用的多人任務 / 專案管理網站。本�
 | 全站                                  | 即時同步（SSE）、在線感知（頂欄雲朵頭像）、站內通知鈴鐺、登入逾時與鎖定                                              |
 | 全站外觀                              | 設計 token 與共用元件集中在 `src/web/styles`、`src/web/ui`；英數用隨站附帶的 Inter、中文用系統字型；2026-12 做過一輪視覺精修（[design/ui-polish.md](design/ui-polish.md)）。新頁面的卡片、輔助文字、捲軸等請照該文件第 8 節 |
 | 全站日期選擇 / 到期日顏色             | 所有日期欄位共用 `ui/DatePicker`（可打「明天」「下週五」「+3」、快捷選項、週一起始月曆、鍵盤操作；開始 / 到期成對的欄位標出區間：兩端實心、中間連續色帶、滑鼠 / 鍵盤 / 打字即時預覽、上方「開始 → 結束 · N 天」摘要，甘特與稽核另有一次填兩端的快捷區間）；到期日在清單、看板、抽屜、個人清單、甘特、總覽統一標色：逾期＝overdue 色、今天到期＝warning 色、已完成不標（`ui/DueDate`、`lib/dates.ts`，[design/date-picker.md](design/date-picker.md)） |
+| 命令面板 / 快捷鍵說明                 | `Ctrl+K`（頂欄「搜尋或跳到…」）：依標題或編號找任務（狀態、負責人、到期提示）、跳到任何看得到的頁面（清單取自 `shell/nav.ts`，依權限過濾）、「新增任務並指派給我」；`?` 顯示全站與各頁的快捷鍵說明表。純前端、不改資料表（[design/ui-b-p6.md](design/ui-b-p6.md)）。**新增或修改快捷鍵時同步更新 `features/command/helpModel.ts`** |
 | 全站復原 / 重做                       | `Ctrl+Z` / `Ctrl+Shift+Z`（頂欄按鈕）：任務編輯 / 拖曳 / 新增 / 刪除（含月曆改日期）、個人待辦、回報新增與轉成任務；純記憶體（[design/undo.md](design/undo.md)） |
 | 頂欄快速新增（`N`）                   | 預設指派給自己；看得懂寫在開頭或結尾的日期（明天、下週五、+3、12/5…，重用日期選擇器的解析）、`@人`、`#專案`，解析結果以標籤顯示在輸入框下方、可點 × 拿掉（解析出來的字留回標題；預設的「指派給 我」變未指派）；`@` / `#` 不唯一時給候選、不猜；專案預設＝頁面篩選 → 上次使用的專案 → 系統預設；輸入法組字中的 Enter 不送出。清單插入列與看板欄尾維持照群組 / 欄帶入（`lib/quickParse.ts`、`features/tasks/QuickAdd.tsx`，[design/ui-b-p1.md](design/ui-b-p1.md)；介面大更新方向 B 第 1 期） |
 
@@ -121,6 +122,7 @@ docs/                    規格與說明；docs/design/ 為各頁面介面規格
 | 通知串聯      | `notifications.py`（API）+ `server/app/notify*.py`（核心與投遞入口 `deliver`、事件、動作、組信、發送、加密、背景迴圈的工作）（0022） | `integrations/`（通知與串聯頁、個人設定的通知卡片）、`automations/`（兩個通知動作） |
 | 站內通知中心  | `inbox.py`（API）+ `server/app/notify_inbox.py`（寫入 / 合併 / 已讀 / 保留期限 / 到期提醒）（0025） | `inbox/`（頂欄鈴鐺與面板、桌面通知） |
 | 復原 / 重做   | （純前端，記憶體堆疊）                     | `undo/`                       |
+| 命令面板 / 快捷鍵說明 | （純前端，沿用 `GET /api/tasks`）  | `command/`（`model.ts` 比對排序、`helpModel.ts` 快捷鍵總表、`store.ts` 開關；按鍵在 `shell/useGlobalShortcuts.ts`） |
 
 `automations.py`（引擎）、`automation_schedule.py`（日期觸發排程）、`background.py`（全站唯一的常駐背景迴圈：通知發送、日期觸發；lifespan 啟動）、`notify.py` / `notify_inbox.py` / `notify_events.py` / `notify_actions.py` / `notify_render.py` / `notify_send.py` / `notify_secrets.py` / `notify_dispatch.py`（通知）、`audit.py`、`audit_revert.py`、`audit_events.py`、`dependency_calc.py`、`personal_report.py`、`timeutil.py`、`data_transfer_specs.py`、`task_focus.py`、`insights_compute.py` 位於 `server/app/`（非 `features/`）。
 
@@ -342,6 +344,7 @@ npx prettier --check .
 | [design/date-picker.md](design/date-picker.md)  | 共用日期選擇器、文字解析、到期日語意顏色     |
 | [design/admin-oversight.md](design/admin-oversight.md) | 甘特圖依賴顯示、任務「只看」條件、團隊排程（需要留意、每週負載） |
 | [research/admin-oversight.md](research/admin-oversight.md) | 管理視角研究報告全文（ClickUp / monday / Notion 等做法與口碑、第二期候選） |
+| [design/ui-b-p6.md](design/ui-b-p6.md) | 介面大更新第 6 期：命令面板（Ctrl+K）的比對與排序規則、鍵盤與無障礙、快捷鍵說明表（?）、頂欄搜尋鈕 |
 | [design/task-calendar.md](design/task-calendar.md) | 任務月曆檢視：版面、色條排版、拖曳改日期、鍵盤替代、響應式 |
 | [design/report-box.md](design/report-box.md) | 回報箱（原問題回饋）：名稱、狀態、轉成任務、權限、既有排程資料、匯出入與同步 |
 | [design/notifications.md](design/notifications.md) | 通知：站內通知中心（§15，不需外部帳號）、Email（SMTP）、聊天頻道 webhook、每人偏好、自動化通知動作；含 Gmail 應用程式密碼與各聊天工具 webhook 的設定教學、為什麼不用 Teams webhook 與 Teams 頻道信箱（§16） |

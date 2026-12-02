@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  isPaletteShortcut,
   resolveShortcut,
   resolveUndoShortcut,
   shortcutsSuspended,
@@ -13,6 +14,12 @@ describe('resolveShortcut', () => {
     expect(resolveShortcut('/', false).action).toEqual({ type: 'focus-search' });
     expect(resolveShortcut('[', false).action).toEqual({ type: 'toggle-sidebar' });
     expect(resolveShortcut('x', false)).toEqual({ action: null, pendingG: false });
+  });
+
+  it('? 顯示快捷鍵說明（全形 ？ 也可以）；G 序列中的 ? 不觸發', () => {
+    expect(resolveShortcut('?', false)).toEqual({ action: { type: 'show-help' }, pendingG: false });
+    expect(resolveShortcut('？', false).action).toEqual({ type: 'show-help' });
+    expect(resolveShortcut('?', true)).toEqual({ action: null, pendingG: false });
   });
 
   it('G 序列', () => {
@@ -97,5 +104,33 @@ describe('resolveUndoShortcut（復原 / 重做）', () => {
     expect(resolveUndoShortcut(key('z', mod, new FakeElement('INPUT', 'checkbox')))).toBe('undo');
     expect(resolveUndoShortcut(key('z', mod, new FakeElement('BUTTON')))).toBe('undo');
     expect(resolveUndoShortcut(key('z', mod, new FakeElement('DIV')))).toBe('undo');
+  });
+});
+
+describe('isPaletteShortcut（Ctrl+K / Cmd+K 開啟命令面板）', () => {
+  const key = (
+    k: string,
+    mods: Partial<Record<'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey', boolean>> = {},
+  ) => ({
+    key: k,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    altKey: false,
+    ...mods,
+  });
+
+  it('Ctrl+K 與 Cmd+K（大小寫皆可）', () => {
+    expect(isPaletteShortcut(key('k', { ctrlKey: true }))).toBe(true);
+    expect(isPaletteShortcut(key('K', { ctrlKey: true }))).toBe(true);
+    expect(isPaletteShortcut(key('k', { metaKey: true }))).toBe(true);
+  });
+
+  it('單按 K、加 Shift / Alt 或其他按鍵不觸發（G 然後 K 仍是前往看板）', () => {
+    expect(isPaletteShortcut(key('k'))).toBe(false);
+    expect(isPaletteShortcut(key('k', { ctrlKey: true, shiftKey: true }))).toBe(false);
+    expect(isPaletteShortcut(key('k', { ctrlKey: true, altKey: true }))).toBe(false);
+    expect(isPaletteShortcut(key('j', { ctrlKey: true }))).toBe(false);
+    expect(resolveShortcut('k', true).action).toEqual({ type: 'goto', path: '/tasks/kanban' });
   });
 });
