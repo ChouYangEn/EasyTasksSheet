@@ -66,11 +66,8 @@ CAPABILITIES: dict[str, Role] = {
     "sync.resolve": "manager",  # 多台電腦同步：處理待確認衝突、檢視同步紀錄
     "comments.moderate": "manager",  # 任務討論區：刪除他人的訊息、標記任何討論串已解決
     "tasks.lock": "manager",  # 鎖定 / 解鎖任務描述；鎖定後仍可修改描述
-<<<<<<< HEAD
     "feedback.manage": "manager",  # 回報箱：轉成任務、處理任何人的回報（docs/design/report-box.md）
-=======
     "automations.manage_all": "manager",  # 修改 / 停用 / 刪除任何人建立的全域自動化規則；「立即檢查」日期觸發
->>>>>>> main
     # ── root（damageable-command）──
     "data.backup_db": "root",  # 完整資料庫 .db 備份下載（含密碼雜湊與 session）
     "data.import_replace": "root",  # 匯入「取代全部」模式
