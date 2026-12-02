@@ -1,6 +1,6 @@
 /**
  * 全域快捷鍵（docs/design/core-shell.md §8）：
- *   N 聚焦 Header 的 QuickAdd；/ 聚焦 FilterBar 搜尋框；G 然後 O/L/K/G/F/M/E 前往頁面；[ 收合 Sidebar
+ *   N 聚焦 Header 的 QuickAdd；/ 聚焦 FilterBar 搜尋框；G 然後 O/L/K/G/C/F/M/E 前往頁面；[ 收合 Sidebar
  *   Ctrl+Z 復原、Ctrl+Shift+Z / Ctrl+Y 重做（Mac 用 Cmd；docs/design/undo.md）
  * focus 在輸入框 / 可編輯區時不觸發（保留瀏覽器原生的文字復原）；開著對話框時不觸發；
  * suspendGlobalShortcuts() 可暫停（例如 Kanban 鍵盤拖曳中）。
@@ -12,6 +12,7 @@ export const GOTO_KEYS: Record<string, string> = {
   l: '/tasks/list',
   k: '/tasks/kanban',
   g: '/tasks/gantt',
+  c: '/tasks/calendar',
   f: '/feedback',
   m: '/me',
   e: '/eng',

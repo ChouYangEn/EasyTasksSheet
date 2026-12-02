@@ -16,6 +16,7 @@ import { KanbanPage } from './features/kanban/KanbanPage.tsx';
 import { OverviewPage } from './features/overview/OverviewPage.tsx';
 import { PersonalPage } from './features/personal/PersonalPage.tsx';
 import { SettingsPage } from './features/settings/SettingsPage.tsx';
+import { CalendarPage } from './features/task-calendar/CalendarPage.tsx';
 import { ListPage } from './features/tasks/ListPage.tsx';
 import { PageLayout, type RouteHandle } from './shell/AppShell.tsx';
 import { NotFoundPage } from './shell/NotFoundPage.tsx';
@@ -63,6 +64,7 @@ export const routes: RouteObject[] = [
           { path: 'list', element: <ListPage />, handle: h('任務') },
           { path: 'kanban', element: <KanbanPage />, handle: h('任務') },
           { path: 'gantt', element: <GanttPage />, handle: h('任務') },
+          { path: 'calendar', element: <CalendarPage />, handle: h('任務') },
           { path: 'delay-link', element: <DelayLinkPage />, handle: h('任務') },
         ],
       },

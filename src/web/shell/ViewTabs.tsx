@@ -9,6 +9,7 @@ const VIEWS: { key: TaskView; label: string; icon: IconName }[] = [
   { key: 'list', label: '清單', icon: 'list' },
   { key: 'kanban', label: '看板', icon: 'kanban' },
   { key: 'gantt', label: '甘特圖', icon: 'gantt' },
+  { key: 'calendar', label: '月曆', icon: 'calendar' },
   { key: 'delay-link', label: '延遲鏈', icon: 'link' },
 ];
 
@@ -21,7 +22,7 @@ export function ViewTabsActions({ children }: { children: ReactNode }) {
   return el ? createPortal(children, el) : null;
 }
 
-/** 清單 / 看板 / 甘特圖切換；為路由連結，切換時保留目前 query string（篩選不重置） */
+/** 清單 / 看板 / 甘特圖 / 月曆切換；為路由連結，切換時保留目前 query string（篩選不重置） */
 export function ViewTabs({ actionsRef }: { actionsRef: (el: HTMLDivElement | null) => void }) {
   const { search } = useLocation();
   return (
