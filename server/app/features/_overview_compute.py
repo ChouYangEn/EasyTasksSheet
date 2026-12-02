@@ -8,6 +8,8 @@
 - 不列入總覽統計的帳號（users.in_overview = 0）：不出現在成員卡片與「目前無任務」統計、近三週不計入成員與團隊合計；
   任務本身不受影響（指派給他們的任務不列入任何成員卡，也不計入「未指派」）
 - 成員排序：只依數值條件與使用者 id 穩定排序；名稱定序交給前端（Intl.Collator，Python 端無 ICU）
+- 「目前無任務」在畫面上稱為「可以接新任務」，排在進行中之後（docs/design/ui-b-p5.md §3）；
+  加入未滿 7 天的成員不列入，由前端依成員的 createdAt 判斷（idle / idleMembers 的定義不變）
 """
 
 from __future__ import annotations
@@ -36,7 +38,7 @@ def week_of(now: int, time_zone: str) -> dict[str, Any]:
 
 
 def sort_members(members: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
-    """成員排序：無任務在前（待辦少 → 多）；進行中（逾期多 → 少）；同條件依使用者 id。
+    """成員排序：進行中在前（逾期多 → 少）；其後無任務（待辦少 → 多）；同條件依使用者 id。
 
     不以名稱排序：Python 端無 ICU，中文定序與瀏覽器不同；前端會在同條件成員間以
     Intl.Collator('zh-Hant') 依顯示名稱重排（src/web/features/overview/sortMembers.ts）。
@@ -44,8 +46,8 @@ def sort_members(members: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
 
     def key(m: dict[str, Any]) -> tuple:
         if m["idle"]:
-            return (0, m["counts"]["todo"], m["user"]["id"])
-        return (1, -m["overdue"], m["user"]["id"])
+            return (1, m["counts"]["todo"], m["user"]["id"])
+        return (0, -m["overdue"], m["user"]["id"])
 
     return sorted(members, key=key)
 
@@ -212,7 +214,7 @@ def compute_overview(
     now: int,
     time_zone: str,
 ) -> dict[str, Any]:
-    """statuses：id/name/color/category/sortOrder；users：id/username/displayName/isActive；
+    """statuses：id/name/color/category/sortOrder；users：id/username/displayName/isActive/createdAt（選填）；
     tasks（未刪除）：id/title/statusId/assigneeId/dueDate/estimateHours/updatedAt/updatedBy/completedAt"""
     week = week_of(now, time_zone)
     today = week["today"]
@@ -286,7 +288,13 @@ def compute_overview(
         s = summarize(by_assignee.get(u["id"], []))
         members.append(
             {
-                "user": {"id": u["id"], "username": u["username"], "displayName": u["displayName"]},
+                "user": {
+                    "id": u["id"],
+                    "username": u["username"],
+                    "displayName": u["displayName"],
+                    # 帳號建立時間（Unix ms）；呼叫端沒給時為 None（前端視為不是新成員）
+                    "createdAt": u.get("createdAt"),
+                },
                 **s,
                 "idle": s["counts"]["doing"] == 0,
             }

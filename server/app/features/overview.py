@@ -1,4 +1,5 @@
 """/api/overview：每人進行中任務、未完成預估工時、各狀態數量、逾期、未指派、本週完成（依 completed_at）。
+成員附帳號建立時間（createdAt）：前端據此不把加入未滿 7 天的成員列進「可以接新任務」（docs/design/ui-b-p5.md §3）。
 /api/overview/activity：近三週大家大概做了多少事（完成 / 處理件數、有填估時者的預估工時）。"""
 
 from __future__ import annotations
@@ -22,8 +23,10 @@ async def get_overview(request: Request):
             for r in conn.execute("SELECT id, name, color, category, sort_order FROM statuses")
         ]
         users = [
-            {"id": r[0], "username": r[1], "displayName": r[2], "isActive": bool(r[3])}
-            for r in conn.execute("SELECT id, username, display_name, is_active FROM users WHERE in_overview = 1")
+            {"id": r[0], "username": r[1], "displayName": r[2], "isActive": bool(r[3]), "createdAt": r[4]}
+            for r in conn.execute(
+                "SELECT id, username, display_name, is_active, created_at FROM users WHERE in_overview = 1"
+            )
         ]
         tasks = [
             {

@@ -4,19 +4,25 @@ import type { OverviewResponse } from '../../../shared/overview.ts';
 import { statusStyle, statusTone } from '../../lib/colors.ts';
 import { todayString } from '../../lib/format.ts';
 import { useStatusesById, useTasks } from '../../lib/hooks.ts';
-import { Alert, EmptyState, ErrorState, Skeleton } from '../../ui/index.ts';
+import { EmptyState, ErrorState, Skeleton } from '../../ui/index.ts';
 import { Gantt } from '../gantt/Gantt.tsx';
 import { isScheduled } from '../gantt/timeline.ts';
 import { EngIssuesSection } from './EngIssues.tsx';
 import { MemberCard, UnassignedCard } from './MemberCard.tsx';
 import { teamMax } from './activity.ts';
+import { groupMembers, NEW_MEMBER_DAYS, type MemberGroups } from './memberGroups.ts';
 import { formatWeekRange, useOverview, useOverviewActivity } from './useOverview.ts';
 import { TeamWeeks } from './WeeksActivity.tsx';
 import './overview.css';
 
-const IDLE_SECTION_ID = 'overview-idle';
+const AVAILABLE_SECTION_ID = 'overview-available';
 
-/** 總覽主畫面（/）：統計列、成員卡片（目前無任務者在前）、工程問題、精簡甘特圖 */
+type Member = OverviewResponse['members'][number];
+
+/**
+ * 總覽（團隊近況的第一個頁籤，/team）：統計列、成員卡片、工程問題、精簡甘特圖。
+ * 成員卡片依序是「進行中」→「可以接新任務」→「剛加入」（docs/design/ui-b-p5.md §3）。
+ */
 export function OverviewPage() {
   const overview = useOverview();
 
@@ -27,7 +33,7 @@ export function OverviewPage() {
       ) : overview.isError && !overview.data ? (
         <ErrorState error={overview.error} onRetry={() => overview.refetch()} />
       ) : (
-        <OverviewBody data={overview.data!} />
+        <OverviewBody data={overview.data!} now={overview.dataUpdatedAt} />
       )}
       <EngIssuesSection />
       <CompactGantt members={overview.data?.members} />
@@ -35,10 +41,11 @@ export function OverviewPage() {
   );
 }
 
-function OverviewBody({ data }: { data: OverviewResponse }) {
+function OverviewBody({ data, now }: { data: OverviewResponse; now: number }) {
   const { totals, members, unassigned, today } = data;
-  const idle = members.filter((m) => m.idle);
-  const busy = members.filter((m) => !m.idle);
+  // now = 這份資料抓回來的時刻：用來判斷「加入未滿 7 天」
+  const groups = groupMembers(members, now);
+  const { busy, available, newcomers } = groups;
   const totalTasks = totals.byStatus.reduce((n, s) => n + s.count, 0);
   const activity = useOverviewActivity().data;
   const activityMax = teamMax(activity);
@@ -47,9 +54,20 @@ function OverviewBody({ data }: { data: OverviewResponse }) {
     return activity && weeks ? { weeks, meta: activity.weeks, max: activityMax } : undefined;
   };
 
+  const card = (m: Member, newcomer = false) => (
+    <MemberCard
+      key={m.user.id}
+      member={m}
+      statuses={totals.byStatus}
+      today={today}
+      activity={activityOf(m.user.id)}
+      newcomer={newcomer}
+    />
+  );
+
   return (
     <>
-      <StatsRow data={data} />
+      <StatsRow data={data} groups={groups} />
       {activity && <TeamWeeks data={activity} />}
       {totalTasks === 0 ? (
         <EmptyState title="還沒有任務" description="按 N 快速新增任務" />
@@ -64,77 +82,61 @@ function OverviewBody({ data }: { data: OverviewResponse }) {
         </>
       ) : (
         <>
-          <section className="ov-section" id={IDLE_SECTION_ID} aria-labelledby="ov-idle-title" tabIndex={-1}>
-            {idle.length > 0 ? (
-              <>
-                <h2 className="ov-section-title" id="ov-idle-title">
-                  目前無任務<span className="ov-section-count">（{idle.length}）</span>
-                </h2>
-                <div className="ov-grid">
-                  {idle.map((m) => (
-                    <MemberCard
-                      key={m.user.id}
-                      member={m}
-                      statuses={totals.byStatus}
-                      today={today}
-                      activity={activityOf(m.user.id)}
-                    />
-                  ))}
-                </div>
-              </>
-            ) : (
-              <>
-                <h2 className="sr-only" id="ov-idle-title">
-                  目前無任務
-                </h2>
-                <Alert tone="success">所有成員都有進行中的任務</Alert>
-              </>
-            )}
-          </section>
-          <section className="ov-section" aria-labelledby="ov-busy-title">
-            <h2 className="ov-section-title" id="ov-busy-title">
-              進行中<span className="ov-section-count">（{busy.length}）</span>
-            </h2>
-            <div className="ov-grid">
-              {busy.map((m) => (
-                <MemberCard
-                  key={m.user.id}
-                  member={m}
-                  statuses={totals.byStatus}
-                  today={today}
-                  activity={activityOf(m.user.id)}
-                />
-              ))}
-              {unassigned.openCount > 0 && <UnassignedCard data={unassigned} />}
-            </div>
-          </section>
+          {(busy.length > 0 || unassigned.openCount > 0) && (
+            <section className="ov-section" aria-labelledby="ov-busy-title">
+              <h2 className="ov-section-title" id="ov-busy-title">
+                進行中<span className="ov-section-count">（{busy.length}）</span>
+              </h2>
+              <div className="ov-grid">
+                {busy.map((m) => card(m))}
+                {unassigned.openCount > 0 && <UnassignedCard data={unassigned} />}
+              </div>
+            </section>
+          )}
+          {available.length > 0 && (
+            <section
+              className="ov-section"
+              id={AVAILABLE_SECTION_ID}
+              aria-labelledby="ov-available-title"
+              tabIndex={-1}
+            >
+              <h2 className="ov-section-title" id="ov-available-title">
+                可以接新任務<span className="ov-section-count">（{available.length}）</span>
+              </h2>
+              <div className="ov-grid">{available.map((m) => card(m))}</div>
+            </section>
+          )}
+          {newcomers.length > 0 && (
+            <section className="ov-section" aria-labelledby="ov-new-title">
+              <h2 className="ov-section-title" id="ov-new-title">
+                剛加入<span className="ov-section-count">（{newcomers.length}）</span>
+              </h2>
+              <p className="ov-section-note">
+                加入未滿 {NEW_MEMBER_DAYS} 天，先熟悉環境，不列在「可以接新任務」。
+              </p>
+              <div className="ov-grid">{newcomers.map((m) => card(m, true))}</div>
+            </section>
+          )}
         </>
       )}
     </>
   );
 }
 
-function StatsRow({ data }: { data: OverviewResponse }) {
+function StatsRow({ data, groups }: { data: OverviewResponse; groups: MemberGroups<Member> }) {
   const { totals, weekRange } = data;
   const total = totals.byStatus.reduce((n, s) => n + s.count, 0);
-  const idleCount = totals.idleMembers;
+  const availableCount = groups.available.length;
+  const availableBody = (
+    <>
+      <span className="ov-stat-label">可以接新任務</span>
+      <span className="ov-stat-value">{availableCount} 人</span>
+      <span className="ov-stat-hint">共 {totals.activeMembers} 位成員</span>
+    </>
+  );
 
   return (
     <div className="ov-stats">
-      <button
-        type="button"
-        className={`ov-stat ov-stat--button${idleCount > 0 ? ' ov-stat--warning' : ''}`}
-        data-testid="stat-idle"
-        onClick={() => {
-          const el = document.getElementById(IDLE_SECTION_ID);
-          el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          el?.focus({ preventScroll: true });
-        }}
-      >
-        <span className="ov-stat-label">目前無任務</span>
-        <span className="ov-stat-value">{idleCount} 人</span>
-        <span className="ov-stat-hint">共 {totals.activeMembers} 位成員</span>
-      </button>
       <div className="ov-stat" data-testid="stat-overdue">
         <span className="ov-stat-label">逾期</span>
         <span className={`ov-stat-value${totals.overdue > 0 ? ' is-danger' : ''}`}>{totals.overdue} 筆</span>
@@ -147,6 +149,25 @@ function StatsRow({ data }: { data: OverviewResponse }) {
         <span className="ov-stat-value">{totals.doneThisWeek} 筆</span>
         <span className="ov-stat-hint">{formatWeekRange(weekRange)}</span>
       </div>
+      {/* 中性色、排在逾期與本週完成之後；有人可以接才能點（捲到下方那一區） */}
+      {availableCount > 0 ? (
+        <button
+          type="button"
+          className="ov-stat ov-stat--button"
+          data-testid="stat-available"
+          onClick={() => {
+            const el = document.getElementById(AVAILABLE_SECTION_ID);
+            el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            el?.focus({ preventScroll: true });
+          }}
+        >
+          {availableBody}
+        </button>
+      ) : (
+        <div className="ov-stat" data-testid="stat-available">
+          {availableBody}
+        </div>
+      )}
       <div className="ov-stat ov-stat--wide" data-testid="stat-status">
         <span className="ov-stat-label">狀態分佈</span>
         <div
