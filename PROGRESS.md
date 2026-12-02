@@ -380,7 +380,7 @@ fable 三方審查與修正：
 
 測試：vitest 新增 `shell/nav.test.ts`、`lib/homePref.test.ts`、`features/team/tabs.test.ts`、`features/overview/memberGroups.test.ts`，更新 `sortMembers`、`presence`、`shortcuts`；pytest 更新 `test_overview.py`；E2E 新增 `ui-nav.spec.ts`（8 個：側欄分組與角色、圖示模式與手機選單、首頁與管理者改首頁、兩頁籤與舊網址、延遲鏈入口、可以接新任務與 7 天規則、通知頁、命令面板找得到新項目），既有 13 個 spec 依新名稱 / 路徑 / 管理區收合更新（沒有刪測試）；`tests/helpers/e2e.ts` 新增 `openAdminNav()` 等。E2E 固定帳號的建立時間改為 14 天前。
 
-驗收數字（實測，合併最新 main 後）：`npm run check` 全過（lint、typecheck、vitest 641 / 55 檔、pytest 943、build）；`E2E_PORT=4024 npx playwright test` 136/136（retries 0、無 skip；含 P6 的 `command-palette.spec.ts` 6 個）。
+驗收數字（實測，合併最新 main 後）：`npm run check` 全過（lint、typecheck、vitest 713 / 57 檔、pytest 943、build）；`E2E_PORT=4024 npx playwright test` 149/149（retries 0、無 skip；已含同一波先合併的 P6 命令面板、P2 我的工作、P1 快速新增）。
 
 子路徑實測：`BASE_PATH=/easytasks` 另建一份前端，headless 逐項點過側欄每一項、兩個頁籤、舊網址、延遲鏈入口、首頁設定、登出再登入、未登入開分享連結，46 項全過，沒有任何導頁跑出 `/easytasks/` 或出現重複前綴。
 
