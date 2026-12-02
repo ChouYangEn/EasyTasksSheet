@@ -142,6 +142,9 @@ npm run dev                   # 後端 uvicorn :3000（自動重載）+ Vite :51
 | `NOTIFY_WEBHOOK_ALLOW_PRIVATE` | `false`     | 允許頻道 webhook 連內網與 http（**SSRF 風險**，只給自架 n8n 或測試）                                 |
 | `NOTIFY_SECRET_KEY`          | 空            | 選用：加密 SMTP 密碼與 webhook 網址的金鑰；空 = 資料庫旁自動產生的 `notify.key`（不在備份內）        |
 | `PUBLIC_BASE_URL`            | 空            | 通知裡任務連結的前綴；空 = `APP_ORIGIN` + `BASE_PATH`                                               |
+| `AUTOMATION_SCHEDULE_ENABLED` | `true`       | 自動化規則的日期觸發（到期前 N 天、已逾期、開始日）每日排程；`false` = 只在管理者按「立即檢查」時執行   |
+| `AUTOMATION_SCAN_TIME`       | `08:00`       | 每天檢查日期觸發的時間（`TZ` 時區，HH:MM）；停機錯過時啟動後補跑                                     |
+| `AUTOMATION_TEST_CLOCK`      | `false`       | **僅限 E2E**：允許「立即檢查」API 指定假的現在時間；正式環境請維持 `false`                            |
 
 ## 從零部署（Linux + systemd + Caddy）
 

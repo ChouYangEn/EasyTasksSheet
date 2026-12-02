@@ -57,7 +57,7 @@ export function AddCommentEditor({ action, onChange }: ActionEditorProps) {
   return (
     <Field
       label="留言內容"
-      hint="可用 {task}（觸發的任務標題）、{status}（它現在的狀態）、{actor}（觸發的人）、@帳號 提及"
+      hint="可用 {task}（觸發的任務標題）、{status}（它現在的狀態）、{actor}（觸發的人）、{due}（到期日）、@帳號 提及"
     >
       <Textarea
         aria-label="留言內容"

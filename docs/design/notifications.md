@@ -126,7 +126,7 @@
 ## 6. 佇列、重試、單一 worker
 
 - **先寫 outbox，再送**：通知列與任務變更同一個 transaction；API 不連網（資料庫是單一連線＋RLock，鎖內做網路 I/O 會卡住全站）。
-- **背景迴圈**（`notify_dispatch.py`）：`create_app(background=True)`（只有 `server/app/main.py` 這麼做；測試建立的 app 不啟動）以 FastAPI lifespan 建立 asyncio task；每 5 秒一輪（有新通知時提早叫醒），在執行緒池跑 `Dispatcher.tick()`：
+- **背景迴圈**（`notify_dispatch.py` 提供工作，迴圈本身在 `background.py`，與自動化的日期觸發排程共用同一個迴圈）：`create_app(background=True)`（只有 `server/app/main.py` 這麼做；測試建立的 app 不啟動）以 FastAPI lifespan 建立 asyncio task；每 5 秒一輪（有新通知時提早叫醒），在執行緒池跑 `Dispatcher.tick()`：
   1. transaction 內取出到期的組（每輪最多 20 組）、套用防洪、組信 / payload、標 `sending`；
   2. **放開資料庫鎖**後送出；
   3. 再開 transaction 記結果。每分鐘檢查一次每日摘要；每天修剪一次 30 天前的 sent / failed / skipped。
@@ -212,7 +212,7 @@
 | `server/app/notify_render.py` | 組 email（純文字＋HTML、每日摘要）與各平台 payload |
 | `server/app/notify_send.py` | `send_email`（smtplib）、`Senders.post_json`（SSRF 檢查、釘 IP、不轉址）、簽章 |
 | `server/app/notify_secrets.py` | AES-GCM 加解密與金鑰 |
-| `server/app/notify_dispatch.py` | `Dispatcher`（tick、摘要、重試、暫停、修剪）、`run_forever` |
+| `server/app/notify_dispatch.py` | `Dispatcher`（tick、摘要、重試、暫停、修剪）、`background_job`（交給 `background.py` 的共用迴圈） |
 | `server/app/features/notifications.py` | `/api/notifications`、`/api/admin/integrations` |
 | `src/shared/notifications.ts` | 型別與名稱表 |
 | `src/web/features/integrations/` | `IntegrationsPage.tsx`、`NotificationPrefsCard.tsx`（個人設定用）、`api.ts`、`model.ts`（+ test）、`integrations.css` |
