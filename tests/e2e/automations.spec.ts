@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { collectErrors, E2E_USERS, loginViaUi, type E2EUser } from '../helpers/e2e.ts';
+import { openDrawerSection } from '../helpers/drawer.ts';
 import { useDataHygiene } from '../helpers/hygiene.ts';
 
 useDataHygiene();
@@ -55,6 +56,8 @@ test('單一任務規則：B 完成 → A 審查自動完成，雙方畫面即�
 
   // ── 在 A 的詳情一鍵建立規則 ──
   await a.page.goto(`/tasks/list?q=${P}&task=${review.id}`);
+  // 還沒有規則時「自動化」收在「更多」裡，先展開
+  await openDrawerSection(a.page, 'automations');
   await expect(autoSection(a.page)).toBeVisible();
   await expect(rowOf(a.page, review.title)).toBeVisible();
   await autoSection(a.page).getByRole('button', { name: '當其他任務完成時，自動完成本任務' }).click();

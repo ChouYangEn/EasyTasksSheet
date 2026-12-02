@@ -67,7 +67,14 @@ function initialMode(): Mode {
  * 任務抽屜最下方的討論區（docs/design/task-discussion.md）：
  * 固定高度的獨立捲動區（clamp(240px, 42vh, 460px)），輸入框固定在底部；可切換聚焦（全高）或收合。
  */
-export function DiscussionSection({ task }: { task: Task }) {
+export function DiscussionSection({
+  task,
+  startOpen = false,
+}: {
+  task: Task;
+  /** 由抽屜的「一列輸入框」展開而來（TaskDrawer 的 DrawerDiscussion）：一律展開並把焦點放到輸入框，不改寫收合偏好 */
+  startOpen?: boolean;
+}) {
   const taskId = task.id;
   const me = useCurrentUser();
   const meId = me?.id ?? null;
@@ -75,10 +82,12 @@ export function DiscussionSection({ task }: { task: Task }) {
   const canModerate = useCan('comments.moderate');
   const usersQuery = useUsers();
   const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
-  const query = useThreads(taskId, useDrawerActive());
+  // 抽屜非使用中（正在刪除本任務 / 離場動畫）：不再抓討論串，也不再送「標記已讀」
+  const active = useDrawerActive();
+  const query = useThreads(taskId, active);
   const { create, update, remove, resolve, markRead } = useCommentMutations(taskId);
 
-  const [mode, setModeState] = useState<Mode>(initialMode);
+  const [mode, setModeState] = useState<Mode>(() => (startOpen ? 'normal' : initialMode()));
   // 收合 / 展開（不含聚焦模式）記在 localStorage，下次開抽屜沿用
   const setMode = useCallback((next: Mode) => {
     setModeState(next);
@@ -95,6 +104,10 @@ export function DiscussionSection({ task }: { task: Task }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<ComposerHandle>(null);
   const sectionId = useId();
+  // 在畫面更新前把焦點交給輸入框，使用者接著打的字不會掉
+  useLayoutEffect(() => {
+    if (startOpen) composerRef.current?.focus();
+  }, [startOpen]);
 
   const pages = query.data?.pages;
   const threads = useMemo(() => orderThreads(pages ?? []), [pages]);
@@ -179,7 +192,8 @@ export function DiscussionSection({ task }: { task: Task }) {
   );
   const mutateRead = markRead.mutate;
   useEffect(() => {
-    if (!pages) return;
+    // 刪除任務後才送出的「標記已讀」只會得到 404（開抽屜後 600ms 內就刪除時會遇到），所以非使用中就取消
+    if (!pages || !active) return;
     const known = Math.max(markedUpTo.current, serverReadId ?? 0);
     if (othersMax <= known && !(task.unreadComments ?? 0)) return;
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
@@ -188,7 +202,7 @@ export function DiscussionSection({ task }: { task: Task }) {
       mutateRead();
     }, 600);
     return () => window.clearTimeout(t);
-  }, [pages, othersMax, serverReadId, task.unreadComments, mutateRead]);
+  }, [pages, active, othersMax, serverReadId, task.unreadComments, mutateRead]);
 
   // ── 聚焦模式：Esc 還原（抽屜的 Esc 關閉之前） ──
   useEffect(() => {

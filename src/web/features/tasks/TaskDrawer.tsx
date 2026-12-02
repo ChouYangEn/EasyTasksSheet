@@ -9,6 +9,7 @@ import { fxAttr, motionMs, prefersReducedMotion, useItemFx, type ItemFx } from '
 import { closeTask, readTaskParam } from '../../lib/openTask.ts';
 import { noticeText, useRemoteTaskChanges } from '../../lib/remoteNotice.ts';
 import { isEditableTarget } from '../../lib/shortcuts.ts';
+import { readStorage, writeStorage } from '../../lib/storage.ts';
 import { notifySuccess, quoteName, truncate } from '../../lib/toast.ts';
 import { useTaskFilters } from '../../lib/useTaskFilters.ts';
 import {
@@ -19,6 +20,7 @@ import {
   EmptyState,
   ErrorState,
   Icon,
+  Input,
   Menu,
   Skeleton,
   Textarea,
@@ -26,25 +28,37 @@ import {
 } from '../../ui/index.ts';
 import { TaskHistorySection } from '../audit/TaskHistorySection.tsx';
 import { PinButton } from '../personal/PinButton.tsx';
+import { useTaskDependencies } from '../delay-link/api.ts';
 import { DependenciesSection } from '../delay-link/DependenciesSection.tsx';
+import { useTaskAutomations } from '../automations/api.ts';
 import { TaskAutomationsSection } from '../automations/TaskAutomationsSection.tsx';
 import { lastAutomation } from '../automations/model.ts';
 import { TaskPresenceHint } from '../presence/TaskPresence.tsx';
 import { SourceReportLink } from '../feedback/SourceReportLink.tsx';
 import { reportEditing } from '../../lib/presence.ts';
 import { useDeleteTaskOptimistic, useOptimisticUpdate } from './data.ts';
-import { DrawerActiveContext } from './drawerActive.ts';
+import { DrawerActiveContext, useDrawerActive } from './drawerActive.ts';
 import { backTargetFor, consumeTitleFocus, goBackFrom } from './drawerNav.ts';
 import { DuplicateDialog } from './DuplicateDialog.tsx';
 import { RelatedTasks } from './RelatedTasks.tsx';
 import { DescriptionLockBanner, DescriptionLockButton } from './DescriptionLock.tsx';
+import { loadDraft, safeLocalStorage } from './discussionModel.ts';
 import { DiscussionSection } from './DiscussionSection.tsx';
+import {
+  MORE_PROPS_KEY,
+  morePropsSummary,
+  pinAfterToggle,
+  sectionOpen,
+  sectionPinKey,
+  type DrawerSectionName,
+} from './drawerSections.ts';
 import { EditableField, type EditState } from './EditableField.tsx';
 import type { FieldCol } from './fields.tsx';
 import { Checklist } from './Checklist.tsx';
 import { applicableProperties, propertyColumn } from './model.ts';
 import { Popover } from './Popover.tsx';
 import { NewPropertyForm } from './PropertyPanel.tsx';
+import { useTaskRelations } from './relationData.ts';
 import './tasks.css';
 import { withBase } from '../../lib/base.ts';
 
@@ -73,12 +87,15 @@ export function TaskDrawer() {
   return null;
 }
 
-const FIELDS: FieldCol[] = [
+/** 屬性區固定顯示的三列（最常改的）；其餘收進「更多屬性」（docs/design/ui-b-p3.md） */
+const PRIMARY_FIELDS: FieldCol[] = [
   { key: 'assignee', label: '負責人', kind: 'assignee' },
+  { key: 'dueDate', label: '到期日', kind: 'dueDate' },
   { key: 'project', label: '專案', kind: 'project' },
+];
+const MORE_FIELDS: FieldCol[] = [
   { key: 'priority', label: '優先度', kind: 'priority' },
   { key: 'startDate', label: '開始日', kind: 'startDate' },
-  { key: 'dueDate', label: '到期日', kind: 'dueDate' },
   { key: 'estimateHours', label: '預估工時', kind: 'estimate' },
   { key: 'progress', label: '進度', kind: 'progress' },
 ];
@@ -282,7 +299,7 @@ function TaskDrawerPanel({ id, leaving = false }: { id: number; leaving?: boolea
             )}
           </div>
         )}
-        {task && !leaving && <DiscussionSection task={task} />}
+        {task && !leaving && <DrawerDiscussion task={task} />}
       </aside>
       <Dialog
         open={confirmDelete && !!task}
@@ -332,12 +349,21 @@ function FieldRow({ label, fx, children }: { label: string; fx?: ItemFx; childre
 function TaskDetail({ task, titleId }: { task: Task; titleId: string }) {
   const [editing, setEditing] = useState<{ key: string; state: EditState } | null>(null);
   const properties = useProperties().data;
+  const usersById = useUsersById();
   const { filters } = useTaskFilters();
   const [addAnchor, setAddAnchor] = useState<HTMLElement | null>(null);
+  const [moreProps, setMoreProps] = useState(() => readStorage(MORE_PROPS_KEY) === '1');
+  const morePropsId = useId();
   const custom = applicableProperties(properties ?? [], task.projectId).map(propertyColumn);
+  // 收合時的一行摘要：只列有填值的屬性，沒有任何值時改列裡面有哪些欄位
+  const summary = morePropsSummary(task, custom, { userName: (uid) => usersById.get(uid)?.displayName });
   // 他人變更的欄位值播更新高亮（lib/remoteNotice.ts）
   const fxMap = useItemFx();
   const fieldFx = (key: string) => fxMap.get(`taskfield:${task.id}:${key}`);
+  // 「更多屬性」收合時，裡面的欄位被別人改了：高亮那一列摘要
+  const morePropsFx = moreProps
+    ? undefined
+    : [...MORE_FIELDS, ...custom].map((f) => fieldFx(f.key)).find(Boolean);
 
   const field = (col: FieldCol, className = '', ariaLabel: string | null = col.label) => (
     <EditableField
@@ -351,6 +377,11 @@ function TaskDetail({ task, titleId }: { task: Task; titleId: string }) {
       onEditChange={(next) => setEditing(next ? { key: col.key, state: next } : null)}
     />
   );
+  const row = (f: FieldCol) => (
+    <FieldRow key={f.key} label={f.label} fx={fieldFx(f.key)}>
+      {field(f)}
+    </FieldRow>
+  );
 
   return (
     <>
@@ -360,46 +391,197 @@ function TaskDetail({ task, titleId }: { task: Task; titleId: string }) {
       </h2>
       <div {...fxAttr(fieldFx('status'))}>{field(STATUS, 'tl-drawer-status')}</div>
       <SourceReportLink taskId={task.id} />
-      <div className="task-drawer-section" style={{ marginTop: 16 }}>
-        {FIELDS.map((f) => (
-          <FieldRow key={f.key} label={f.label} fx={fieldFx(f.key)}>
-            {field(f)}
-          </FieldRow>
-        ))}
-      </div>
-      <div className="task-drawer-section">
-        <div className="tl-section-title">自訂欄位</div>
-        {custom.length === 0 && <div className="tl-empty tl-drawer-none">尚未建立自訂欄位</div>}
-        {custom.map((c) => (
-          <FieldRow key={c.key} label={c.label} fx={fieldFx(c.key)}>
-            {field(c)}
-          </FieldRow>
-        ))}
-        <Button
-          variant="ghost"
-          size="sm"
-          icon="plus"
-          className="tl-drawer-add"
-          onClick={(e) => setAddAnchor(addAnchor ? null : e.currentTarget)}
+      <div className="task-drawer-section td-props" style={{ marginTop: 16 }}>
+        {PRIMARY_FIELDS.map(row)}
+        <button
+          type="button"
+          className="td-toggle"
+          aria-expanded={moreProps}
+          aria-controls={morePropsId}
+          data-testid="drawer-more-props"
+          {...fxAttr(morePropsFx)}
+          onClick={() => {
+            const next = !moreProps;
+            setMoreProps(next);
+            writeStorage(MORE_PROPS_KEY, next ? '1' : null);
+            if (!next) {
+              setEditing(null);
+              setAddAnchor(null);
+            }
+          }}
         >
-          新增欄位
-        </Button>
-        {addAnchor && (
-          <Popover anchor={addAnchor} onClose={() => setAddAnchor(null)} width={300} label="新增欄位">
-            <NewPropertyForm
-              scopeProjectId={filters.project.length === 1 ? filters.project[0]! : null}
-              onDone={() => setAddAnchor(null)}
-            />
-          </Popover>
+          <Icon name="chevronRight" className="td-chevron" />
+          <span className="td-toggle-name">更多屬性</span>
+          {!moreProps &&
+            (summary.length > 0 ? (
+              <span className="td-summary" data-testid="drawer-more-props-summary">
+                {summary.join(' · ')}
+              </span>
+            ) : (
+              <span className="td-summary td-summary--hint">優先度、開始日、預估工時、進度、自訂欄位</span>
+            ))}
+        </button>
+        {moreProps && (
+          <div id={morePropsId} className="td-more-props">
+            {MORE_FIELDS.map(row)}
+            <div className="td-subtitle">自訂欄位</div>
+            {custom.length === 0 && <div className="tl-empty tl-drawer-none">尚未建立自訂欄位</div>}
+            {custom.map(row)}
+            <Button
+              variant="ghost"
+              size="sm"
+              icon="plus"
+              className="tl-drawer-add"
+              onClick={(e) => setAddAnchor(addAnchor ? null : e.currentTarget)}
+            >
+              新增欄位
+            </Button>
+            {addAnchor && (
+              <Popover anchor={addAnchor} onClose={() => setAddAnchor(null)} width={300} label="新增欄位">
+                <NewPropertyForm
+                  scopeProjectId={filters.project.length === 1 ? filters.project[0]! : null}
+                  onDone={() => setAddAnchor(null)}
+                />
+              </Popover>
+            )}
+          </div>
         )}
       </div>
-      <RelatedTasks task={task} />
-      <DependenciesSection task={task} />
-      <TaskAutomationsSection task={task} />
       <Description task={task} fx={fieldFx('description')} />
       <Checklist taskId={task.id} />
-      <TaskHistorySection taskId={task.id} />
+      <MoreSections task={task} />
     </>
+  );
+}
+
+/**
+ * 「更多」：少用的區塊（依賴、相關任務、自動化、活動歷史）預設各收成一列。
+ * 有內容的區塊自動展開並在標題顯示數量，所以有依賴 / 自動化的任務不會漏看。
+ *
+ * 數量沿用各區塊自己的查詢（同一個查詢鍵，react-query 會合併成一次請求，展開時不會再抓一次）：
+ * 查詢鍵都在 lib/sync.ts 的 isTaskDetailOf 範圍內，並受 useDrawerActive() 控制（刪除任務後不重抓）。
+ * 活動歷史不需要數量，維持「展開才查詢」（TaskHistorySection 自己處理）。
+ */
+function MoreSections({ task }: { task: Task }) {
+  const active = useDrawerActive();
+  const deps = useTaskDependencies(task.id, active).data;
+  const relations = useTaskRelations(task.id, active).data;
+  const autos = useTaskAutomations(task.id, active).data;
+  return (
+    <div className="task-drawer-section td-more" role="group" aria-label="更多">
+      <div className="td-more-title">更多</div>
+      <MoreSection name="deps" title="依賴" count={deps && deps.blockedBy.length + deps.blocks.length}>
+        <DependenciesSection task={task} />
+      </MoreSection>
+      <MoreSection name="relations" title="相關任務" count={relations?.length}>
+        <RelatedTasks task={task} />
+      </MoreSection>
+      <MoreSection
+        name="automations"
+        title="自動化"
+        count={autos && autos.rules.length + autos.related.length}
+      >
+        <TaskAutomationsSection task={task} />
+      </MoreSection>
+      <TaskHistorySection taskId={task.id} />
+    </div>
+  );
+}
+
+/** 「更多」裡的一個可收合區塊；children 只在展開時掛載（規則見 drawerSections.ts 的 sectionOpen） */
+function MoreSection({
+  name,
+  title,
+  count,
+  children,
+}: {
+  name: DrawerSectionName;
+  title: string;
+  /** 內容筆數；undefined＝還在載入 */
+  count: number | undefined;
+  children: ReactNode;
+}) {
+  const [pinned] = useState(() => readStorage(sectionPinKey(name)) === '1');
+  const [override, setOverride] = useState<boolean | null>(null);
+  // 這次開抽屜期間曾經有內容：清空後（例如移除最後一筆）仍保持展開，不打斷區塊內進行中的操作
+  const [hadContent, setHadContent] = useState(false);
+  if (!hadContent && (count ?? 0) > 0) setHadContent(true);
+  const bodyId = useId();
+  const open = sectionOpen(override, count, pinned, hadContent);
+  return (
+    <div
+      className="td-sec"
+      data-open={open || undefined}
+      data-count={count}
+      data-testid={`drawer-sec-${name}`}
+    >
+      <button
+        type="button"
+        className="td-toggle"
+        aria-expanded={open}
+        aria-controls={bodyId}
+        onClick={() => {
+          const next = !open;
+          setOverride(next);
+          const pin = pinAfterToggle(count, next);
+          if (pin != null) writeStorage(sectionPinKey(name), pin ? '1' : null);
+        }}
+      >
+        <Icon name="chevronRight" className="td-chevron" />
+        <span className="td-toggle-name">{title}</span>
+        {!!count && (
+          <span className="td-count" data-testid="drawer-sec-count">
+            {count}
+          </span>
+        )}
+      </button>
+      {open && (
+        <div id={bodyId} className="td-sec-body">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 抽屜最下方的討論區：還沒有留言時只佔一列輸入框，聚焦後才換成完整的討論區（輸入框自動取得焦點）。
+ * 有留言、或這個任務有沒送出的草稿時，直接顯示完整的討論區。
+ * 一列的狀態不掛載 DiscussionSection，所以也不會查詢討論串（留言數來自任務詳情的 commentCount）。
+ */
+function DrawerDiscussion({ task }: { task: Task }) {
+  const canWrite = useCan('comments.write');
+  const meId = useCurrentUser()?.id ?? null;
+  // 一旦顯示完整討論區就不再縮回去（避免送出第一則、或留言被刪光時整塊重掛）
+  const [full, setFull] = useState(
+    () => task.commentCount !== 0 || !!loadDraft(safeLocalStorage(), meId, task.id),
+  );
+  const [focusOnOpen, setFocusOnOpen] = useState(false);
+  if (!full && task.commentCount !== 0) setFull(true);
+
+  if (full)
+    return (
+      // data-fresh：從一列展開、還沒有留言時，一開始就用「還沒有討論」的高度（tasks.css）
+      <div className="td-disc-full" data-fresh={task.commentCount === 0 || undefined}>
+        <DiscussionSection task={task} startOpen={focusOnOpen} />
+      </div>
+    );
+  return (
+    <section className="td-disc-row" aria-label="討論" data-testid="drawer-disc-row">
+      {canWrite ? (
+        <Input
+          wrapperClassName="td-disc-row-input"
+          placeholder="寫下想法、疑問或筆記…"
+          aria-label="討論區訊息"
+          onFocus={() => {
+            setFocusOnOpen(true);
+            setFull(true);
+          }}
+        />
+      ) : (
+        <span className="td-disc-row-none">還沒有討論</span>
+      )}
+    </section>
   );
 }
 

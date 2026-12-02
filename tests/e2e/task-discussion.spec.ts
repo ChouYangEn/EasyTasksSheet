@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { E2E_USERS, loginViaUi, type E2EUser } from '../helpers/e2e.ts';
+import { discussionRow, focusDiscussion } from '../helpers/drawer.ts';
 import { useDataHygiene } from '../helpers/hygiene.ts';
 
 useDataHygiene();
@@ -65,7 +66,9 @@ test('鎖定描述 → 成員被擋並看到提示 → 討論串、即時同步�
   await mgr.goto(`/tasks/list?q=${P}&task=${task.id}`);
   const mDrawer = drawerOf(mgr);
   await expect(mDrawer.getByText('建立於')).toBeVisible();
-  await expect(discOf(mgr).getByText('還沒有討論')).toBeVisible();
+  // 還沒有留言：討論區只有一列輸入框（docs/design/ui-b-p3.md §2.4）；之後成員留言，這裡會自己換成完整討論區
+  await expect(discussionRow(mgr).getByPlaceholder('寫下想法、疑問或筆記…')).toBeVisible();
+  await expect(discOf(mgr)).toHaveCount(0);
   await shot(mgr, '1280-empty');
   await mDrawer.getByRole('button', { name: '鎖定（避免誤改）' }).click();
   await expect(mDrawer.getByRole('note').getByText('描述已鎖定')).toBeVisible();
@@ -92,7 +95,9 @@ test('鎖定描述 → 成員被擋並看到提示 → 討論串、即時同步�
   expect((await mem.request.patch(`/api/tasks/${task.id}`, { data: { progress: 20 } })).ok()).toBeTruthy();
 
   // 成員在討論區發表（Enter 送出）
-  const uInput = discOf(mem).getByRole('combobox', { name: '討論區訊息' });
+  // 聚焦那一列輸入框 → 展開成完整討論區（空狀態說明 + 完整輸入框）
+  const uInput = await focusDiscussion(mem);
+  await expect(discOf(mem).getByText('還沒有討論')).toBeVisible();
   await uInput.fill('請問 pipeline 要跑哪個分支？');
   await uInput.press('Enter');
   await expect(msgOf(mem, '請問 pipeline 要跑哪個分支？')).toBeVisible();
@@ -289,7 +294,7 @@ test('768 寬：空狀態、鎖定提示與清單徽章', async ({ browser }) =>
   await shot(mem, '768-lock-banner');
   const t2 = await createTask(mgr, { title: `${P} 空的` });
   await mem.goto(`/tasks/list?q=${P}&task=${t2.id}`);
-  await expect(discOf(mem).getByText('還沒有討論')).toBeVisible();
+  await expect(discussionRow(mem).getByPlaceholder('寫下想法、疑問或筆記…')).toBeVisible();
   await shot(mem, '768-empty');
   await mgr.context().close();
   await mem.context().close();

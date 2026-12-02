@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors, E2E_USERS, loginViaUi } from '../helpers/e2e.ts';
+import { openDrawerMoreProps } from '../helpers/drawer.ts';
 import { useDataHygiene } from '../helpers/hygiene.ts';
 
 useDataHygiene();
@@ -206,6 +207,8 @@ test('List 檢視：快速新增、就地編輯、狀態、排序、自訂欄位
   await expect(rowB).toHaveAttribute('data-selected', 'true');
   await expect(drawer.getByText(/更新於/)).toBeVisible();
   await expect(drawer.getByText(/建立於/)).toBeVisible();
+  // 優先度、自訂欄位收在「更多屬性」裡（docs/design/ui-b-p3.md）
+  await openDrawerMoreProps(page);
   await expect(drawer.getByText('尚未建立自訂欄位')).toBeVisible();
   await drawer.getByLabel('優先度').click();
   await page.getByRole('option', { name: '高', exact: true }).click();

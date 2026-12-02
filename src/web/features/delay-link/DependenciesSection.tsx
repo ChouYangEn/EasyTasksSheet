@@ -192,9 +192,12 @@ function DepRow({
   const phrase = t.isDone ? '已完成的前置任務' : delayPhrase(item.projection, today);
   const delayed = !t.isDone && (item.projection.delayDays ?? 0) > 0;
 
+  // mutateAsync().then：這一列在依賴重抓完就卸載，而刪除成功後要等所有任務查詢重抓完才算結束；
+  // 用 mutate 的呼叫層回呼時，只要別的查詢（例如任務清單）回得比依賴慢，回呼就不會執行，復原提示與復原紀錄都會不見
   const remove = () =>
-    del.mutate(item.id, {
-      onSuccess: (res) => {
+    void del
+      .mutateAsync(item.id)
+      .then((res) => {
         const r = res.removed;
         // 登記到全站復原堆疊（Ctrl+Z）；toast 的「復原」走同一筆（列已卸載，皆直接呼叫 API）
         const entry = recordDependencyRemove(
@@ -209,8 +212,9 @@ function DepRow({
           title: `已移除依賴「${truncate(t.title)}」`,
           action: { label: '復原', onClick: () => undoFromToast(entry) },
         });
-      },
-    });
+      })
+      // 失敗由全域 toast 提示
+      .catch(() => undefined);
 
   return (
     <li className={`dep-row${t.isDone ? ' is-done' : ''}`} data-testid="dep-row">

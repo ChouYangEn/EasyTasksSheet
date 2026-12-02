@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { collectErrors, E2E_USERS, loginViaUi } from '../helpers/e2e.ts';
+import { openDrawerSection } from '../helpers/drawer.ts';
 import { useDataHygiene } from '../helpers/hygiene.ts';
 
 useDataHygiene();
@@ -40,6 +41,8 @@ const card = (page: Page, title: string) => page.getByRole('listitem', { name: n
 
 async function addBlocker(page: Page, taskId: number, blockerTitle: string) {
   await page.goto(`/tasks/kanban?q=${stamp}&task=${taskId}`);
+  // 沒有依賴時「依賴」收在「更多」裡，先展開（有依賴會自動展開）
+  await openDrawerSection(page, 'deps');
   await expect(depSection(page)).toBeVisible();
   await depSection(page).getByRole('button', { name: '新增前置任務' }).click();
   const search = page.getByRole('combobox', { name: '搜尋要連結的任務' });
