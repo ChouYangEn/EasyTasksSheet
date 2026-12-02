@@ -326,6 +326,50 @@ test('有依賴 / 相關任務 / 自動化的任務：打開就展開並顯示�
   expect(errors.filter((e) => !/status of 401/.test(e))).toEqual([]);
 });
 
+test('移除最後一筆依賴：區塊留在原地、復原提示不會不見（清單重抓比依賴慢時也一樣）', async ({ page }) => {
+  test.setTimeout(90_000);
+  const P = `抽屜F-${Date.now() % 1e6}`;
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await loginViaUi(page, E2E_USERS.admin, `/tasks/list?q=${P}`);
+  const task = await createTask(page, { title: `${P} 等前置` });
+  const pre = await createTask(page, { title: `${P} 前置` });
+  await post(page, `/api/tasks/${task.id}/dependencies`, { direction: 'blocked_by', targetId: pre.id });
+  await openDrawer(page, P, task.id);
+  const deps = drawerSection(page, 'deps');
+  const toggle = deps.locator(':scope > button');
+  const row = deps.getByTestId('dep-row');
+  await expect(row).toHaveCount(1);
+
+  // 讓任務清單的重抓比依賴慢（任務多的正式環境就是這樣）：以前這時「已移除」的復原提示會不見
+  const slowList = /\/api\/tasks\?/;
+  await page.route(slowList, async (route) => {
+    if (route.request().method() === 'GET') await new Promise((r) => setTimeout(r, 700));
+    await route.continue();
+  });
+  await row.hover();
+  await row.getByRole('button', { name: /移除依賴/ }).click();
+  await expect(row).toHaveCount(0);
+  // 區塊沒有因為變空就收走：仍展開、顯示空狀態、數量消失，可以接著新增
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(deps.getByText('沒有前置任務')).toBeVisible();
+  await expect(deps.getByTestId('drawer-sec-count')).toHaveCount(0);
+  await expect(deps.getByRole('button', { name: '新增前置任務' })).toBeVisible();
+  // 復原提示還在，按下去依賴回來
+  await page.getByRole('button', { name: '復原', exact: true }).click();
+  await expect(row).toHaveCount(1, SYNC);
+  await expect(deps.getByTestId('drawer-sec-count')).toHaveText('1');
+  await page.unroute(slowList);
+
+  // 再移除一次後重新整理：沒有內容、也沒有記住常開 → 收成一列
+  await row.hover();
+  await row.getByRole('button', { name: /移除依賴/ }).click();
+  await expect(row).toHaveCount(0);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await page.reload();
+  await expect(deps).toHaveAttribute('data-count', '0');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});
+
 test('討論區：沒有留言只佔一列（不查詢討論串），聚焦後展開完整輸入框；草稿與留言會直接展開', async ({
   page,
 }) => {

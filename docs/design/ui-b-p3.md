@@ -2,7 +2,7 @@
 
 - 狀態：已實作（2026-12-02，分支 `claude/ui-drawer`）
 - 範圍：桌面版的任務詳情抽屜。手機全螢幕詳情與大狀態鈕是第 4 期（第二波），這一期只確保 390 寬不破版。
-- 程式：`src/web/features/tasks/TaskDrawer.tsx`（版面）、`drawerSections.ts`（展開規則與摘要，純函式，附 `drawerSections.test.ts`）、`tasks.css`（`.td-*`）；`DiscussionSection.tsx` 只多一個選用參數 `startOpen`，以及刪除任務後不再送「標記已讀」（§3）
+- 程式：`src/web/features/tasks/TaskDrawer.tsx`（版面）、`drawerSections.ts`（展開規則與摘要，純函式，附 `drawerSections.test.ts`）、`tasks.css`（`.td-*`）；`DiscussionSection.tsx` 只多一個選用參數 `startOpen`，以及刪除任務後不再送「標記已讀」；`delay-link/DependenciesSection.tsx` 修正移除依賴的復原提示（都在 §3 說明）
 - 測試：`tests/e2e/task-drawer-layout.spec.ts`、`tests/helpers/drawer.ts`（其他 spec 共用的展開動作）、`tests/helpers/drawerMetrics.ts`（可操作元件計數）
 - 相關：[task-list.md](task-list.md) §7（抽屜原始規格）、[task-discussion.md](task-discussion.md)（討論區）、[ui-polish.md](ui-polish.md)（token 與元件規則）
 - 沒有資料表變更、沒有新 API、沒有新套件。
@@ -66,6 +66,7 @@
 | 使用者把**空的**區塊展開 | 記住「空的也常開」（localStorage `tasksheets.drawer.pin.<deps\|relations\|automations>`），之後每個任務都展開；在空的區塊按收合就取消 |
 | 使用者把**有內容的**區塊收起來 | 只影響這一次開抽屜（數量仍顯示在標題）；換任務或重新整理後，有內容的區塊照樣自動展開，所以不會因為某次收起來而漏看依賴 |
 | 抽屜開著時別人加了第一筆依賴 / 規則 | 數量經即時同步更新，區塊自己展開 |
+| 展開中的區塊內容被清空（例如移除最後一筆依賴） | 這次開抽屜期間**保持展開**（顯示空狀態，可以接著新增；也不會打斷區塊裡進行中的動作，例如「已移除」的復原提示）；下次開這個任務才收成一列 |
 
 - **活動歷史**維持原本的行為（自己有收合列、展開才查詢），只是排進「更多」。它一定有內容（至少有建立紀錄），所以不顯示數量、不自動展開。
 - 區塊元件（`DependenciesSection`、`RelatedTasks`、`TaskAutomationsSection`）內部沒有改。它們自己的標題文字會和收合列重複，所以用 CSS 藏起來（`.td-sec-body > .task-drawer-section > .tl-section-title > span:first-child`），只留標題列右側的動作鈕（自動化的「新增」）並移到收合列右端。之後若改這三個元件的標題結構，要一起看 `tasks.css` 這一段。
@@ -89,7 +90,10 @@
 
 三個取數量的 hook 都傳 `useDrawerActive()`：刪除任務後、抽屜離場期間不再抓取 / 重抓（commit `65879c6` 的教訓）。E2E「刪除『更多』全展開的任務」驗證刪除後沒有任何 404。
 
-這支 E2E 另外抓到一個改版前就有的小問題，一併修掉：討論區在開啟 600ms 後會送「標記已讀」，如果使用者在這 600ms 內就把任務刪掉，這個請求會打到已刪除的任務而得到 404。現在抽屜非使用中（`useDrawerActive()` 為 false）就取消這次標記（`DiscussionSection.tsx`，兩行）。
+E2E 另外抓到兩個改版前就有的小問題，一併修掉：
+
+1. **移除依賴的復原提示偶爾不見**（`delay-link/DependenciesSection.tsx`）：移除依賴成功後要等所有任務查詢重抓完才算結束，而那一列在依賴重抓完就卸載了；只要別的查詢（例如任務清單）回得比依賴慢，寫在 `mutate(…, { onSuccess })` 的回呼就不會執行，「已移除依賴」的提示與復原紀錄都不見。完整 E2E 因此偶發失敗過一次（`delay-link.spec.ts` 等不到「復原」）；用舊版抽屜的程式加上「清單回應延遲 0.7 秒」可以穩定重現，確認與這次改版無關。改用 `mutateAsync().then()`（與相關任務、待辦清單的寫法一致），並加了一支會延遲清單回應的 E2E。自動化規則列的「已刪除」提示（`automations/RuleRow.tsx`）是同一種寫法，只是少一則提示、沒有復原紀錄，這次沒有動。
+2. 討論區在開啟 600ms 後會送「標記已讀」，如果使用者在這 600ms 內就把任務刪掉，這個請求會打到已刪除的任務而得到 404。現在抽屜非使用中（`useDrawerActive()` 為 false）就取消這次標記（`DiscussionSection.tsx`，兩行）。
 
 之後要在抽屜加新的區塊：查詢鍵放在 `['tasks','detail',id,…]` 之下（或在 `isTaskDetailOf` 登記），hook 接 `useDrawerActive()`；少用的區塊包進 `MoreSection`，把筆數傳給 `count`。
 

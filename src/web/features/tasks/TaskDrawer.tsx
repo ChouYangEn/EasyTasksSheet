@@ -503,8 +503,11 @@ function MoreSection({
 }) {
   const [pinned] = useState(() => readStorage(sectionPinKey(name)) === '1');
   const [override, setOverride] = useState<boolean | null>(null);
+  // 這次開抽屜期間曾經有內容：清空後（例如移除最後一筆）仍保持展開，不打斷區塊內進行中的操作
+  const [hadContent, setHadContent] = useState(false);
+  if (!hadContent && (count ?? 0) > 0) setHadContent(true);
   const bodyId = useId();
-  const open = sectionOpen(override, count, pinned);
+  const open = sectionOpen(override, count, pinned, hadContent);
   return (
     <div
       className="td-sec"

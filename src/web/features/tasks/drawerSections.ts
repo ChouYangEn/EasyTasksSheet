@@ -21,10 +21,17 @@ export const sectionPinKey = (name: DrawerSectionName) => `tasksheets.drawer.pin
  * - 這次開抽屜期間使用者親手切換過（override）→ 照使用者的
  * - 否則：有內容（count > 0）就展開，所以有依賴 / 自動化的任務不會漏看；
  *   沒內容時看偏好（pinned：使用者曾在空的區塊按過展開）
+ * - hadContent：這次開抽屜期間曾經有過內容。內容被清空（例如移除最後一筆依賴）後仍保持展開，
+ *   才不會在使用者操作到一半時把區塊收走（區塊元件被卸載會打斷它進行中的動作，例如「已移除」的復原提示）
  * count 為 undefined 代表還在載入，先當成沒有內容。
  */
-export function sectionOpen(override: boolean | null, count: number | undefined, pinned: boolean): boolean {
-  return override ?? ((count ?? 0) > 0 || pinned);
+export function sectionOpen(
+  override: boolean | null,
+  count: number | undefined,
+  pinned: boolean,
+  hadContent = false,
+): boolean {
+  return override ?? ((count ?? 0) > 0 || pinned || hadContent);
 }
 
 /** 切換後要不要改寫偏好：只有空的區塊才記（有內容的區塊每次都會自動展開，收合只影響這一次） */

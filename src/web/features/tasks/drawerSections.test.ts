@@ -51,6 +51,11 @@ describe('sectionOpen：更多區塊要不要展開', () => {
     expect(sectionOpen(false, 3, true)).toBe(false);
     expect(sectionOpen(true, 0, false)).toBe(true);
   });
+  it('這次開抽屜曾經有內容：清空後仍保持展開（不在操作到一半時收走），除非使用者自己收起來', () => {
+    expect(sectionOpen(null, 0, false, true)).toBe(true);
+    expect(sectionOpen(null, undefined, false, true)).toBe(true);
+    expect(sectionOpen(false, 0, false, true)).toBe(false);
+  });
 });
 
 describe('pinAfterToggle：偏好只記空的區塊', () => {
