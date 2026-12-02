@@ -291,6 +291,7 @@
   .kbd-help {
     columns: 2;
     column-gap: var(--space-8);
+    outline: none;
   }
   .kbd-help-section {
     break-inside: avoid;

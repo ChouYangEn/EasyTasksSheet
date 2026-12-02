@@ -41,7 +41,8 @@ export function ShortcutHelp() {
   const mod = modKeyLabel();
   return (
     <Dialog open={open} onClose={closeHelp} title="快捷鍵說明" size="lg">
-      <div className="kbd-help" data-shortcut-help="">
+      {/* 開啟時焦點放在內容上（data-autofocus），方向鍵 / PageDown / End 就能直接捲動 */}
+      <div className="kbd-help" tabIndex={-1} data-autofocus="" data-shortcut-help="">
         {sections.map((s) => (
           <section key={s.key} className="kbd-help-section" aria-labelledby={`kbd-help-${s.key}`}>
             <h3 id={`kbd-help-${s.key}`} className="kbd-help-title">

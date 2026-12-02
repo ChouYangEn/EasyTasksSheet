@@ -300,3 +300,25 @@ fable 三方審查與修正：
 驗收數字（實測，已合併最新 main 後）：`npm run check` 全過（lint、typecheck、vitest 591 / 50 檔、pytest 943、build）；`E2E_PORT=4015 npx playwright test` 122/122（retries 0、無 skip；新增 `task-calendar.spec.ts` 2 個、`report-box.spec.ts` 3 個取代原 `feedback-calendar.spec.ts` 2 個；設 `CAL_SHOTS` / `SHOTS_DIR` 可輸出月曆 1440 / 拖曳中 / 週 / 768 與回報箱 1280 / 轉成任務 / 任務詳情 / 768 截圖）。
 
 已知限制：月曆拖曳不會自動換月、不標示依賴、不能在月曆上新增任務或拖回側欄清空日期；回報沒有討論區、回報本身不寫稽核；轉換的復原不另外詢問衝突。
+
+## 介面大更新（方向 B）第 6 期：命令面板與快捷鍵說明（2026-12-02，分支 `claude/ui-command`）
+
+使用者看過提案頁後決定照方向 B 做、待決事項全採預設；本節是第一波 P6（提案「示意 5：Ctrl+K 搜尋與跳頁」）。規格：[docs/design/ui-b-p6.md](docs/design/ui-b-p6.md)。不改資料表、不加後端端點、不加套件。
+
+做了什麼：
+1. **命令面板**（`Ctrl+K` / `⌘K`，新 `src/web/features/command/`）：一個輸入框，下面分「任務 / 動作 / 前往」。任務依標題與編號（`#12`）找，顯示狀態、編號、負責人、到期提示（逾期 3 天 / 今天到期…），Enter 開啟任務詳情；用前端已有的任務清單在本地比對（開頭 → 詞的開頭 → 部分字 → 多個詞 → 中文縮寫，不分大小寫與全半形；同分時未完成、自己負責、最近更新的在前）。
+2. **前往**：頁面清單取自 `shell/nav.ts`（依權限過濾，沒有另外寫死一份），可打名稱或英文路徑；右側順便顯示既有的 `G` 序列。頁面名稱相符時「前往」排最前面，打「看板」+ Enter 直接跳頁。
+3. **動作**：「新增任務「<輸入>」· 指派給我」（沿用任務建立與復原、toast「已建立任務 · 開啟」）、「快捷鍵說明」。
+4. **快捷鍵說明**（按 `?`）：全站、跳頁（G 序列）、清單、看板、甘特圖、月曆、個人待辦、回報箱、任務詳情的快捷鍵總表（`features/command/helpModel.ts`）；游標在輸入框裡不觸發，面板裡可打 `?` 或按底部按鈕開啟。
+5. **頂欄搜尋鈕**「搜尋或跳到… Ctrl K」（`Header.tsx` 只加一行）；< 1280px 縮成圖示。
+6. 鍵盤與無障礙：方向鍵（頭尾相接）、Enter、Esc；中文輸入法組字中的 Enter 不執行（`isComposing` / `keyCode 229`）；ARIA combobox + listbox + `aria-activedescendant`；關閉後焦點回到開啟前的元素。`Ctrl+K` 在 capture 階段攔截，游標在輸入框（例如頂欄快速新增）裡也能開。
+
+和提案不同：三組順序在「頁面名稱相符」或「沒有符合的任務」時把「前往」往前排（避免打「看板」卻新增一個叫「看板」的任務）；結果列多顯示編號；底部「? 快捷鍵說明」做成按鈕。沒有新增 `G` 序列。
+
+碰到別人的檔案（都只是接點）：`shell/Header.tsx` 加一行 `<SearchButton />`、`shell/AppShell.tsx` 加一行 `<CommandHost />`、`lib/shortcuts.ts` 新增 `?` 動作與 `isPaletteShortcut()`（沒有動 `GOTO_KEYS`）。沒有改 `nav.ts`、`Sidebar.tsx`、`routes.tsx`、`QuickAdd.tsx`、`TaskDrawer.tsx`、`features/personal/*`。
+
+測試：vitest 新增 `features/command/model.test.ts`（28 個：中英混合、全半形、部分字、空字串、多個詞、中文縮寫、排序、高亮、到期提示、頁面攤平與權限、說明表），`lib/shortcuts.test.ts` 補 3 個；E2E 新增 `tests/e2e/command-palette.spec.ts` 6 個（前五個全程只用鍵盤）。另以 `BASE_PATH=/easytasks` 建置＋後端實跑（headless）：面板跳頁、開任務、新增任務、個人設定、重新整理的網址都正確，沒有重複前綴。
+
+驗收數字（實測）：`npm run check` 全過（lint、typecheck、vitest 622 / 51 檔（本輪新增 31 個）、pytest 943、build）；`E2E_PORT=4025 npx playwright test` 128/128（新增 6 個）（retries 0、無 skip）。
+
+已知限制：只找標題與編號（不找描述、留言、個人待辦）；任務在本地比對（資料量大到變慢時再改用既有的 `GET /api/tasks?q=`）；390px 寬的頂欄多一顆搜尋圖示、快速新增框更窄（第二波手機外殼會重排頂欄）；合併當下 main 還沒有 P1 的快速新增解析器與 P5 的新導覽，面板的新增任務是「標題 + 指派給我」，頁面名稱與 `G` 序列提示會跟著 `nav.ts` / `GOTO_KEYS` 自動更新。

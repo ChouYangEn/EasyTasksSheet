@@ -6,7 +6,7 @@ useDataHygiene();
 
 /*
  * 命令面板（Ctrl+K）與快捷鍵說明（?）：docs/design/ui-b-p6.md。
- * 前四個測試全程只用鍵盤；最後兩個測頂欄搜尋鈕（滑鼠）與 390px 寬。
+ * 前五個測試全程只用鍵盤；最後一個測頂欄搜尋鈕（滑鼠）與 390px 寬。
  */
 
 const P = `E2E命令 ${Date.now()}`;
@@ -188,6 +188,11 @@ test('? 顯示快捷鍵說明；在輸入框內不觸發；也可從命令面板
   await expect(help.getByText('搜尋任務、跳到頁面、常用動作')).toBeVisible();
   await expect(help.getByRole('img', { name: 'Ctrl+K' })).toBeVisible();
   await expect(help.getByRole('img', { name: 'G 然後 K' })).toBeVisible();
+  // 內容比畫面長時可以直接用鍵盤捲到最後
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await expect(help.getByRole('heading', { name: '任務詳情' })).not.toBeInViewport();
+  await page.keyboard.press('End');
+  await expect(help.getByRole('heading', { name: '任務詳情' })).toBeInViewport();
   await page.keyboard.press('Escape');
   await expect(help).toBeHidden();
 
