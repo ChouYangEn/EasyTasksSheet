@@ -1,4 +1,5 @@
-"""內建通知事件：由寫入點的前後資料決定事件與收件人，寫進發送佇列。docs/design/notifications.md §4
+"""內建通知事件：由寫入點的前後資料決定事件與候選收件人，交給 notify.deliver() 依偏好分流到站內通知與 Email。
+docs/design/notifications.md §4
 
 - 任務：訂閱自動化引擎的事件匯流（`automations.add_task_listener`），使用者操作與自動化造成的修改都會經過。
   assigned：建立時已有負責人，或負責人換成另一個人 → 新負責人。
@@ -56,8 +57,7 @@ def _status(conn: sqlite3.Connection, sid: Any) -> sqlite3.Row | None:
 
 
 def on_task_events(conn: sqlite3.Connection, events: list[TaskEvent], now: int) -> None:
-    # 寄信尚未設定（或已停用）時內建事件不會寫任何東西：先返回，省下每次寫入的收件人查詢
-    if not notify.RUNTIME.enabled or not notify.email_ready(conn):
+    if not notify.RUNTIME.enabled:
         return
     for ev in events:
         _guard(conn, _task_event, ev, now)
@@ -67,16 +67,15 @@ def _task_event(conn: sqlite3.Connection, ev: TaskEvent, now: int) -> None:
     task = ev.after
     title = task["title"]
     if ev.kind == "assignee_changed":
-        to = notify.recipients(conn, "assigned", [task["assignee_id"]], ev.actor_id)
-        if not to:
+        if task["assignee_id"] is None or task["assignee_id"] == ev.actor_id:
             return
         actor = _actor_name(conn, ev)
         line = f"{actor} 建立了這個任務並指派給你" if ev.before is None else f"{actor} 把這個任務指派給你"
-        notify.enqueue_users(
+        notify.deliver(
             conn,
             event="assigned",
             task_id=task["id"],
-            user_ids=to,
+            candidates=[task["assignee_id"]],
             actor_id=ev.actor_id,
             actor_name=actor,
             line=line,
@@ -87,16 +86,13 @@ def _task_event(conn: sqlite3.Connection, ev: TaskEvent, now: int) -> None:
         was, cur = _status(conn, ev.before["status_id"]), _status(conn, task["status_id"])
         if cur is None or cur["category"] != "done" or (was is not None and was["category"] == "done"):
             return
-        to = notify.recipients(conn, "completed", [task["created_by"], task["assignee_id"]], ev.actor_id)
-        if not to:
-            return
         actor = _actor_name(conn, ev)
         was_name = was["name"] if was is not None else "（已刪除的狀態）"
-        notify.enqueue_users(
+        notify.deliver(
             conn,
             event="completed",
             task_id=task["id"],
-            user_ids=to,
+            candidates=[task["created_by"], task["assignee_id"]],
             actor_id=ev.actor_id,
             actor_name=actor,
             line=f"{actor} 把狀態從「{was_name}」改為「{cur['name']}」",
@@ -128,7 +124,7 @@ def _participants(conn: sqlite3.Connection, row: Mapping[str, Any]) -> list[int]
 
 def comment_created(conn: sqlite3.Connection, row: Mapping[str, Any], actor_name: str | None, now: int) -> None:
     """新留言（使用者或自動化的系統留言）。actor_name 為 None 時用作者的顯示名稱。"""
-    if notify.RUNTIME.enabled and notify.email_ready(conn):
+    if notify.RUNTIME.enabled:
         _guard(conn, _comment_created, row, actor_name, now)
 
 
@@ -139,41 +135,38 @@ def _comment_created(conn: sqlite3.Connection, row: Mapping[str, Any], actor_nam
     actor_id = row["author_id"]
     actor = actor_name or _user_name(conn, actor_id)
     title = task["title"]
-    mentioned = notify.recipients(conn, "mentioned", _mentions(row), actor_id)
-    if mentioned:
-        notify.enqueue_users(
-            conn,
-            event="mentioned",
-            task_id=task["id"],
-            user_ids=mentioned,
-            actor_id=actor_id,
-            actor_name=actor,
-            line=f"{actor} 在留言中提到你",
-            subject=f"[EasyTasks] {actor}在「{title}」的留言中提到你",
-            excerpt=row["body"],
-            now=now,
-        )
-    candidates = [task["assignee_id"], task["created_by"], *_participants(conn, row)]
-    commented = notify.recipients(conn, "commented", candidates, actor_id, exclude=mentioned)
-    if commented:
-        reply = row["parent_id"] is not None
-        notify.enqueue_users(
-            conn,
-            event="commented",
-            task_id=task["id"],
-            user_ids=commented,
-            actor_id=actor_id,
-            actor_name=actor,
-            line=f"{actor} {'在討論串回覆' if reply else '留言了'}",
-            subject=f"[EasyTasks] {actor}在「{title}」留言",
-            excerpt=row["body"],
-            now=now,
-        )
+    mentioned = notify.deliver(
+        conn,
+        event="mentioned",
+        task_id=task["id"],
+        candidates=_mentions(row),
+        actor_id=actor_id,
+        actor_name=actor,
+        line=f"{actor} 在留言中提到你",
+        subject=f"[EasyTasks] {actor}在「{title}」的留言中提到你",
+        excerpt=row["body"],
+        now=now,
+    )
+    reply = row["parent_id"] is not None
+    # 同一則留言在某個管道已收到「提及」的人，同一個管道不再收「新留言」
+    notify.deliver(
+        conn,
+        event="commented",
+        task_id=task["id"],
+        candidates=[task["assignee_id"], task["created_by"], *_participants(conn, row)],
+        actor_id=actor_id,
+        actor_name=actor,
+        line=f"{actor} {'在討論串回覆' if reply else '留言了'}",
+        subject=f"[EasyTasks] {actor}在「{title}」留言",
+        excerpt=row["body"],
+        now=now,
+        exclude=mentioned,
+    )
 
 
 def comment_edited(conn: sqlite3.Connection, before: Mapping[str, Any], after: Mapping[str, Any], now: int) -> None:
     """編輯留言：只通知新增的 @"""
-    if notify.RUNTIME.enabled and notify.email_ready(conn):
+    if notify.RUNTIME.enabled:
         _guard(conn, _comment_edited, before, after, now)
 
 
@@ -186,20 +179,18 @@ def _comment_edited(conn: sqlite3.Connection, before: Mapping[str, Any], after: 
         return
     actor_id = after["author_id"]
     actor = _user_name(conn, actor_id)
-    to = notify.recipients(conn, "mentioned", added, actor_id)
-    if to:
-        notify.enqueue_users(
-            conn,
-            event="mentioned",
-            task_id=task["id"],
-            user_ids=to,
-            actor_id=actor_id,
-            actor_name=actor,
-            line=f"{actor} 在留言中提到你",
-            subject=f"[EasyTasks] {actor}在「{task['title']}」的留言中提到你",
-            excerpt=after["body"],
-            now=now,
-        )
+    notify.deliver(
+        conn,
+        event="mentioned",
+        task_id=task["id"],
+        candidates=added,
+        actor_id=actor_id,
+        actor_name=actor,
+        line=f"{actor} 在留言中提到你",
+        subject=f"[EasyTasks] {actor}在「{task['title']}」的留言中提到你",
+        excerpt=after["body"],
+        now=now,
+    )
 
 
 def _system_comment(conn: sqlite3.Connection, row: Mapping[str, Any], actor_name: str, now: int) -> None:

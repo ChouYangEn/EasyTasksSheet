@@ -267,13 +267,13 @@ describe('其他', () => {
 
 describe('日期觸發（到期 / 逾期 / 開始日）', () => {
   it('句子讀成「當任務到期前 1 天且未完成，就…」', () => {
-    const notify = { type: 'notify_users', to: ['assignee'] };
+    const notify = { type: 'notify_users', to: ['assignee'], channels: ['inbox'] };
     expect(
       ruleSentence(
         rule({ scope: 'global', taskId: null, trigger: { type: 'due_soon', days: 1 }, actions: [notify] }),
         lk,
       ),
-    ).toBe('當任務到期前 1 天且未完成，就寄 Email 通知負責人');
+    ).toBe('當任務到期前 1 天且未完成，就站內通知負責人');
     expect(describeTrigger({ type: 'due_soon', days: 0 }, 'global', lk)).toBe('當任務到期當天且未完成');
     expect(describeTrigger({ type: 'overdue' }, 'global', lk)).toBe('當任務已逾期且未完成');
     expect(describeTrigger({ type: 'start_reached' }, 'global', lk)).toBe('當任務的開始日到了且未完成');

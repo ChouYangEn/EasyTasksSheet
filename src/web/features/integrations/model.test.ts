@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { EmailSettings, NotificationPrefs } from '../../../shared/notifications.ts';
-import { ACTION_BY_TYPE, describeTargets, type Lookups } from '../automations/actions.ts';
+import { ACTION_BY_TYPE, describeTargets, notifyChannels, type Lookups } from '../automations/actions.ts';
 import {
   applyPreset,
   emailDraft,
   emailInput,
+  emailUnavailableReason,
   generateSigningSecret,
   normalizeEmail,
   prefsDraft,
@@ -20,6 +21,7 @@ const prefs: NotificationPrefs = {
   email: 'ming@lab.example',
   emailMode: 'instant',
   events: { assigned: true, mentioned: true, commented: true, completed: false, due: true },
+  inboxEvents: { assigned: true, mentioned: true, commented: true, completed: false, due: true },
   digestHour: 9,
   emailConfigured: true,
   enabled: true,
@@ -48,6 +50,25 @@ describe('個人通知偏好', () => {
     expect(prefsPatch(d, prefs)).toEqual({ emailMode: 'digest', events: { completed: true }, digestHour: 8 });
     d.email = '';
     expect(prefsPatch(d, prefs).email).toBeNull();
+  });
+
+  it('站內與 Email 分別送出', () => {
+    const d = prefsDraft(prefs);
+    d.inboxEvents = { ...d.inboxEvents, commented: false, completed: true };
+    d.events = { ...d.events, assigned: false };
+    expect(prefsPatch(d, prefs)).toEqual({
+      events: { assigned: false },
+      inboxEvents: { commented: false, completed: true },
+    });
+  });
+
+  it('Email 欄何時不能勾', () => {
+    const d = prefsDraft(prefs);
+    expect(emailUnavailableReason(prefs, d)).toBeNull();
+    expect(emailUnavailableReason({ ...prefs, emailConfigured: false }, d)).toMatch('尚未設定寄信');
+    expect(emailUnavailableReason({ ...prefs, enabled: false }, d)).toMatch('關閉通知功能');
+    expect(emailUnavailableReason(prefs, { ...d, emailMode: 'off' })).toMatch('關閉');
+    expect(emailUnavailableReason(prefs, { ...d, email: '  ' })).toMatch('填寫你的 Email');
   });
 });
 
@@ -177,9 +198,21 @@ describe('自動化的通知動作', () => {
   it('通知成員：描述與檢查', () => {
     const def = ACTION_BY_TYPE.get('notify_users')!;
     expect(def.hasTarget).toBe(false);
-    expect(def.defaults({ doneStatusId: null })).toEqual({ to: ['assignee'], message: '' });
-    const a = { type: 'notify_users', to: ['assignee', 'role:manager', 'user:7'] };
-    expect(def.describe(a, '', lk)).toBe('寄 Email 通知負責人、所有管理者、小明');
+    expect(def.label).toBe('通知成員');
+    expect(def.defaults({ doneStatusId: null })).toEqual({
+      to: ['assignee'],
+      channels: ['inbox'],
+      message: '',
+    });
+    const a = { type: 'notify_users', to: ['assignee', 'role:manager', 'user:7'], channels: ['inbox'] };
+    expect(def.describe(a, '', lk)).toBe('站內通知負責人、所有管理者、小明');
+    expect(def.describe({ ...a, channels: ['email'] }, '', lk)).toBe('寄 Email 通知負責人、所有管理者、小明');
+    expect(def.describe({ ...a, channels: ['email', 'inbox'] }, '', lk)).toBe(
+      '站內通知並寄 Email 給負責人、所有管理者、小明',
+    );
+    // 第一期建立、沒有 channels 欄位的舊規則：後端視為兩者都送
+    expect(notifyChannels({ type: 'notify_users', to: ['assignee'] })).toEqual(['inbox', 'email']);
+    expect(def.validate({ ...a, channels: [] })).toMatch('通知方式');
     expect(def.validate({ type: 'notify_users', to: [] })).toMatch('收件對象');
     expect(def.validate({ ...a, message: 'x'.repeat(501) })).toMatch('500');
     expect(def.validate(a)).toBeNull();

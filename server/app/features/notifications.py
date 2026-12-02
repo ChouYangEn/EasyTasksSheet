@@ -1,7 +1,7 @@
 """通知串聯的 API（docs/design/notifications.md）。
 
 router（/api/notifications，登入即可、只能改自己）：
-- GET / PATCH /prefs：自己的 email 與通知偏好（即時 / 每日摘要 / 關閉、逐項事件、摘要時間）
+- GET / PATCH /prefs：自己的 email 與通知偏好（每類事件分別選站內 / Email、Email 即時 / 每日摘要 / 關閉、提醒時間）
 - POST /test：寄一封測試信給自己（每人 10 分鐘 3 次）
 - GET /channels：頻道清單（只有名稱與種類，給自動化規則的「貼到頻道」選用）
 
@@ -78,6 +78,7 @@ class PrefsInput(BaseModel):
     email: Annotated[str, StringConstraints(max_length=254)] | None = None
     emailMode: Literal["instant", "digest", "off"] = None  # type: ignore[assignment]
     events: dict[str, bool] = None  # type: ignore[assignment]
+    inboxEvents: dict[str, bool] = None  # type: ignore[assignment]
     digestHour: Annotated[int, Field(ge=0, le=23)] = None  # type: ignore[assignment]
 
 
@@ -88,6 +89,7 @@ def _prefs_out(conn: sqlite3.Connection, user_id: int) -> dict[str, Any]:
         "email": u["email"] if u is not None else None,
         "emailMode": p.email_mode,
         "events": p.events_full(),
+        "inboxEvents": p.inbox_events_full(),
         "digestHour": p.digest_hour,
         "emailConfigured": notify.email_ready(conn),
         "enabled": notify.RUNTIME.enabled,
@@ -113,10 +115,11 @@ async def update_prefs(request: Request) -> dict[str, Any]:
             email = notify.normalize_email(data.email)
         except ValueError as e:
             raise _field(str(e), "email") from None
-    if "events" in sets:
-        unknown = [k for k in data.events if k not in notify.EVENT_DEFAULTS]
-        if unknown:
-            raise _field(f"不認得的通知項目：{unknown[0]}", "events")
+    for key in ("events", "inboxEvents"):
+        if key in sets:
+            unknown = [k for k in getattr(data, key) if k not in notify.EVENT_DEFAULTS]
+            if unknown:
+                raise _field(f"不認得的通知項目：{unknown[0]}", key)
     t = ctx.now()
     with ctx.db.tx() as conn:
         if "email" in sets:
@@ -128,21 +131,23 @@ async def update_prefs(request: Request) -> dict[str, Any]:
                 audit_events.profile_updated(conn, after, before, after, t)
         if sets - {"email"}:
             cur = notify.load_prefs(conn, [uid])[uid]
-            events = dict(cur.events)
-            if "events" in sets:
-                # 只存與預設不同的鍵
-                for k, v in data.events.items():
-                    if v == notify.EVENT_DEFAULTS[k]:
-                        events.pop(k, None)
-                    else:
-                        events[k] = v
+            events, inbox_events = dict(cur.events), dict(cur.inbox_events)
+            # 只存與預設不同的鍵
+            for key, target in (("events", events), ("inboxEvents", inbox_events)):
+                if key in sets:
+                    for k, v in getattr(data, key).items():
+                        if v == notify.EVENT_DEFAULTS[k]:
+                            target.pop(k, None)
+                        else:
+                            target[k] = v
             mode = data.emailMode if "emailMode" in sets else cur.email_mode
             hour = data.digestHour if "digestHour" in sets else cur.digest_hour
             conn.execute(
-                "INSERT INTO notification_prefs (user_id, email_mode, events, digest_hour, updated_at) VALUES (?, ?, ?, ?, ?) "
+                "INSERT INTO notification_prefs (user_id, email_mode, events, inbox_events, digest_hour, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(user_id) DO UPDATE SET email_mode = excluded.email_mode, events = excluded.events, "
-                "digest_hour = excluded.digest_hour, updated_at = excluded.updated_at",
-                (uid, mode, json.dumps(events), hour, t),
+                "inbox_events = excluded.inbox_events, digest_hour = excluded.digest_hour, updated_at = excluded.updated_at",
+                (uid, mode, json.dumps(events), json.dumps(inbox_events), hour, t),
             )
             if mode != "instant":
                 # 改成每日摘要：尚未寄出的即時通知改併入摘要；關閉：直接略過

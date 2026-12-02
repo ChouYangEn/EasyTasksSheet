@@ -231,6 +231,27 @@ fable 三方審查與修正：
 
 已知限制 / 待決策：日期觸發一天只檢查一次（不是即時；改了到期日要等下一次檢查或按「立即檢查」）；新建「已逾期」「開始日到了」規則時，目前已符合的任務會在下一次檢查各觸發一次；成員建立的全域規則沒有審核（可用「通知成員」寄給某角色全體，受既有每人每小時 / 全站每日上限保護），若成為問題 root 可在權限設定收回 `automations.manage`；152 上的每日排程尚未實測（需部署後隔天確認「上次檢查」時間）。
 
+## 站內通知中心（2026-12-02，分支 `claude/inbox`）
+
+使用者回饋：不想申請 Gmail 等帳號；實驗室用 Microsoft Teams，但 Teams 的 Workflows webhook 不好用。需要「完全不用外部帳號」的通知方式。規格見 [docs/design/notifications.md](docs/design/notifications.md) §15、§16。
+
+做了什麼：
+1. **頂欄鈴鐺＋未讀數**：通知清單（誰、做了什麼、哪個任務、時間、留言摘錄；全部 / 未讀、全部標為已讀、載入更多）；點一則開啟任務抽屜，同一任務的未讀一併標為已讀。即時更新走現有 SSE（新的 `notification` 流水只送給收件人本人）。
+2. **同一套事件、兩種投遞管道**：新增 `notify.deliver()` 為唯一投遞入口，內建事件（被指派、被 @、相關任務新留言、完成（預設關））與自動化「通知成員」依每個人的偏好分流到「站內」與「Email」；沒有第二套事件定義。同一任務未讀的「新留言」24 小時內合併成一則。
+3. **每日到期 / 逾期提醒**：在個人的提醒時間（預設 9 點）為每個「我負責、今天到期或已逾期、未完成」的任務各一則，舊的未讀提醒被取代；由現有背景工作（通知的 job）每分鐘檢查，不需要寄信設定。
+4. **個人設定「通知方式」**：事件 × 管道表（站內 / Email 分別勾；Email 沒設定 SMTP、自己關閉或沒填 Email 時整欄停用並寫出原因）、每日提醒時間、桌面通知按鈕。
+5. **自動化「通知成員」**：新增「通知方式」（站內 / Email，預設站內；沒設定寄信時 Email 不能勾）；第一期舊規則（沒有 channels）視為兩者都送。站內防洪：同一人一小時最多 50 則自動化通知。
+6. **桌面通知**：用頁面內的 `Notification` API（分頁開著時才有效，分頁在背景才跳）；實測 Chrome / Edge 158 在自簽憑證、已略過警告的 https 頁面 `isSecureContext = true`、授權後能跳出通知，Service Worker 註冊失敗所以不做 Web Push。
+7. **保留期限**：已讀 90 天、未讀 365 天後清除（背景工作每天一次）。成員停用不再收新通知、舊的保留；任務刪除時通知隱藏、還原後重現。JSON 匯出 / 匯入與 sync-push 不帶通知；.db 備份與搬家包是整份資料庫，會帶著。
+8. migration `0025_inbox`（`inbox_notifications`、`notification_prefs.inbox_events` / `inbox_due_on`）；沒有新增套件、沒有新環境變數。手機寬度頂欄隱藏頁面標題與使用者選單箭頭，放得下鈴鐺。
+9. 文件：notifications.md 加 §15 站內通知、§16「為什麼不用 Teams webhook」與「寄到 Teams 頻道信箱」的查證；HANDOFF、permissions、sync 同步更新。
+
+測試：pytest 新增 `test_inbox.py`（收件人、偏好分流、合併、已讀、分頁、只能讀寫自己的、流水只給收件人、刪除 / 還原、保留期限、到期提醒、自動化動作、防洪）；vitest 新增 `inbox/model.test.ts`、補 `integrations/model.test.ts`；E2E 新增 `inbox.spec.ts`（A 指派給 B → B 鈴鐺即時 1 → 點開跳到任務、歸零；@提及同理；全部標為已讀；設定頁與 375px 版面）。
+
+驗收數字（實測）：`npm run check` 全過（lint、typecheck、vitest 545 / 47 檔、pytest 911、build；再合入日期選擇器小優化後 vitest 556、pytest 911）；`E2E_PORT=4011 npx playwright test` 114/114（retries 0、無 skip；合入日期選擇器後相關 8 個 spec 22/22 再跑通過；新增 `inbox.spec.ts` 2 個，設 `SHOTS_DIR` 可輸出鈴鐺面板與設定頁的 1280 / 375 截圖）。開發中曾有一次全套跑時 `undo.spec.ts` 的 Tooltip 斷言失敗，單獨重跑與之後的全套重跑都通過，未再重現。
+
+已知限制 / 待決策：桌面通知的「是否允許通知」詢問框能否在 152 的憑證錯誤頁跳出無法用自動化測試驗證（授權後能跳通知已實測）；桌面通知只在分頁開著時有效（不做 Web Push）；Teams 頻道信箱方案仍需一組 SMTP 帳號（臺大計中帳號即可），要不要做「寄到固定信箱」的頻道種類待使用者決定。
+
 ## 日期選擇器小優化：區間看得見（2026-12-02，分支 `claude/date-picker-polish`）
 
 使用者需求：「變好用、變好看、方便選；選範圍的要讓人清楚看見選的範圍；小優化就好」。只調整既有的共用元件（`ui/DatePicker.tsx`、`ui/date.css`、`lib/dates.ts`），沒有改架構、沒有新套件，既有的鍵盤 / ARIA / E2E 定位不變。設計與前後截圖見 [docs/design/date-picker.md](docs/design/date-picker.md) §7、`docs/design/date-picker/`。

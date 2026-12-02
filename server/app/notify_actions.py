@@ -1,6 +1,8 @@
 """自動化規則的兩個通知動作（docs/design/automations.md §12、docs/design/notifications.md §5）。
 
-- notify_users：依每個人的通知偏好寄 email 給「負責人 / 建立者 / 討論區參與者 / 被提及的人 / 指定成員 / 某角色」。
+- notify_users：通知「負責人 / 建立者 / 討論區參與者 / 被提及的人 / 指定成員 / 某角色」。
+  管道 `channels`：inbox（站內通知，預設）與 / 或 email（需已設定寄信）。第一期建立、沒有 channels 欄位的舊規則
+  視為兩者都要（原本就是要通知這些人；站內不需任何設定）。
 - post_to_channel：貼到後台設定的頻道（Discord、Slack、Teams、Google Chat、通用 webhook）。
 
 兩者都只在規則的 transaction 內寫發送佇列（規則被撤回時一併撤回），不在 run() 裡連網；
@@ -28,6 +30,8 @@ TOKEN_LABELS = {
     "participants": "討論區參與者",
     "mentioned": "討論區被提及的人",
 }
+#: 沒有 channels 欄位的舊規則（第一期只有 Email）
+LEGACY_CHANNELS = ("inbox", "email")
 _TOKEN_RE = re.compile(r"^(assignee|creator|participants|mentioned|user:[1-9][0-9]{0,9}|role:(root|manager|user))$")
 
 
@@ -81,9 +85,16 @@ def _live(ctx: ActionContext) -> sqlite3.Row:
     return row
 
 
+def _channels(cfg: Mapping[str, Any]) -> list[str]:
+    raw = cfg.get("channels")
+    if raw is None:
+        return list(LEGACY_CHANNELS)
+    return [c for c in notify.DELIVERY_CHANNELS if isinstance(raw, list) and c in raw]
+
+
 class NotifyUsersAction(ActionHandler):
     type = "notify_users"
-    label = "通知成員（Email）"
+    label = "通知成員"
     has_target = False
 
     def validate(self, conn, cfg, scope):  # type: ignore[no-untyped-def]
@@ -99,7 +110,13 @@ class NotifyUsersAction(ActionHandler):
             if tok.startswith("user:") and conn.execute("SELECT 1 FROM users WHERE id = ?", (int(tok[5:]),)).fetchone() is None:
                 raise RuleError("成員不存在", ["to", i])
             clean.append(tok)
-        out: dict[str, Any] = {"to": list(dict.fromkeys(clean))}
+        chs = cfg.get("channels", ["inbox"])
+        if not isinstance(chs, list) or not chs or any(c not in notify.DELIVERY_CHANNELS for c in chs):
+            raise RuleError("請選擇通知方式（站內通知 / Email）", ["channels"])
+        out: dict[str, Any] = {
+            "to": list(dict.fromkeys(clean)),
+            "channels": [c for c in notify.DELIVERY_CHANNELS if c in chs],
+        }
         msg = _message(cfg)
         if msg:
             out["message"] = msg
@@ -108,32 +125,48 @@ class NotifyUsersAction(ActionHandler):
     def run(self, ctx, cfg):  # type: ignore[no-untyped-def]
         task = _live(ctx)
         if not notify.RUNTIME.enabled:
-            return "通知功能已關閉（NOTIFY_ENABLED=false），未寄出"
-        if not notify.email_ready(ctx.conn):
-            return "尚未設定寄信（通知與串聯），未寄出"
+            return "通知功能已關閉（NOTIFY_ENABLED=false），未送出"
+        channels = _channels(cfg)
+        email_ok = notify.email_ready(ctx.conn)
         candidates = resolve_targets(ctx.conn, list(cfg.get("to") or []), task)
-        # 規則的通知不排除觸發者本人（規則就是要通知這些人）；仍排除停用、沒有 email、關閉通知的人
-        to = notify.recipients(ctx.conn, "rule", candidates, ctx.event.actor_id, exclude_actor=False)
-        if not to:
-            return "沒有可通知的成員（沒有填 email、已關閉通知，或沒有符合的對象）"
         msg = ctx.render(cfg.get("message") or "") or event_text(ctx.conn, ctx.event)
-        n = notify.enqueue_users(
+        # 規則的通知不排除觸發者本人（規則就是要通知這些人）；仍排除停用的人，Email 另外排除沒有 email、關閉 Email 的人
+        sent = notify.deliver(
             ctx.conn,
             event="rule",
             task_id=task["id"],
-            user_ids=to,
+            candidates=candidates,
             actor_id=ctx.event.actor_id,
             actor_name=ctx.rule.label,
             line=f"{ctx.rule.label}：{msg}",
             subject=f"[EasyTasks]「{task['title']}」{clip(msg, 60)}",
             now=ctx.now,
+            exclude_actor=False,
+            channels=channels,
         )
-        ctx.after_commit(lambda db: wake())
-        names = [r[0] for r in ctx.conn.execute(
-            f"SELECT display_name FROM users WHERE id IN ({','.join('?' * len(to))}) ORDER BY id", tuple(to)
+        parts: list[str] = []
+        if "inbox" in channels:
+            parts.append(
+                f"站內通知 {self._names(ctx.conn, sent.inbox)}"
+                if sent.inbox
+                else "站內通知：沒有符合的對象（或對方這一小時已收到太多自動化通知）"
+            )
+        if "email" in channels:
+            if not email_ok:
+                parts.append("Email：尚未設定寄信，未寄出")
+            elif sent.email:
+                parts.append(f"已排入 Email 給 {self._names(ctx.conn, sent.email)}")
+                ctx.after_commit(lambda db: wake())
+            else:
+                parts.append("Email：沒有可寄的對象（沒有填 email 或已關閉 Email 通知）")
+        return "；".join(parts)
+
+    @staticmethod
+    def _names(conn: sqlite3.Connection, ids: list[int]) -> str:
+        names = [r[0] for r in conn.execute(
+            f"SELECT display_name FROM users WHERE id IN ({','.join('?' * len(ids))}) ORDER BY id", tuple(ids)
         )]
-        shown = "、".join(names[:5]) + (f" 等 {len(names)} 人" if len(names) > 5 else "")
-        return f"已排入 Email 通知給 {shown}" if n else "未寄出（寄信設定未啟用）"
+        return "、".join(names[:5]) + (f" 等 {len(names)} 人" if len(names) > 5 else "")
 
 
 class PostToChannelAction(ActionHandler):

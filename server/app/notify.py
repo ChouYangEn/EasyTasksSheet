@@ -1,4 +1,9 @@
-"""通知串聯第一期的核心：偏好、收件人規則（純函式）、寫入發送佇列（outbox）。docs/design/notifications.md
+"""通知的核心：偏好、收件人規則（純函式）、投遞入口 deliver()（站內 / Email 分流）、寫入發送佇列（outbox）。
+docs/design/notifications.md
+
+投遞管道（同一套事件與收件人規則，依每個人的偏好分流）：
+- inbox：站內通知中心（notify_inbox.py），不需要任何外部帳號，預設開啟。
+- email：寫進 outbox，由背景迴圈寄出；寄信尚未設定時不寫。
 
 寫入點（同一個 transaction 內，失敗只記警告、不讓主操作失敗）：
 - 任務的建立 / 修改：掛在自動化引擎的事件匯流（`automations.add_task_listener`），見 notify_events.py。
@@ -35,6 +40,8 @@ EVENT_LABELS = {
     "completed": "我建立或負責的任務完成",
     "due": "每日摘要列出今天到期與逾期的任務",
 }
+#: 投遞管道
+DELIVERY_CHANNELS = ("inbox", "email")
 EMAIL_MODES = ("instant", "digest", "off")
 DEFAULT_DIGEST_HOUR = 9
 #: 同一收件人一小時最多幾封（超過的轉入下一次每日摘要）
@@ -85,31 +92,51 @@ class Prefs:
     events: Mapping[str, bool] = field(default_factory=dict)
     digest_hour: int = DEFAULT_DIGEST_HOUR
     last_digest_on: str | None = None
+    #: 站內通知的逐項開關（只存與預設不同的鍵；預設同 EVENT_DEFAULTS）
+    inbox_events: Mapping[str, bool] = field(default_factory=dict)
 
     def wants(self, event: str) -> bool:
+        """Email：這類事件要不要寄"""
         if event not in EVENT_DEFAULTS:
             return True
         v = self.events.get(event)
         return EVENT_DEFAULTS[event] if v is None else bool(v)
 
+    def wants_inbox(self, event: str) -> bool:
+        """站內：這類事件要不要出現在通知中心（rule 等非內建事件一律要）"""
+        if event not in EVENT_DEFAULTS:
+            return True
+        v = self.inbox_events.get(event)
+        return EVENT_DEFAULTS[event] if v is None else bool(v)
+
     def events_full(self) -> dict[str, bool]:
         return {e: self.wants(e) for e in EVENTS}
+
+    def inbox_events_full(self) -> dict[str, bool]:
+        return {e: self.wants_inbox(e) for e in EVENTS}
 
 
 DEFAULT_PREFS = Prefs()
 
 
+def parse_event_flags(raw: Any) -> dict[str, bool]:
+    """notification_prefs.events / inbox_events（JSON）→ 只含已知事件的布林值"""
+    try:
+        ev = json.loads(raw or "{}")
+    except (TypeError, ValueError):
+        return {}
+    return {k: v for k, v in ev.items() if k in EVENT_DEFAULTS and isinstance(v, bool)} if isinstance(ev, dict) else {}
+
+
 def prefs_from_row(row: Mapping[str, Any] | None) -> Prefs:
     if row is None:
         return DEFAULT_PREFS
-    try:
-        ev = json.loads(row["events"] or "{}")
-    except ValueError:
-        ev = {}
-    events = {k: bool(v) for k, v in ev.items() if k in EVENT_DEFAULTS and isinstance(v, bool)} if isinstance(ev, dict) else {}
+    events = parse_event_flags(row["events"])
+    keys = row.keys() if hasattr(row, "keys") else ()
+    inbox = parse_event_flags(row["inbox_events"]) if "inbox_events" in keys else {}
     mode = row["email_mode"] if row["email_mode"] in EMAIL_MODES else "instant"
     hour = row["digest_hour"] if isinstance(row["digest_hour"], int) and 0 <= row["digest_hour"] <= 23 else DEFAULT_DIGEST_HOUR
-    return Prefs(mode, events, hour, row["last_digest_on"])
+    return Prefs(mode, events, hour, row["last_digest_on"], inbox)
 
 
 def load_prefs(conn: sqlite3.Connection, user_ids: Iterable[int]) -> dict[int, Prefs]:
@@ -146,10 +173,11 @@ def filter_recipients(
     prefs: Mapping[int, Prefs],
     exclude: Iterable[int] = (),
     exclude_actor: bool = True,
+    channel: str = "email",
 ) -> list[int]:
-    """docs/design/notifications.md §4 的過濾規則：
+    """docs/design/notifications.md §4 的過濾規則（channel = email 或 inbox，兩個管道同一套規則）：
     1. 排除動作者本人（自動化規則的通知動作不套用這條，exclude_actor=False）
-    2. 排除停用帳號、沒有 email、email_mode = off、把該事件關掉的人
+    2. 排除停用帳號、把該事件在這個管道關掉的人；email 另外排除沒有 email、email_mode = off 的人
     3. exclude：例如同一則留言已收到「提及」的人不再收「新留言」
     依候選順序、去重。"""
     skip = set(exclude)
@@ -164,10 +192,13 @@ def filter_recipients(
         if uid in skip:
             continue
         u = users.get(uid)
-        if u is None or not u["is_active"] or not u["email"]:
+        if u is None or not u["is_active"]:
             continue
         p = prefs.get(uid, DEFAULT_PREFS)
-        if p.email_mode == "off" or not p.wants(event):
+        if channel == "inbox":
+            if not p.wants_inbox(event):
+                continue
+        elif not u["email"] or p.email_mode == "off" or not p.wants(event):
             continue
         out.append(uid)
     return out
@@ -180,12 +211,13 @@ def recipients(
     actor_id: int | None,
     exclude: Iterable[int] = (),
     exclude_actor: bool = True,
+    channel: str = "email",
 ) -> list[int]:
     cands = [c for c in candidates if c is not None]
     users = load_users(conn, cands)
     prefs = load_prefs(conn, cands)
     return filter_recipients(
-        event, cands, actor_id=actor_id, users=users, prefs=prefs, exclude=exclude, exclude_actor=exclude_actor
+        event, cands, actor_id=actor_id, users=users, prefs=prefs, exclude=exclude, exclude_actor=exclude_actor, channel=channel
     )
 
 
@@ -312,6 +344,86 @@ def enqueue_channel(
     )
     _wake_soon()
     return True
+
+
+@dataclass
+class Delivered:
+    """deliver() 實際投遞的對象（依管道）"""
+
+    inbox: list[int] = field(default_factory=list)
+    email: list[int] = field(default_factory=list)
+
+    def get(self, channel: str) -> list[int]:
+        return self.inbox if channel == "inbox" else self.email
+
+
+def deliver(
+    conn: sqlite3.Connection,
+    *,
+    event: str,
+    task_id: int,
+    candidates: Iterable[int | None],
+    actor_id: int | None,
+    actor_name: str,
+    line: str,
+    subject: str,
+    now: int,
+    excerpt: str | None = None,
+    exclude: Delivered | None = None,
+    exclude_actor: bool = True,
+    channels: Iterable[str] = DELIVERY_CHANNELS,
+) -> Delivered:
+    """唯一的投遞入口：同一個事件依收件人規則與每個人的偏好分流到站內通知與 Email。
+    exclude 依管道排除（例：同一則留言在站內收到「提及」的人，站內不再收「新留言」；Email 亦同）。
+    總開關關閉、任務已刪除時什麼都不做；寄信尚未設定時只投遞站內。"""
+    out = Delivered()
+    if not RUNTIME.enabled:
+        return out
+    cands = [c for c in candidates if c is not None]
+    if not cands:
+        return out
+    task = _live_task(conn, task_id)
+    if task is None:
+        return out
+    wanted = set(channels)
+    users = load_users(conn, cands)
+    prefs = load_prefs(conn, cands)
+
+    def pick(channel: str) -> list[int]:
+        skip = exclude.get(channel) if exclude is not None else ()
+        return filter_recipients(
+            event, cands, actor_id=actor_id, users=users, prefs=prefs, exclude=skip, exclude_actor=exclude_actor, channel=channel
+        )
+
+    if "inbox" in wanted:
+        from . import notify_inbox
+
+        out.inbox = notify_inbox.add(
+            conn,
+            user_ids=pick("inbox"),
+            event=event,
+            task=task,
+            actor_id=actor_id,
+            actor_name=actor_name,
+            line=line,
+            excerpt=excerpt,
+            now=now,
+        )
+    if "email" in wanted and email_ready(conn):
+        out.email = pick("email")
+        enqueue_users(
+            conn,
+            event=event,
+            task_id=task_id,
+            user_ids=out.email,
+            actor_id=actor_id,
+            actor_name=actor_name,
+            line=line,
+            subject=subject,
+            now=now,
+            excerpt=excerpt,
+        )
+    return out
 
 
 def _wake_soon() -> None:

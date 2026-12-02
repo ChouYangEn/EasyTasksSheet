@@ -133,6 +133,8 @@
 - **通知設定不同步**（成員 email、通知偏好、寄信設定、聊天頻道、發送佇列；[design/notifications.md](design/notifications.md) §10），同步寫入的資料也**不會發通知**。
   JSON 匯出 / 匯入會帶成員的 email（匯入只補空值）；機密（SMTP 密碼、webhook 網址）只存在資料庫且加密，完整 .db 備份與整站搬家包帶的是密文，
   金鑰 `notify.key` 不在備份內，換機器後需在「通知與串聯」重新輸入。任何匯出檔都不會出現明文機密。
+- **站內通知不匯出、不同步**（JSON 匯出 / 匯入與 sync-push 都不帶 `inbox_notifications`；通知是暫時性的，id 在別台機器上對不起來），匯入 / 同步的資料也不會產生站內通知。
+  完整 .db 備份與整站搬家包是整份資料庫，所以站內通知（含已讀狀態）會跟著搬過去；id 不變、連結仍正確，保留期限（已讀 90 天、未讀 365 天）會自然清理（[design/notifications.md](design/notifications.md) §15.6）。
 - **自動化規則不同步**，同步寫入的資料也**不會觸發**自動化規則（只有使用者在中央的操作會；[design/automations.md](design/automations.md) §14）。
   自動化在中央留下的系統訊息屬於討論區留言，同樣不同步。
 - **任務關聯、任務依賴、任務討論區留言目前不同步**：sync-push 不含 `taskRelations`、`taskDependencies`、`taskComments`；要搬移請用 JSON 匯出 / 匯入（已涵蓋）。
