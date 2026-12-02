@@ -258,6 +258,6 @@ fable 三方審查與修正：
 
 測試：pytest 新增 `test_eng_worktree_fix.py`（中文路徑解析、八進位跳脫、cp950 亂碼模擬與比對、回報 / 貼上 / 掃描覆蓋亂碼紀錄、真實 git 中文路徑掃描、專案對應規則與 API、匯出）；vitest 新增 `projectModel.test.ts`、`overview/engIssues.test.ts`，擴充 `model.test.ts`、`pasteModel.test.ts`；E2E 新增 `eng-worktree-fix.spec.ts`（3 個；設 `ENG_SHOT_DIR` 可輸出 1440 / 768 截圖）。
 
-驗收數字（實測，已併入 main 的自動化到期觸發後重跑）：`npm run check` 全過（lint、typecheck、vitest 546 / 48 檔、pytest 917（新增 `test_eng_worktree_fix.py` 22 個）、build）；`E2E_PORT=4014 npx playwright test` 115/115（retries 0、無 skip）。
+驗收數字（實測，已併入 main 的自動化到期觸發與日期選擇器小優化後重跑）：`npm run check` 全過（lint、typecheck、vitest 557、pytest 917（新增 `test_eng_worktree_fix.py` 22 個）、build）；`E2E_PORT=4014 npx playwright test` 115/115（retries 0、無 skip；併入日期選擇器小優化後重跑 eng 相關 5 個 spec + gantt-overview + date-picker 共 20/20）。
 
 使用者那筆亂碼紀錄怎麼修：`?` 處原字已遺失，無法從資料庫還原。三種方式擇一：(a) 在那台電腦用 UTF-8 重新複製 `git worktree list`（見貼上對話框說明）貼上，該筆會標「修正亂碼路徑」，登記即改正；(b) 在那台電腦執行回報腳本 `node scripts/report-worktrees.mjs --server <網址>`，回報後自動改正；(c) 「⋯ → 編輯」直接把路徑改成正確的中文路徑。
