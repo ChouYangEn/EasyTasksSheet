@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { REPORT_MAX_DAYS, type ReportIncludeKey } from '../../../shared/personal.ts';
 import { toast } from '../../lib/toast.ts';
+import { pastQuickPicks } from '../../lib/dates.ts';
 import { Button, Checkbox, ColorDot, DateInput, Dialog, ErrorState, Spinner } from '../../ui/index.ts';
 import { useReport } from './api.ts';
 import {
@@ -322,6 +323,8 @@ export function ReportDialog({
                 max={to || undefined}
                 rangeStart={from || undefined}
                 rangeEnd={to || undefined}
+                rangePart="start"
+                quick={pastQuickPicks(today)}
                 onChange={(v) => setDate('from', v)}
               />
             </div>
@@ -334,6 +337,8 @@ export function ReportDialog({
                 min={from || undefined}
                 rangeStart={from || undefined}
                 rangeEnd={to || undefined}
+                rangePart="end"
+                quick={pastQuickPicks(today)}
                 onChange={(v) => setDate('to', v)}
               />
             </div>
