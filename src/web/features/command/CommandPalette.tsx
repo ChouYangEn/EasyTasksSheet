@@ -20,14 +20,17 @@ import {
   useStatuses,
   useStatusesById,
   useTasks,
+  useUsers,
   useUsersById,
 } from '../../lib/hooks.ts';
 import { openTask } from '../../lib/openTask.ts';
+import { dueChipText, pickDefaultProject, planQuickCreate } from '../../lib/quickParse.ts';
 import { notifyTaskCreated, quoteName } from '../../lib/toast.ts';
 import { useTaskFilters } from '../../lib/useTaskFilters.ts';
 import { NAV_ENTRIES } from '../../shell/nav.ts';
 import { Icon, Kbd, StatusBadge } from '../../ui/index.ts';
 import { parseTitle } from '../tasks/model.ts';
+import { rememberLastProject, useLastProject } from '../tasks/quickAddPrefs.ts';
 import {
   dueHint,
   highlight,
@@ -46,7 +49,7 @@ import './command.css';
  * 命令面板（Ctrl+K；docs/design/ui-b-p6.md）。
  * <dialog class="cmdk"> + showModal：Esc／點遮罩／執行後關閉，關閉後焦點回到開啟前的位置。
  * 任務：用前端已有的任務清單（與各頁共用快取）在本地比對、排序；前往：shell/nav.ts 依權限過濾；
- * 動作：新增任務並指派給自己、快捷鍵說明。
+ * 動作：新增任務（預設指派給自己；看得懂開頭或結尾的日期、@人、#專案，同頂欄快速新增）、快捷鍵說明。
  * 鍵盤：↑↓ 移動（頭尾相接）、Enter 執行、Esc 關閉；中文輸入法組字中的 Enter 不執行。
  */
 
@@ -106,6 +109,11 @@ function PaletteBody({ nonce, onClose }: { nonce: number; onClose: (after?: () =
   const { mutateAsync: createTask } = useCreateTask();
   const { filters } = useTaskFilters();
   const today = todayString();
+  // 新增任務的解析（lib/quickParse.ts，與頂欄快速新增同一套）：可指派的成員、可用的專案、上次使用的專案
+  const users = useUsers().data;
+  const members = useMemo(() => (users ?? []).filter((u) => u.isActive), [users]);
+  const liveProjects = useMemo(() => [...projectsById.values()].filter((p) => !p.isArchived), [projectsById]);
+  const lastProject = useLastProject();
 
   // 已開著又按 Ctrl+K：焦點拉回輸入框並全選
   useEffect(() => {
@@ -196,32 +204,51 @@ function PaletteBody({ nonce, onClose }: { nonce: number; onClose: (after?: () =
         }
       : null;
     if (helpItem) actionItems.push(helpItem);
-    const title = parseTitle(input);
+    // 與頂欄快速新增同一套解析：開頭或結尾的日期、@人、#專案。面板沒有標籤可以點，
+    // 所以不唯一的 @ / # 留在標題、只打了日期時整句當標題（planQuickCreate）
+    const plan = planQuickCreate(input, { today, members, projects: liveProjects, meId: me?.id });
+    const title = parseTitle(plan.title);
     if (query && canCreate && me && title.ok) {
       const name = quoteName(title.value, 30);
+      const other = plan.assignee && plan.assignee.id !== me.id ? plan.assignee : null;
+      const notes = [
+        plan.dueDate && `到期 ${dueChipText(plan.dueDate, today)}`,
+        other ? `指派給 ${other.displayName}` : '指派給我',
+        plan.project && `專案 ${plan.project.name}`,
+      ].filter((s): s is string => !!s);
       actionItems.push({
         key: 'create',
-        label: `新增任務${name}，指派給我`,
+        label: `新增任務${name}，${notes.join('，')}`,
         className: 'cmdk-item cmdk-item--action',
         content: (
           <>
             <Icon name="plus" className="cmdk-item-icon" />
             <span className="cmdk-item-title">新增任務{name}</span>
-            <span className="cmdk-item-meta">指派給我</span>
+            <span className="cmdk-item-meta">{notes.join(' · ')}</span>
           </>
         ),
         run: () =>
           onClose(() => {
-            // 專案預設同頂欄快速新增：篩選列恰好選一個專案時帶入
-            const projectId = filters.project.length === 1 ? filters.project[0] : undefined;
+            // 專案預設同頂欄快速新增：#專案 → 頁面的專案篩選 → 上次使用的專案 → 後端預設
+            const projectId =
+              plan.project?.id ??
+              pickDefaultProject({
+                filterProjectIds: filters.project,
+                lastProjectId: lastProject,
+                availableIds: liveProjects.length ? new Set(liveProjects.map((p) => p.id)) : null,
+              })?.id;
             // 面板此時已關閉（元件卸載），mutate 的單次回呼不會被呼叫，所以用 promise 接結果；
             // 失敗由全域的寫入失敗 toast 處理（含重試）
             createTask({
               title: title.value,
-              assigneeId: me.id,
+              assigneeId: plan.assignee?.id ?? me.id,
+              ...(plan.dueDate && { dueDate: plan.dueDate }),
               ...(projectId !== undefined && { projectId }),
             }).then(
-              (task) => notifyTaskCreated(task, openTask),
+              (task) => {
+                rememberLastProject(task.projectId);
+                notifyTaskCreated(task, openTask);
+              },
               () => undefined,
             );
           }),
@@ -292,6 +319,9 @@ function PaletteBody({ nonce, onClose }: { nonce: number; onClose: (after?: () =
     today,
     pages,
     filters.project,
+    members,
+    liveProjects,
+    lastProject,
     createTask,
     navigate,
     onClose,

@@ -149,7 +149,9 @@ test('List 檢視：快速新增、就地編輯、狀態、排序、自訂欄位
   await page.getByRole('button', { name: '分組' }).click();
   await page.getByRole('option', { name: '負責人' }).click();
   await expect(page).toHaveURL(/group=assignee/);
-  await expect(page.locator('.tl-row--group', { hasText: '未指派' })).toBeVisible();
+  // 頂欄快速新增預設指派給自己（docs/design/ui-b-p1.md）：兩筆都在自己的群組，沒有「未指派」群組
+  await expect(page.locator('.tl-row--group', { hasText: E2E_USERS.admin.displayName })).toBeVisible();
+  await expect(page.locator('.tl-row--group', { hasText: '未指派' })).toHaveCount(0);
   await page.getByRole('button', { name: '分組' }).click();
   await page.getByRole('option', { name: '狀態' }).click();
   await expect(page).not.toHaveURL(/group=/);
