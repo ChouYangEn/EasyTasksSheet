@@ -178,6 +178,44 @@ export function parseQuickAdd(raw: string, ctx: QuickParseContext): QuickParseRe
   return out;
 }
 
+export type QuickCreatePlan = {
+  title: string;
+  dueDate: string | null;
+  /** 有寫 @人 且唯一才有值；null = 由呼叫端用自己的預設（通常是指派給自己） */
+  assignee: QuickMember | null;
+  /** 有寫 #專案 且唯一才有值；null = 由呼叫端用自己的預設 */
+  project: QuickProject | null;
+};
+
+/**
+ * 沒有標籤 / 候選介面的入口（命令面板）用：一次給出「會建立成什麼」，不需要使用者再點選。
+ * - @ / # 符合好幾個：不猜，那幾個字留在標題。
+ * - 剝完之後標題是空的（整句只有「明天」）：整句當標題、什麼都不帶，因為這裡沒有地方可以點掉。
+ */
+export function planQuickCreate(raw: string, ctx: Omit<QuickParseContext, 'picks'>): QuickCreatePlan {
+  const literal = [...(ctx.literal ?? [])];
+  let parsed = parseQuickAdd(raw, { ...ctx, literal });
+  // 每一輪至少多一段留在標題，段數有限所以一定會停
+  for (;;) {
+    const pending =
+      parsed.assignee && !parsed.assignee.picked
+        ? parsed.assignee.raw
+        : parsed.project && !parsed.project.picked
+          ? parsed.project.raw
+          : null;
+    if (pending == null || literal.includes(pending)) break;
+    literal.push(pending);
+    parsed = parseQuickAdd(raw, { ...ctx, literal });
+  }
+  if (!parsed.title.trim()) return { title: raw.trim(), dueDate: null, assignee: null, project: null };
+  return {
+    title: parsed.title,
+    dueDate: parsed.date?.value ?? null,
+    assignee: parsed.assignee?.picked ?? null,
+    project: parsed.project?.picked ?? null,
+  };
+}
+
 /** 到期標籤的文字：「明天 12/03」「週五 12/11」「週一 2027/01/05」 */
 export function dueChipText(value: string, today: string): string {
   const n = diffDays(today, value);

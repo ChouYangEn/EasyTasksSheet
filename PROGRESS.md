@@ -335,10 +335,12 @@ fable 三方審查與修正：
 5. **輸入法**：組字中的 Enter 不送出（`isComposing`、`keyCode 229`、compositionstart / end 三重檢查）。
 6. 面板用 portal 掛在 `body`（頂欄的堆疊層比詳情抽屜低，直接放會被蓋住）；Tab 可以進面板操作標籤；390 寬左右貼齊畫面。
 
+7. **命令面板的「新增任務」改用同一套解析**（協調者指定，改 `features/command/CommandPalette.tsx` 的 `create` 動作）：`Ctrl+K` 輸入「明天 交週報」→ 選項顯示「到期 明天 12/03 · 指派給我」，建立出來到期日是明天。面板沒有標籤可以點，所以不唯一的 `@` / `#` 留在標題、整句只有日期時整句當標題（`planQuickCreate`）。
+
 範圍：只有頂欄的全域實例開啟第 1–3 項（`QuickAdd` 的 `smart` 屬性，預設等於 `global`）；清單插入列、看板欄尾維持照所在群組 / 欄帶入。沒有改 `Header.tsx`、`AppShell.tsx`、`shell.css`。
 
-測試：vitest 新增 `lib/quickParse.test.ts`（33 個：開頭、結尾、中間不解析、@ 不唯一與點選、# 前綴、多個指令、空白與全形符號、點掉後留在標題、跨年、專案預設順序）；E2E 新增 `quick-add.spec.ts`（5 個：在個人清單輸入「明天 交週報」→ 我的任務多一件、到期日明天、負責人自己；中間不解析與點掉標籤；@ / # 唯一、不唯一、對不到、專案預設；輸入法組字；鍵盤操作、抽屜開著時面板不被蓋住、390 寬）。
+測試：vitest 新增 `lib/quickParse.test.ts`（37 個：開頭、結尾、中間不解析、@ 不唯一與點選、# 前綴、多個指令、空白與全形符號、點掉後留在標題、跨年、專案預設順序、命令面板用的 `planQuickCreate`）；E2E 新增 `quick-add.spec.ts`（6 個：在個人清單輸入「明天 交週報」→ 我的任務多一件、到期日明天、負責人自己；中間不解析與點掉標籤；@ / # 唯一、不唯一、對不到、專案預設；輸入法組字；鍵盤操作、抽屜開著時面板不被蓋住、390 寬；命令面板新增任務帶入到期日 / 人 / 專案）。
 
-驗收數字（實測）：`npm run check` 全過（lint、typecheck、vitest 624 / 51 檔（新增 33）、pytest 943、build）；`E2E_PORT=4021 npx playwright test` 127/127（retries 0、無 skip；新增 `quick-add.spec.ts` 5 個；`task-list.spec.ts` 有一處依新行為更新——頂欄快速新增的任務現在在自己的群組，不再出現「未指派」群組）。子路徑：`BASE_PATH=/easytasks` 建置後 headless 走過登入 → `/easytasks/me` 快速新增 → 面板「開啟」，網址前綴正確、沒有重複。設 `QUICKADD_SHOTS_DIR` 可重產 1280 / 390 截圖。
+驗收數字（實測）：`npm run check` 全過（lint、typecheck、vitest 659 / 52 檔（本輪新增 37）、pytest 943、build）；`E2E_PORT=4021 npx playwright test` 134/134（已含 main 的命令面板；retries 0、無 skip；新增 `quick-add.spec.ts` 6 個；`task-list.spec.ts` 有一處依新行為更新——頂欄快速新增的任務現在在自己的群組，不再出現「未指派」群組）。子路徑：`BASE_PATH=/easytasks` 建置後 headless 走過登入 → `/easytasks/me` 快速新增 → 面板「開啟」，網址前綴正確、沒有重複。設 `QUICKADD_SHOTS_DIR` 可重產 1280 / 390 截圖。
 
 已知限制：沒有用空白隔開就不解析（「明天交週報」整句是標題）；專案標籤只能點掉、不能直接改選（要打 `#專案`）；「上次使用的專案」記在瀏覽器不跟帳號；一次只解析一個日期 / 人 / 專案。

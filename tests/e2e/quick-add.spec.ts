@@ -433,3 +433,52 @@ test('鍵盤可以操作標籤；面板不被詳情抽屜蓋住；390 寬不超�
   await quickAddOf(page).press('Escape');
   expect(errors.filter((e) => !/status of 401/.test(e))).toEqual([]);
 });
+
+test('命令面板（Ctrl+K）的新增任務用同一套解析；不唯一的 @ 不猜、留在標題', async ({ page }) => {
+  const errors = collectErrors(page);
+  await loginViaUi(page, E2E_USERS.member, '/tasks/list');
+  const me = await userId(page, E2E_USERS.member.username);
+  const palette = page.getByRole('dialog', { name: '搜尋或跳到' });
+  const selected = palette.locator('[role="option"][aria-selected="true"]');
+
+  const title = `面板交週報${stamp}`;
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type(`明天 ${title}`);
+  await expect(palette.getByText('沒有符合的任務')).toBeVisible();
+  const tomorrow = localDate(1);
+  await expect(selected).toHaveAccessibleName(
+    `新增任務「${title}」，到期 明天 ${tomorrow.slice(5, 7)}/${tomorrow.slice(8, 10)}，指派給我`,
+  );
+  await page.keyboard.press('Enter');
+  await expect(palette).toBeHidden();
+  const task = await taskByTitle(page, title);
+  expect(task).toMatchObject({ dueDate: localDate(1), assigneeId: me });
+
+  // @人、#專案唯一：帶入並寫在選項上
+  const full = `面板全帶${stamp}`;
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type(`${full} @peer #${PROJECT_PREFIX}甲`);
+  await expect(palette.getByText('沒有符合的任務')).toBeVisible();
+  await expect(selected).toHaveAccessibleName(
+    `新增任務「${full}」，指派給 ${E2E_USERS.peer.displayName}，專案 ${PROJECT_A}`,
+  );
+  await page.keyboard.press('Enter');
+  await expect(palette).toBeHidden();
+  const peer = await userId(page, E2E_USERS.peer.username);
+  expect(await taskByTitle(page, full)).toMatchObject({
+    assigneeId: peer,
+    projectId: projectIds.a,
+    dueDate: null,
+  });
+
+  // @管理 符合兩個人：面板沒有候選可點，所以留在標題、指派給自己
+  const amb = `面板${stamp} @管理`;
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type(amb);
+  await expect(palette.getByText('沒有符合的任務')).toBeVisible();
+  await expect(selected).toHaveAccessibleName(`新增任務「${amb}」，指派給我`);
+  await page.keyboard.press('Enter');
+  await expect(palette).toBeHidden();
+  expect((await taskByTitle(page, amb)).assigneeId).toBe(me);
+  expect(errors.filter((e) => !/status of 401/.test(e))).toEqual([]);
+});

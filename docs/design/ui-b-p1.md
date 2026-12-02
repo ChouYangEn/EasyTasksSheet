@@ -3,7 +3,7 @@
 頂欄的快速新增（按 `N` 或點頂欄的新增框）現在會**預設指派給自己**，並且看得懂寫在**開頭或結尾**的日期、`@人`、`#專案`。看懂了什麼，會在輸入框下方用標籤列出來，每個標籤都可以點 × 拿掉。不需要改資料表，也沒有新增套件。
 
 - 程式：`src/web/lib/quickParse.ts`（解析，純函式）、`src/web/features/tasks/QuickAdd.tsx`（畫面）、`src/web/features/tasks/quickAddPrefs.ts`（上次使用的專案）、`src/web/features/tasks/quickadd.css`
-- 測試：`src/web/lib/quickParse.test.ts`（vitest，33 個）、`tests/e2e/quick-add.spec.ts`（Playwright，5 個）
+- 測試：`src/web/lib/quickParse.test.ts`（vitest，37 個）、`tests/e2e/quick-add.spec.ts`（Playwright，6 個）
 - 截圖：`docs/design/ui-b/p1-*.png`（重產方式見第 8 節）
 
 ## 1. 畫面
@@ -94,7 +94,8 @@
 - **只有頂欄的全域實例開啟**這些功能（`QuickAdd` 新增 `smart` 屬性，預設等於 `global`）。清單底部的插入列、看板欄尾維持原本「照所在群組 / 欄帶入狀態、負責人、專案」的行為，不預設指派給自己、不解析文字。原因：它們的位置本身就代表了要帶入什麼，而且它們在會捲動的容器裡，下方沒有放面板的空間。之後想開啟只要傳 `smart`。
 - 例外：**專案預設的順序（第 5 節）所有實例都適用**，所以清單插入列在沒有篩選、沒有依專案分組時，也會用上次使用的專案。
 - 沒有改 `Header.tsx`、`AppShell.tsx`、`shell.css`、`DatePicker.tsx`、`dates.ts`，沒有改後端。
-- `quickParse.ts` 是純函式（今天、成員、專案都由呼叫端傳入），第 4 期的手機新增面板與第 6 期的命令面板可以直接重用。
+- `quickParse.ts` 是純函式（今天、成員、專案都由呼叫端傳入），第 4 期的手機新增面板可以直接重用。
+- **命令面板（Ctrl+K，第 6 期）的「新增任務」已改用同一套解析**（協調者指定；改的是 `features/command/CommandPalette.tsx` 的 `create` 動作）。輸入「明天 交週報」時選項顯示「新增任務「交週報」· 到期 明天 12/03 · 指派給我」，建立出來到期日是明天；`@人`、`#專案` 唯一時也帶入並寫在選項上，專案預設順序同第 5 節。面板沒有標籤可以點，所以用 `planQuickCreate`：**不唯一的 `@` / `#` 留在標題**（不猜、也不擋），**整句只有日期 / 人 / 專案時整句當標題**。
 
 ## 8. 和提案（示意 1）的差異
 
@@ -116,8 +117,8 @@ QUICKADD_SHOTS_DIR=docs/design/ui-b E2E_PORT=4021 npx playwright test quick-add
 
 ## 9. 驗收
 
-- `npm run check` 全過：lint、typecheck、vitest 624（新增 33）、pytest 943、build。
-- `E2E_PORT=4021 npx playwright test` 127/127（retries 0、無 skip；新增 `quick-add.spec.ts` 5 個）。`task-list.spec.ts` 有一處依新行為更新：用頂欄快速新增的任務現在在自己的群組，不再有「未指派」群組。
+- `npm run check` 全過：lint、typecheck、vitest 659（本期新增 37）、pytest 943、build。
+- `E2E_PORT=4021 npx playwright test` 134/134（retries 0、無 skip；新增 `quick-add.spec.ts` 6 個，其中 1 個是命令面板的新增任務）。`task-list.spec.ts` 有一處依新行為更新：用頂欄快速新增的任務現在在自己的群組，不再有「未指派」群組。
 - 子路徑：以 `BASE_PATH=/easytasks` 建置後 headless 實際走過一次（登入到 `/easytasks/me` → 快速新增 → 面板的「開啟」），網址都是 `/easytasks/…`、前綴沒有重複。本期沒有新增任何導頁程式，「開啟」沿用既有的 `openTask`。
 
 ## 10. 已知限制

@@ -7,6 +7,7 @@ import {
   parseQuickDate,
   parseStoredProjectId,
   pickDefaultProject,
+  planQuickCreate,
   type QuickParseContext,
 } from './quickParse.ts';
 
@@ -282,6 +283,51 @@ describe('parseQuickAdd：多個指令、空白與全形符號', () => {
       title: '明天 交報告 下週五',
       date: null,
     });
+  });
+});
+
+describe('planQuickCreate（命令面板：沒有候選可點）', () => {
+  const plan = (raw: string) => planQuickCreate(raw, ctx());
+  it('唯一的指令照常帶入', () => {
+    expect(plan('明天 交週報')).toEqual({
+      title: '交週報',
+      dueDate: '2026-12-02',
+      assignee: null,
+      project: null,
+    });
+    expect(plan('交週報 @晴恩 #感測 下週五')).toMatchObject({
+      title: '交週報',
+      dueDate: '2026-12-11',
+      assignee: { id: 3 },
+      project: { id: 13 },
+    });
+  });
+  it('不唯一的 @ / # 不猜，留在標題；其餘照常', () => {
+    expect(plan('交週報 @陳')).toEqual({ title: '交週報 @陳', dueDate: null, assignee: null, project: null });
+    expect(plan('明天 交週報 #國科會')).toMatchObject({
+      title: '交週報 #國科會',
+      dueDate: '2026-12-02',
+      project: null,
+    });
+    expect(plan('交週報 @陳 #國科會')).toMatchObject({
+      title: '交週報 @陳 #國科會',
+      assignee: null,
+      project: null,
+    });
+    // 留在標題的那一段擋在外面，裡面的不再往內剝
+    expect(plan('交週報 明天 @陳')).toMatchObject({ title: '交週報 明天 @陳', dueDate: null });
+  });
+  it('只有指令、沒有標題：整句當標題', () => {
+    expect(plan('明天')).toEqual({ title: '明天', dueDate: null, assignee: null, project: null });
+    expect(plan(' 12/5 @peer ')).toEqual({
+      title: '12/5 @peer',
+      dueDate: null,
+      assignee: null,
+      project: null,
+    });
+  });
+  it('中間的字不動', () => {
+    expect(plan('跟廠商確認明天的會議')).toMatchObject({ title: '跟廠商確認明天的會議', dueDate: null });
   });
 });
 
