@@ -1,5 +1,7 @@
 # 設計規格 — feat/personal（T5，輕量）
 
+> **2026-12-02 更新**：這一頁改名「我的工作」，版面與任務清單改為依時間分組，見 [ui-b-p2.md](ui-b-p2.md)。本文的 §1、§2（版面、任務列）已被取代；§3 起（個人待辦卡片，原稱自由待辦）、PinButton、匯報報告仍適用。
+
 適用路由 `/me` 與插槽元件 `features/personal/PinButton.tsx`。token 與基礎元件一律引用 `core-shell.md`，本文件不新增色碼、尺寸變數或 `src/web/ui` 元件。
 
 ## 1. 版面線框（≥ 1280px）

@@ -4,7 +4,7 @@ import { useDataHygiene } from '../helpers/hygiene.ts';
 
 useDataHygiene();
 
-// T5 個人清單：三區、PinButton（個人頁 / Kanban / List）、自由待辦（新增 / 勾選 / 排序 / 刪除 / 重整保留）、唯讀檢視他人、403
+// 我的工作（原個人清單）：清單、標記、PinButton（個人頁 / Kanban / List）、個人待辦（新增 / 勾選 / 排序 / 刪除 / 重整保留）、唯讀檢視他人、403
 test.describe.configure({ mode: 'serial' });
 
 const stamp = Date.now();
@@ -24,8 +24,8 @@ const pinOf = (scope: Locator) => scope.getByRole('button', { name: /我的標�
 const mine = (titles: string[]) => titles.filter((t) => t.includes(`-${stamp}`));
 const todoTitles = async (page: Page) =>
   mine(
-    await section(page, '自由待辦')
-      .getByRole('list', { name: '自由待辦' })
+    await section(page, '個人待辦')
+      .getByRole('list', { name: '個人待辦' })
       .locator('.pl-todo-title')
       .allTextContents(),
   );
@@ -35,7 +35,7 @@ async function key(page: Page, k: string) {
   await page.waitForTimeout(150);
 }
 
-test('個人清單：指派 / 標記 / 自由待辦，PinButton 於 Kanban 與 List 生效', async ({ page }) => {
+test('我的工作：指派 / 標記 / 個人待辦，PinButton 於 Kanban 與 List 生效', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = collectErrors(page);
   await loginViaUi(page, E2E_USERS.member, '/me');
@@ -49,23 +49,26 @@ test('個人清單：指派 / 標記 / 自由待辦，PinButton 於 Kanban 與 L
   ).json()) as { id: number };
 
   await page.goto('/me');
-  const assigned = section(page, '指派給我的任務');
-  const pinned = section(page, '我標記的任務');
-  const todos = section(page, '自由待辦');
+  const assigned = section(page, '我的工作');
+  const pinned = section(page, '我標記的');
+  const todos = section(page, '個人待辦');
 
-  // 指派給我：列含狀態、逾期到期日、最後更新
-  const row = assigned.locator(`.pl-task-row[data-task-id="${task.id}"]`);
+  // 我的工作：列含可點的狀態、逾期到期日，排在「逾期」組
+  const row = assigned.locator(`.mw-row[data-task-id="${task.id}"]`);
   await expect(row).toBeVisible();
-  await expect(row.locator('.pl-task-due')).toHaveClass(/is-overdue/);
-  await expect(row.locator('time')).toHaveText('剛剛');
+  await expect(row.locator('.mw-date')).toHaveClass(/is-overdue/);
+  await expect(row.locator('.mw-status')).toBeVisible();
+  await expect(
+    assigned.locator('.mw-group[data-bucket="overdue"]').locator(`.mw-row[data-task-id="${task.id}"]`),
+  ).toBeVisible();
 
   // 我標記的：本 spec 的任務尚未標記 → 點書籤 → 不需重整即出現，且不開啟詳情
-  await expect(pinned.locator(`.pl-task-row[data-task-id="${task.id}"]`)).toHaveCount(0);
+  await expect(pinned.locator(`.mw-pinrow[data-task-id="${task.id}"]`)).toHaveCount(0);
   const pin = pinOf(row);
   await expect(pin).toHaveAttribute('aria-pressed', 'false');
   await pin.click();
   await expect(pin).toHaveAttribute('aria-pressed', 'true');
-  await expect(pinned.locator(`.pl-task-row[data-task-id="${task.id}"]`)).toBeVisible();
+  await expect(pinned.locator(`.mw-pinrow[data-task-id="${task.id}"]`)).toBeVisible();
   expect(new URL(page.url()).searchParams.get('task')).toBeNull();
 
   // 點列本體開啟任務詳情
@@ -73,7 +76,7 @@ test('個人清單：指派 / 標記 / 自由待辦，PinButton 於 Kanban 與 L
   await expect(page).toHaveURL(new RegExp(`task=${task.id}`));
   await page.goto('/me');
 
-  // 自由待辦：空狀態 → Enter 連續新增（新項目在最上方、輸入框保持 focus）
+  // 個人待辦：Enter 連續新增（新項目在最上方、輸入框保持 focus）
   const add = todos.getByRole('textbox', { name: '新增待辦' });
   await add.fill(TODO.a);
   await add.press('Enter');
@@ -124,7 +127,7 @@ test('個人清單：指派 / 標記 / 自由待辦，PinButton 於 Kanban 與 L
   await expect.poll(() => todoTitles(page)).toEqual([`${TODO.c}改`]);
   await todos.getByRole('button', { name: /^已完成 \d+/ }).click();
   await expect(todos.getByRole('checkbox', { name: `標為未完成：${TODO.b}` })).toBeChecked();
-  await expect(pinned.locator(`.pl-task-row[data-task-id="${task.id}"]`)).toBeVisible();
+  await expect(pinned.locator(`.mw-pinrow[data-task-id="${task.id}"]`)).toBeVisible();
 
   // Kanban：卡片上的 PinButton 反映同一份標記；點擊取消且不開詳情
   await page.goto(`/tasks/kanban?q=${stamp}`);
@@ -148,7 +151,7 @@ test('個人清單：指派 / 標記 / 自由待辦，PinButton 於 Kanban 與 L
 
   // 回到個人頁：標記清單已更新
   await page.goto('/me');
-  await expect(pinned.locator(`.pl-task-row[data-task-id="${task.id}"]`)).toBeVisible();
+  await expect(pinned.locator(`.mw-pinrow[data-task-id="${task.id}"]`)).toBeVisible();
 
   // API：不能改他人的清單（403）
   const admin = (await (await req.get('/api/users')).json()) as { id: number; username: string }[];
@@ -160,11 +163,11 @@ test('個人清單：指派 / 標記 / 自由待辦，PinButton 於 Kanban 與 L
   expect(errors.filter((e) => !/status of 401/.test(e))).toEqual([]);
 });
 
-test('自由待辦小狀態與詳情 inspector：切換狀態、篩選、編輯細節，重整後仍在', async ({ page }) => {
+test('個人待辦小狀態與詳情 inspector：切換狀態、篩選、編輯細節，重整後仍在', async ({ page }) => {
   test.setTimeout(90_000);
   const errors = collectErrors(page);
   await loginViaUi(page, E2E_USERS.member, '/me');
-  const todos = section(page, '自由待辦');
+  const todos = section(page, '個人待辦');
   const add = todos.getByRole('textbox', { name: '新增待辦' });
   await add.fill(TODO.d);
   await add.press('Enter');
@@ -238,7 +241,7 @@ test('自由待辦小狀態與詳情 inspector：切換狀態、篩選、編輯�
   expect(errors.filter((e) => !/status of 401/.test(e))).toEqual([]);
 });
 
-test('唯讀檢視他人清單：看得到內容，沒有任何可修改的控制項', async ({ browser }) => {
+test('唯讀檢視他人的工作：看得到內容，沒有任何可修改的控制項', async ({ browser }) => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   const errors = collectErrors(page);
@@ -247,13 +250,13 @@ test('唯讀檢視他人清單：看得到內容，沒有任何可修改的控�
   const memberId = users.find((u) => u.username === E2E_USERS.member.username)!.id;
 
   // 用成員切換選單前往
-  await page.getByRole('button', { name: '檢視成員的清單' }).click();
+  await page.getByRole('button', { name: '檢視成員的工作' }).click();
   await page.getByRole('option', { name: E2E_USERS.member.displayName }).click();
   await expect(page).toHaveURL(new RegExp(`/me\\?user=${memberId}`));
 
   const name = E2E_USERS.member.displayName;
-  await expect(page.getByText(`正在檢視 ${name} 的清單（唯讀）`)).toBeVisible();
-  const todos = section(page, `${name} 的自由待辦`);
+  await expect(page.getByText(`正在檢視 ${name} 的工作（唯讀）：看得到內容，不能修改`)).toBeVisible();
+  const todos = section(page, `${name} 的個人待辦`);
   await expect(todos.getByText(`${TODO.c}改`)).toBeVisible();
   await expect(todos.getByRole('textbox')).toHaveCount(0);
   await expect(todos.getByRole('button', { name: /^(刪除待辦|拖曳排序|編輯待辦|備註|狀態：)/ })).toHaveCount(
@@ -261,8 +264,8 @@ test('唯讀檢視他人清單：看得到內容，沒有任何可修改的控�
   );
   await expect(todos.getByRole('button', { name: '清除已完成' })).toHaveCount(0);
   await expect(todos.getByRole('checkbox').first()).toBeDisabled();
-  await expect(section(page, `${name} 標記的任務`).getByText(TASK)).toBeVisible();
-  await expect(section(page, `指派給 ${name} 的任務`).getByText(TASK)).toBeVisible();
+  await expect(section(page, `${name} 標記的`).getByText(TASK)).toBeVisible();
+  await expect(section(page, `${name} 的工作`).getByText(TASK)).toBeVisible();
 
   // 唯讀 inspector：看得到內容，沒有任何可編輯的欄位或刪除
   await todos.getByRole('button', { name: `開啟待辦詳情：${TODO.c}改` }).click();
@@ -275,13 +278,13 @@ test('唯讀檢視他人清單：看得到內容，沒有任何可修改的控�
   await expect(insp).toHaveCount(0);
 
   // PinButton 在他人清單上反映的是自己的標記（admin 沒標記）
-  const row = section(page, `${name} 標記的任務`).locator('.pl-task-row').filter({ hasText: TASK });
+  const row = section(page, `${name} 標記的`).locator('.mw-pinrow').filter({ hasText: TASK });
   await expect(pinOf(row)).toHaveAttribute('aria-pressed', 'false');
 
-  // 回到我的清單；不存在的成員顯示找不到
-  await page.getByRole('link', { name: '回到我的清單' }).click();
+  // 回到我的工作；不存在的成員顯示找不到
+  await page.getByRole('link', { name: '回到我的工作' }).click();
   await expect(page).toHaveURL(/\/me$/);
-  await expect(section(page, '自由待辦')).toBeVisible();
+  await expect(section(page, '個人待辦')).toBeVisible();
 
   // 1280px 與 768px 無水平捲軸（以成員清單有資料的畫面檢查）
   await page.goto(`/me?user=${memberId}`);
