@@ -201,14 +201,18 @@ export function ScanDialog({
                       />
                       <span className="eng-two-line">
                         <span className="eng-scan-head">
-                          <Badge tone={ACTION_TONE[i.action]}>{ACTION_LABEL[i.action]}</Badge>
+                          <Badge tone={ACTION_TONE[i.action]}>
+                            {i.fixesGarbled ? '修正亂碼路徑' : ACTION_LABEL[i.action]}
+                          </Badge>
                           <span className="eng-mono">{i.branch ?? '（分離 HEAD）'}</span>
                         </span>
                         <span className="eng-path eng-ellipsis" title={i.path}>
                           {i.path}
                         </span>
                         <span className="eng-sub">
-                          {i.action === 'moved' ? `原路徑 ${i.recordPath} · ` : ''}
+                          {i.action === 'moved'
+                            ? `${i.fixesGarbled ? '原路徑（亂碼）' : '原路徑'} ${i.recordPath} · `
+                            : ''}
                           {reportSummary(i)}
                         </span>
                       </span>

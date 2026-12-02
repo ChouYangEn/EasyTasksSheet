@@ -172,8 +172,8 @@
 | `notify_channels` | `kind`（email 全站一列，有唯一索引；discord / slack / teams / google_chat / webhook）、`name`、`config`（非機密 JSON；通用 webhook 的簽章密鑰也加密放這裡）、`secret_enc`、`secret_hint`、`enabled`、`fail_count`、`paused_until`、`last_ok_at`、`last_error(_at)`、`last_sent_at` |
 | `notify_outbox` | `event`、`task_id`、`actor_id/name`、`user_id`（email）或 `channel_id`（頻道）、`payload`（title、line、subject、excerpt）、`group_key`、`not_before`、`status`（pending / sending / sent / failed / skipped / digest）、`attempts`、`next_attempt_at`、`last_error`、`sent_at`、`batch_id`（同一封信 / 訊息的列共用，計算封數用） |
 | `notify_settings` | 全站鍵值設定（`includeCommentBody`） |
-| `inbox_notifications`（0024） | 站內通知：`user_id`、`event`、`task_id`、`actor_id/name`、`title`（寫入時的任務標題快照）、`line`、`excerpt`、`count`（合併則數）、`created_at`、`read_at`（§15） |
-| `notification_prefs.inbox_events`、`inbox_due_on`（0024） | 站內的逐項開關（只存與預設不同的鍵）、當天是否已產生到期提醒 |
+| `inbox_notifications`（0025） | 站內通知：`user_id`、`event`、`task_id`、`actor_id/name`、`title`（寫入時的任務標題快照）、`line`、`excerpt`、`count`（合併則數）、`created_at`、`read_at`（§15） |
+| `notification_prefs.inbox_events`、`inbox_due_on`（0025） | 站內的逐項開關（只存與預設不同的鍵）、當天是否已產生到期提醒 |
 
 ## 9. API
 

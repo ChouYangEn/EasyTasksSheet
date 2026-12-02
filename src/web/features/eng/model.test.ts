@@ -9,7 +9,10 @@ import {
   statusesOf,
   statusView,
   hintCount,
+  issueHref,
   knownNames,
+  looksGarbled,
+  readIssueFocus,
   linkedRepo,
   needsGithubSync,
   openIssueCount,
@@ -192,14 +195,19 @@ describe('worktree 比對', () => {
           hint: 'missing',
           lastSeenAt: null,
           moveTo: null,
+          garbledFix: false,
+          projectAuto: false,
+          pathSuspect: false,
+          projectId: null,
+          projectSet: false,
         },
       ],
       reports: [
-        { ...report('C:\\work\\b'), registered: false, movedFrom: null },
-        { ...report('C:/work/c'), registered: true, movedFrom: null },
+        { ...report('C:\\work\\b'), registered: false, movedFrom: null, projectId: null },
+        { ...report('C:/work/c'), registered: true, movedFrom: null, projectId: null },
         // 不再出現在回報中、或為搬動候選的未登記項目不另計
-        { ...report('C:/work/d', { missingSince: 5 }), registered: false, movedFrom: null },
-        { ...report('C:/work/e'), registered: false, movedFrom: 1 },
+        { ...report('C:/work/d', { missingSince: 5 }), registered: false, movedFrom: null, projectId: null },
+        { ...report('C:/work/e'), registered: false, movedFrom: 1, projectId: null },
       ],
     };
     expect(reportFor(group, 'c:\\WORK\\b\\')?.path).toBe('C:\\work\\b');
@@ -214,5 +222,20 @@ describe('worktree 比對', () => {
     expect(reportSummary(report('/x', { isDirty: true, ahead: 2, behind: 0, isMerged: true }))).toBe(
       '未提交變更 · ↑2 ↓0 · 已併入 main',
     );
+  });
+});
+
+describe('路徑亂碼與問題連結', () => {
+  it('含 U+FFFD 或 ? 的路徑視為可能有亂碼；正常中文、空白、全形不算', () => {
+    expect(looksGarbled('C:/Users/629/Desktop/local?洌???worktrees/pyDMS_ntr')).toBe(true);
+    expect(looksGarbled('C:/x/�/wt')).toBe(true);
+    expect(looksGarbled('C:/Users/629/Desktop/local 的專案 worktrees／全形/pyDMS_ntr')).toBe(false);
+  });
+  it('?issue=<id> 讀取與連結', () => {
+    expect(readIssueFocus(new URLSearchParams('issue=12'))).toBe(12);
+    expect(readIssueFocus(new URLSearchParams('issue=0'))).toBeNull();
+    expect(readIssueFocus(new URLSearchParams('issue=abc'))).toBeNull();
+    expect(readIssueFocus(new URLSearchParams(''))).toBeNull();
+    expect(issueHref(7)).toBe('/eng?issue=7');
   });
 });

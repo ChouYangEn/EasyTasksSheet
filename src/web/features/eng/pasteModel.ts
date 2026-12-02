@@ -3,10 +3,16 @@ import type { PasteItem } from '../../../shared/engManual.ts';
 /** 電腦名稱沒填時的預設值（與伺服器一致） */
 export const DEFAULT_PASTE_MACHINE = '我的電腦';
 
-/** 預設勾選：未登記（新增 / 可能搬動）、非暫時性、非重複行。暫時性項目使用者可手動勾選 */
+/**
+ * 預設勾選：未登記（新增 / 可能搬動）、非暫時性、非重複行、路徑沒有亂碼。
+ * 暫時性與「路徑可能有亂碼」的項目使用者可手動勾選（亂碼路徑建議改用 UTF-8 重新複製）
+ */
 export function isDefaultPicked(i: PasteItem): boolean {
-  return i.action !== 'existing' && !i.isTemp && !i.duplicate;
+  return i.action !== 'existing' && !i.isTemp && !i.duplicate && i.pathEncoding !== 'garbled';
 }
+
+/** 預覽中有任何路徑可能有亂碼（顯示「請改用 UTF-8 重新複製」說明） */
+export const hasGarbled = (items: PasteItem[]) => items.some((i) => i.pathEncoding === 'garbled');
 
 /** 可被勾選：已存在的項目只有在「同時更新已存在的紀錄」時才能勾；貼上內容中的重複行不可勾 */
 export function isPickable(i: PasteItem, updateExisting: boolean): boolean {
@@ -66,11 +72,29 @@ export function pasteTags(i: PasteItem): PasteTag[] {
   const tags: PasteTag[] = [];
   if (i.action === 'new') tags.push({ label: '新增', tone: 'success' });
   else if (i.action === 'existing') tags.push({ label: '已存在', tone: 'neutral' });
+  else if (i.fixesGarbled)
+    tags.push({
+      label: '修正亂碼路徑',
+      tone: 'accent',
+      title: i.recordPath ? `既有紀錄的路徑有亂碼（${i.recordPath}），登記時會改成這個正確路徑` : undefined,
+    });
   else
     tags.push({
       label: '可能搬動',
       tone: 'accent',
       title: i.recordPath ? `原路徑 ${i.recordPath}` : undefined,
+    });
+  if (i.pathEncoding === 'repaired')
+    tags.push({
+      label: '已還原編碼',
+      tone: 'neutral',
+      title: `貼上的文字是亂碼（${i.originalPath}），已自動還原為正確的中文路徑`,
+    });
+  if (i.pathEncoding === 'garbled')
+    tags.push({
+      label: '路徑可能有亂碼',
+      tone: 'danger',
+      title: '中文被錯誤解碼且已無法還原；請依說明改用 UTF-8 重新複製，或登記後手動修正路徑',
     });
   if (i.duplicate)
     tags.push({ label: '重複', tone: 'neutral', title: '貼上內容中有相同路徑，只會登記第一筆' });

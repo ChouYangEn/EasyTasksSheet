@@ -3,6 +3,7 @@ import type { PasteItem } from '../../../shared/engManual.ts';
 import {
   defaultPicked,
   dropUnpickable,
+  hasGarbled,
   isPickable,
   middleEllipsis,
   pasteSummary,
@@ -33,6 +34,9 @@ const item = (lineNo: number, over: Partial<PasteItem> = {}): PasteItem => ({
   recordId: null,
   recordPath: null,
   duplicate: false,
+  pathEncoding: '',
+  originalPath: '',
+  fixesGarbled: false,
   ...over,
 });
 
@@ -101,6 +105,19 @@ describe('顯示輔助', () => {
       ),
     ).toEqual(['可能搬動', '暫時性', '鎖定', '分離 HEAD', '可清理', 'bare']);
     expect(labels(item(3, { action: 'existing' }))).toEqual(['已存在']);
+  });
+  it('路徑編碼：亂碼預設不勾、還原與修正亂碼的標籤', () => {
+    const garbled = item(6, { pathEncoding: 'garbled' });
+    expect([...defaultPicked([garbled])]).toEqual([]);
+    expect(isPickable(garbled, false)).toBe(true);
+    expect(hasGarbled([item(1), garbled])).toBe(true);
+    expect(hasGarbled(items)).toBe(false);
+    const labels = (i: PasteItem) => pasteTags(i).map((t) => t.label);
+    expect(labels(garbled)).toEqual(['新增', '路徑可能有亂碼']);
+    expect(labels(item(7, { pathEncoding: 'repaired', originalPath: 'x' }))).toEqual(['新增', '已還原編碼']);
+    expect(labels(item(8, { action: 'moved', fixesGarbled: true, recordPath: 'C:/a?b' }))).toEqual([
+      '修正亂碼路徑',
+    ]);
   });
   it('toast 文字', () => {
     expect(pasteSummary({ created: 3, updated: 1, skipped: 2 })).toBe('已登記 4 筆、略過 2 筆');

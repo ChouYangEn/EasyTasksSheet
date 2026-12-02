@@ -1434,3 +1434,45 @@
     min-width: 0;
   }
 }
+
+/* ── 工作樹：所屬專案、路徑亂碼提示（§2.1、§16） ── */
+@layer components {
+  .eng-wt-line1 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .eng-wt-project {
+    display: inline-flex;
+    flex: none;
+    max-width: 50%;
+    min-width: 0;
+    border-radius: var(--radius-full);
+  }
+  .eng-wt-project .ui-badge {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .eng-garbled {
+    display: inline-flex;
+    align-self: flex-start;
+    border-radius: var(--radius-full);
+  }
+  .eng-garbled-hint {
+    color: var(--color-warning-text);
+  }
+  .eng-copy-cmd {
+    display: inline-block;
+    margin: var(--space-1) 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ── 從總覽開到某個問題（?issue=<id>）：左緣 accent 色條 ── */
+@layer components {
+  .eng-issue-row[data-focused] td:first-child {
+    box-shadow: inset 3px 0 0 var(--color-accent);
+  }
+}
