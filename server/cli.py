@@ -25,6 +25,9 @@
       把本機資料增量上傳到中央（server/sync_client.py、docs/sync.md）。
   python -m server.cli scan-worktrees <專案資料夾> [--machine 電腦名稱] [--repo 專案名稱] [--db 資料庫] [--dry-run] [--yes]
       掃描本機專案的所有 git worktree（唯讀 git），列出新發現 / 已登記 / 路徑改變，確認後登記（來源 scan）。
+  python -m server.cli automation-scan [--db 資料庫] [--at YYYY-MM-DDTHH:MM]
+      立即檢查一次自動化規則的日期觸發（到期前 N 天、已逾期、開始日到了；server/app/automation_schedule.py）。
+      同一個日期已觸發過的不會重複；--at 以指定的時間（TZ 時區）當成「現在」（演練 / 測試用）。
 """
 
 from __future__ import annotations
@@ -54,7 +57,9 @@ USAGE = (
     "      [--create-missing-users] [--replace --yes] [--db 資料庫] [--out 備份目錄]\n"
     "  python -m server.cli sync-push --server <https://網址> --token <金鑰> [--db 本機資料庫] [--full] [--dry-run]\n"
     "  python -m server.cli scan-worktrees <專案資料夾> [--machine 電腦名稱] [--repo 專案名稱] [--db 資料庫] [--dry-run] [--yes]\n"
-    "      掃描專案的所有 git worktree（唯讀），列出新發現 / 已登記 / 路徑改變，確認後登記到 worktree 紀錄"
+    "      掃描專案的所有 git worktree（唯讀），列出新發現 / 已登記 / 路徑改變，確認後登記到 worktree 紀錄\n"
+    "  python -m server.cli automation-scan [--db 資料庫] [--at YYYY-MM-DDTHH:MM]\n"
+    "      立即檢查一次自動化規則的日期觸發（到期 / 逾期 / 開始日）；--at 以指定時間當成現在"
 )
 
 
@@ -545,7 +550,42 @@ def allow_restore_cmd(argv: list[str]) -> int:
     return 0
 
 
+def automation_scan_cmd(argv: list[str]) -> int:
+    import time
+    from datetime import datetime
+
+    from .app import automation_schedule
+    from .app.features import notifications  # noqa: F401（與網站相同：登錄通知的事件訂閱與「通知成員」等動作）
+    from .app.db import create_db, run_migrations
+    from .app.timeutil import get_zone
+
+    p = argparse.ArgumentParser(prog="python -m server.cli automation-scan")
+    p.add_argument("--db", help="資料庫檔（預設 DATABASE_PATH）")
+    p.add_argument("--at", help="當成「現在」的時間（TZ 時區，YYYY-MM-DDTHH:MM）；預設為真正的現在")
+    args = p.parse_args(argv)
+    now = int(time.time() * 1000)
+    if args.at:
+        try:
+            d = datetime.fromisoformat(args.at)
+        except ValueError:
+            print(f"[automation-scan] --at 格式須為 YYYY-MM-DDTHH:MM：{args.at}", file=sys.stderr)
+            return 1
+        if d.tzinfo is None:
+            d = d.replace(tzinfo=get_zone(config.TZ))
+        now = int(d.timestamp() * 1000)
+    db = create_db(args.db or config.DATABASE_PATH)
+    try:
+        run_migrations(db)
+        result = automation_schedule.scan(db, now, config.TZ, background=False)
+    finally:
+        db.close()
+    r = result.to_dict()
+    print(f"[automation-scan] {r['day']}：觸發 {r['fired']} 次（成功 {r['success']}、失敗 {r['failed']}、略過 {r['skipped']}）")
+    return 0
+
+
 COMMANDS = {
+    "automation-scan": automation_scan_cmd,
     "pack-export": pack_export_cmd,
     "pack-import": pack_import_cmd,
     "allow-restore": allow_restore_cmd,

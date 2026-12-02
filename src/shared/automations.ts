@@ -1,8 +1,18 @@
 // 自動化規則（docs/design/automations.md）。後端：server/app/automations.py（引擎）、
 // server/app/features/automations.py（/api/automations、/api/tasks/:id/automations）。
 
-export const TRIGGER_TYPES = ['status_changed', 'assignee_changed', 'task_created'] as const;
+/** 日期觸發：每天固定時間由排程掃描（server/app/automation_schedule.py；docs/design/automations.md §13） */
+export const SCHEDULED_TRIGGER_TYPES = ['due_soon', 'overdue', 'start_reached'] as const;
+export const TRIGGER_TYPES = [
+  'status_changed',
+  'assignee_changed',
+  'task_created',
+  ...SCHEDULED_TRIGGER_TYPES,
+] as const;
 export type TriggerType = (typeof TRIGGER_TYPES)[number];
+export type ScheduledTriggerType = (typeof SCHEDULED_TRIGGER_TYPES)[number];
+/** 「到期前 N 天」的 N 上限（與後端 DUE_SOON_MAX_DAYS 一致） */
+export const DUE_SOON_MAX_DAYS = 60;
 
 export type StatusCategory = 'todo' | 'doing' | 'done';
 export type AutomationScope = 'global' | 'task';
@@ -19,6 +29,8 @@ export type AutomationTrigger = {
   toCategory?: StatusCategory | null;
   /** assignee_changed：指派給誰（null = 任何人） */
   assigneeId?: number | null;
+  /** due_soon：到期前幾天（0 = 到期當天） */
+  days?: number;
 };
 
 /** 條件（全部都要符合；未設定的不限制）。assigneeIds 內的 null = 未指派 */
@@ -90,6 +102,30 @@ export type AutomationRun = {
   /** 連鎖深度：0 = 使用者的操作直接觸發 */
   depth: number;
   actorId: number | null;
+};
+
+/** GET /api/automations/schedule：日期觸發的每日排程 */
+export type AutomationSchedule = {
+  /** 背景排程是否啟用（AUTOMATION_SCHEDULE_ENABLED） */
+  enabled: boolean;
+  /** 每天掃描的時間（HH:MM，站台時區） */
+  time: string;
+  timeZone: string;
+  lastScanAt: number | null;
+  lastScan: AutomationScanResult | null;
+  /** 僅 E2E：「立即檢查」可指定假的現在時間 */
+  testClock: boolean;
+};
+
+/** POST /api/automations/scan 的結果 */
+export type AutomationScanResult = {
+  /** 掃描依據的「今天」（站台時區 YYYY-MM-DD） */
+  day: string;
+  /** 觸發了幾次（規則 × 任務） */
+  fired: number;
+  success: number;
+  failed: number;
+  skipped: number;
 };
 
 export type TaskAutomations = {

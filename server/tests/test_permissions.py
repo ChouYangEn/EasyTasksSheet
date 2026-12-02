@@ -86,6 +86,8 @@ PROBES = {
             "actions": [{"type": "add_comment", "target": "trigger", "body": "權限測試"}],
         },
     ),
+    # 管理他人建立的全域規則；「立即檢查」日期觸發（docs/design/automations.md §13）
+    "automations.manage_all": lambda _api: ("POST", "/api/automations/scan", {}),
     # 通知與串聯（docs/design/notifications.md）：只限 root
     "integrations.manage": lambda _api: ("GET", "/api/admin/integrations", None),
 }
@@ -140,7 +142,7 @@ def test_matrix_shape():
         "audit.revert",
         "comments.moderate",
         "tasks.lock",
-        "automations.manage",
+        "automations.manage_all",
     }
     assert by_role["root"] - by_role["manager"] == {
         "data.backup_db",

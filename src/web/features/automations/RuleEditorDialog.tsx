@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import type {
-  AutomationAction,
-  AutomationRule,
-  AutomationScope,
-  TriggerType,
+import {
+  DUE_SOON_MAX_DAYS,
+  type AutomationAction,
+  type AutomationRule,
+  type AutomationScope,
+  type TriggerType,
 } from '../../../shared/automations.ts';
 import { TASK_PRIORITIES, TASK_PRIORITY_LABELS } from '../../../shared/tasks.ts';
 import { errorMessage } from '../../lib/api.ts';
@@ -12,16 +13,18 @@ import { notifySuccess } from '../../lib/toast.ts';
 import { Alert, Button, Checkbox, Dialog, Field, Input, MultiSelect, Select } from '../../ui/index.ts';
 import { ACTION_DEFS, actionDef } from './actions.ts';
 import { ACTION_EDITORS } from './editorRegistry.ts';
-import { useCreateRule, useUpdateRule } from './api.ts';
+import { useAutomationSchedule, useCreateRule, useUpdateRule } from './api.ts';
 import {
   CATEGORY_LABELS,
   changeActionType,
   decodeStatusPick,
+  DEFAULT_DUE_SOON_DAYS,
   draftFromRule,
   draftToInput,
   emptyDraft,
   encodeStatusPick,
   firstDoneStatusId,
+  isScheduledTrigger,
   newAction,
   ruleSentence,
   TRIGGER_LABELS,
@@ -274,9 +277,30 @@ function TriggerFields({
           aria-label="觸發條件"
           value={t.type}
           options={types.map((k) => ({ value: k, label: TRIGGER_LABELS[k] }))}
-          onChange={(v) => setTrigger({ type: v })}
+          onChange={(v) =>
+            setTrigger(
+              v === 'due_soon' && t.days == null ? { type: v, days: DEFAULT_DUE_SOON_DAYS } : { type: v },
+            )
+          }
         />
       </Field>
+      {t.type === 'due_soon' && (
+        <Field label="到期前幾天" hint="0 = 到期當天">
+          <Input
+            type="number"
+            inputMode="numeric"
+            aria-label="到期前幾天"
+            min={0}
+            max={DUE_SOON_MAX_DAYS}
+            step={1}
+            value={t.days ?? ''}
+            onChange={(e) =>
+              setTrigger({ days: e.target.value === '' ? undefined : Math.trunc(Number(e.target.value)) })
+            }
+          />
+        </Field>
+      )}
+      {isScheduledTrigger(t.type) && <ScheduleHint />}
       {t.type === 'status_changed' && (
         <>
           <Field label="從">
@@ -319,6 +343,19 @@ function TriggerFields({
         </Field>
       )}
     </div>
+  );
+}
+
+/** 日期觸發的說明：什麼時候檢查、不重複 */
+function ScheduleHint() {
+  const s = useAutomationSchedule().data;
+  const when = s ? `每天 ${s.time} ` : '每天固定時間';
+  return (
+    <p className="auto-schedule-hint" data-testid="auto-schedule-hint">
+      {when}
+      檢查一次（服務停機錯過時，啟動後補檢查）。已完成的任務不會觸發；同一個任務的同一個日期只觸發一次，日期改了才會再觸發。
+      {s && !s.enabled && ' 目前伺服器未啟用排程，只有管理者按「立即檢查」時才會執行。'}
+    </p>
   );
 }
 
