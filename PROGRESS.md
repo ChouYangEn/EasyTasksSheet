@@ -227,3 +227,6 @@ fable 三方審查與修正：
 
 測試：pytest 新增 `test_automation_schedule.py`（全部以注入的時間驅動，不 sleep）；vitest 補日期觸發句子 / 檢查與編輯權限；E2E 新增 `automation-due.spec.ts`（對話框建立「逾期就留系統訊息」規則 → 測試時鐘觸發掃描 → 討論區出現系統訊息、再掃不重複；成員建立並編輯自己的全域規則、不能改別人的），`automations.spec.ts` 改成「成員看得到新增全域規則」。
 
+驗收數字（實測）：`npm run check` 全過（lint、typecheck、vitest 536 / 46 檔、pytest 895（新增 `test_automation_schedule.py` 17 個）、build）；`E2E_PORT=4012 npx playwright test` 112/112（retries 0、無 skip；新增 `automation-due.spec.ts` 2 個，設 `SHOTS_DIR` 可輸出編輯對話框、自動化頁的 1440 / 768 截圖）。
+
+已知限制 / 待決策：日期觸發一天只檢查一次（不是即時；改了到期日要等下一次檢查或按「立即檢查」）；新建「已逾期」「開始日到了」規則時，目前已符合的任務會在下一次檢查各觸發一次；成員建立的全域規則沒有審核（可用「通知成員」寄給某角色全體，受既有每人每小時 / 全站每日上限保護），若成為問題 root 可在權限設定收回 `automations.manage`；152 上的每日排程尚未實測（需部署後隔天確認「上次檢查」時間）。
