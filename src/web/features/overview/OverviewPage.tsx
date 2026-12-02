@@ -67,7 +67,7 @@ function OverviewBody({ data, now }: { data: OverviewResponse; now: number }) {
 
   return (
     <>
-      <StatsRow data={data} groups={groups} />
+      <StatsRow data={data} groups={groups} canJump={totalTasks > 0} />
       {activity && <TeamWeeks data={activity} />}
       {totalTasks === 0 ? (
         <EmptyState title="還沒有任務" description="按 N 快速新增任務" />
@@ -123,7 +123,16 @@ function OverviewBody({ data, now }: { data: OverviewResponse; now: number }) {
   );
 }
 
-function StatsRow({ data, groups }: { data: OverviewResponse; groups: MemberGroups<Member> }) {
+function StatsRow({
+  data,
+  groups,
+  canJump,
+}: {
+  data: OverviewResponse;
+  groups: MemberGroups<Member>;
+  /** 下方有成員卡片區可以捲過去（全站還沒有任務時沒有） */
+  canJump: boolean;
+}) {
   const { totals, weekRange } = data;
   const total = totals.byStatus.reduce((n, s) => n + s.count, 0);
   const availableCount = groups.available.length;
@@ -150,7 +159,7 @@ function StatsRow({ data, groups }: { data: OverviewResponse; groups: MemberGrou
         <span className="ov-stat-hint">{formatWeekRange(weekRange)}</span>
       </div>
       {/* 中性色、排在逾期與本週完成之後；有人可以接才能點（捲到下方那一區） */}
-      {availableCount > 0 ? (
+      {availableCount > 0 && canJump ? (
         <button
           type="button"
           className="ov-stat ov-stat--button"
