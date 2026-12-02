@@ -66,8 +66,19 @@
 ### 同步的類別
 
 狀態、專案、自訂欄位、任務、**任務待辦清單（`taskChecklistItems`，以任務 uid 關聯、各項 uid 對應；新增 / 冪等 / 衝突規則同上）**、
-問題回饋、個人清單、工程問題、Worktree 紀錄、GitHub 連動。空白文字的待辦項目無法存入，會略過並列出原因
+回報箱（`feedbackItems`）、個人清單、工程問題、Worktree 紀錄、GitHub 連動。空白文字的待辦項目無法存入，會略過並列出原因
 「空白的待辦項目無法存入」。不同步：任務關聯、任務依賴、任務討論區留言、附件（見「限制」）。
+
+### 回報箱（轉成任務的關聯，2026-12-02）
+
+回報箱（[design/report-box.md](design/report-box.md)）的回報多了「轉成任務」的關聯，匯出 / 匯入、sync-push、搬家包的處理：
+
+- **欄位**：`feedbackItems` 新增 `taskUid`（轉成的任務，以任務 uid 關聯）、`convertedAt`、`convertedByUsername`；舊版匯出檔 / 舊版電腦上傳的內容沒有這些欄位時視為未轉換（`null`）。
+- **狀態正規化**（`data_transfer.normalize_feedback_items`，匯入與 sync-push 共用）：舊版的 `scheduled` → `open`（排程日照常保留在 `scheduledDate`）；有 `taskUid` 的未解決回報 → `converted`；`converted` 卻沒有 `taskUid` → `open`；`resolved` 不變。舊版電腦上傳的「已排程」回報因此和中央（migration 已改為 `open`）內容相同，不會產生待確認衝突。
+- **sync-push**：任務先於回報處理（`SPECS` 順序），同一批轉出的任務會先建立；`taskUid` 指向的任務在中央找不到時，**該則回報略過**並列出原因「參照的任務在中央不存在」（與其他參照規則相同），下次上傳任務到了再補上。
+- **JSON 匯入**：匯出檔內的 `taskUid` 必須指向同一個檔案內的任務（匯出檔包含已軟刪除的任務，所以一定對得到），否則整個檔案驗證失敗。
+- **搬家包 / 完整 .db 備份**：整個資料庫，新欄位一併帶走。
+- **版本**：`schemaVersion` 維持 2；**舊版中央收不到新版的上傳**（嚴格驗證拒絕未知欄位與 `converted` 狀態），請先更新中央、再更新各台電腦。
 
 ### 任務描述鎖定（受保護）
 
