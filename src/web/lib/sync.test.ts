@@ -35,6 +35,9 @@ describe('isTaskDetailOf', () => {
     expect(isTaskDetailOf(queryKeys.tasks.detail(8), ids)).toBe(false);
     expect(isTaskDetailOf(queryKeys.tasks.lists(), ids)).toBe(false);
     expect(isTaskDetailOf(['feedback', 'detail', 7], ids)).toBe(false);
+    // 任務詳情的「來自回報箱」（features/feedback/api.ts feedbackKeys.byTask）
+    expect(isTaskDetailOf(['feedback', 'task', 7], ids)).toBe(true);
+    expect(isTaskDetailOf(['feedback', 'list'], ids)).toBe(false);
     expect(isTaskDetailOf(['audit', 'list', {}], ids)).toBe(false);
   });
 });
