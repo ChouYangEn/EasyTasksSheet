@@ -26,7 +26,6 @@ import {
   Button,
   Checkbox,
   Dialog,
-  EmptyState,
   ErrorState,
   Icon,
   Input,
@@ -56,6 +55,7 @@ import {
 import { SectionCard, SkeletonRows } from './TaskSections.tsx';
 import { TodoInspector, type InspectorSave } from './TodoInspector.tsx';
 import { StatusChip } from './TodoStatus.tsx';
+import { forgetTodoReturnFocus, takeTodoReturnFocus, useOpenTodo } from './todoNav.ts';
 
 const SAVE_FAILED = '儲存失敗，請再試一次';
 const ROW_SELECTOR = '[data-todo-id]';
@@ -322,7 +322,7 @@ export function TodoSection({
 }: {
   userId: number;
   readOnly: boolean;
-  text: { title: string; empty: string; emptyDesc?: string };
+  text: { title: string; empty: string; emptyDesc?: string; note?: string };
 }) {
   const q = useTodos(userId);
   const update = useUpdateTodo();
@@ -331,7 +331,7 @@ export function TodoSection({
   const [sp, setSp] = useSearchParams();
   const addRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const returnFocus = useRef<HTMLElement | null>(null);
+  const openTodoById = useOpenTodo();
   const [showDone, setShowDone] = useState(false);
   const [filter, setFilter] = useState<StatusFilter>('all');
   const [confirmClear, setConfirmClear] = useState(false);
@@ -359,22 +359,11 @@ export function TodoSection({
       },
       { replace: true },
     );
-  const openTodo = (item: PersonalItem) => {
-    const el = document.activeElement;
-    if (el instanceof HTMLElement && el !== document.body) returnFocus.current = el;
-    setSp(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.set('todo', String(item.id));
-        return next;
-      },
-      { replace: todoId != null },
-    );
-  };
+  // 開啟 / 關閉後 focus 回到哪裡：與「我的工作」清單共用（todoNav.ts）
+  const openTodo = (item: PersonalItem) => openTodoById(item.id);
   const closeTodo = () => {
     dropTodoParam();
-    const back = returnFocus.current;
-    returnFocus.current = null;
+    const back = takeTodoReturnFocus();
     requestAnimationFrame(() => {
       if (back?.isConnected) back.focus();
       else addRef.current?.focus();
@@ -445,7 +434,7 @@ export function TodoSection({
     const nextId = nextRow?.dataset.todoId;
     setActionError(null);
     if (todoId === item.id) {
-      returnFocus.current = null;
+      forgetTodoReturnFocus();
       dropTodoParam();
     }
     del.mutateAsync(item.id).catch(() => setActionError('刪除失敗，請再試一次'));
@@ -532,7 +521,13 @@ export function TodoSection({
   if (!items && q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   else if (!items) body = <SkeletonRows />;
   else if (items.length === 0)
-    body = <EmptyState icon="listCheck" title={text.empty} description={text.emptyDesc} />;
+    // 精簡的一行說明：上方「我的工作」已經有完整的空畫面與主要按鈕，這裡不再放第二個
+    body = (
+      <p className="mw-hint">
+        {text.empty}
+        {text.emptyDesc ? `。${text.emptyDesc}` : ''}
+      </p>
+    );
   else if (filter === 'done') body = <div ref={listRef}>{doneBlock(true)}</div>;
   else if (filter !== 'all') {
     const list = filterTodos(items, filter);
@@ -610,6 +605,7 @@ export function TodoSection({
       id="pl-todos-title"
       title={text.title}
       count={items ? open.length : null}
+      note={text.note}
       className="pl-card--todos"
     >
       {items && items.length > 0 && (
