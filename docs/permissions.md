@@ -28,6 +28,7 @@
 | `audit.view_task_history` | 任務詳情的「活動歷史」（看不到還原按鈕與全站稽核頁；docs/design/audit-log.md） |  ✓   |    ✓    |  ✓   |
 | `comments.write`        | 任務討論區：留言、回覆、編輯 / 刪除自己的訊息、標記自己發起的討論串已解決（[task-discussion.md](design/task-discussion.md)） |  ✓   |    ✓    |  ✓   |
 | `insights.view`         | 「團隊排程」頁：需要留意的任務與每人每週負載（預設全員可看，root 可收回；[admin-oversight.md](design/admin-oversight.md)） |  ✓   |    ✓    |  ✓   |
+| `automations.manage`    | 建立全域自動化規則（任何任務發生事件、或每天檢查到期 / 逾期時都會檢查），並修改 / 停用 / 刪除**自己建立的**全域規則；單一任務的規則只需 `tasks.edit`。2026-12-02 起預設開放給成員（[automations.md](design/automations.md) §10） |  ✓   |    ✓    |  ✓   |
 | `audit.view`            | 後台「稽核紀錄」頁：查看所有重要改動的前後內容               |      |    ✓    |  ✓   |
 | `audit.revert`          | 從稽核紀錄還原改動（另需該項目原本的管理權限，例如還原權限設定需 `permissions.configure`） |      |    ✓    |  ✓   |
 | `members.manage`        | 成員新增 / 停用 / 啟用 / 重設密碼 / 解鎖 / 編輯；角色限 user ↔ manager |      |    ✓    |  ✓   |
@@ -42,7 +43,7 @@
 | `sync.resolve`          | 多台電腦同步：處理待確認衝突、檢視處理紀錄                   |      |    ✓    |  ✓   |
 | `comments.moderate`     | 任務討論區：刪除他人的訊息、標記任何討論串已解決 / 重新開啟  |      |    ✓    |  ✓   |
 | `tasks.lock`            | 鎖定 / 解鎖任務描述；鎖定後只有具此權限者可修改描述（其他成員改在討論區補充） |      |    ✓    |  ✓   |
-| `automations.manage`    | 全域自動化規則（任何任務發生事件都檢查）的新增 / 修改 / 停用 / 刪除；單一任務的規則只需 `tasks.edit`（[automations.md](design/automations.md)） |      |    ✓    |  ✓   |
+| `automations.manage_all` | 修改 / 停用 / 刪除**任何人建立的**全域自動化規則；「立即檢查」到期 / 逾期規則（`POST /api/automations/scan`） |      |    ✓    |  ✓   |
 | `data.backup_db` 🔒      | 完整資料庫 .db 備份下載（含密碼雜湊與 session）              |      |         |  ✓   |
 | `data.import_replace` 🔒 | 匯入「取代全部」模式                                         |      |         |  ✓   |
 | `roles.assign_root` 🔒   | 指派 / 撤銷 root；管理 root 帳號（編輯、停用、重設密碼、解鎖） |      |         |  ✓   |
@@ -96,6 +97,7 @@ root 在「權限設定」頁勾選 / 取消 manager 與 user 的各項權限，
 | `GET /api/insights`                                            | `insights.view`（只讀）                                   |
 | `/api/admin/integrations*`（寄信設定、頻道、測試、發送紀錄、重送） | `integrations.manage`（預設只有 root；受保護）；API 永遠不回傳 SMTP 密碼與 webhook 網址 |
 | `GET / PATCH /api/notifications/prefs`、`POST /api/notifications/test` | 登入即可，只能讀寫自己的 Email 與通知偏好（測試信每人 10 分鐘 3 次） |
+| `GET /api/inbox`、`GET /api/inbox/summary`、`POST /api/inbox/read` | 登入即可，**只能讀寫自己的**站內通知（沒有讀別人通知的 API，管理員也一樣）；標為已讀不受協作權限的寫入守門。SSE / `GET /api/changes` 的 `notification` 流水只送給收件人本人 |
 | `GET /api/notifications/channels`                              | 登入即可；只有頻道名稱與種類（給自動化規則的「貼到頻道」選單），不含網址 |
 | `PATCH /api/admin/users/:id`、`POST /api/admin/users` 帶 `email` | `members.manage`（管理者可代填成員的通知 Email）；`GET /api/users`（全員可見）**不含** email |
 | `GET /api/tasks/dependency-edges`、`GET /api/tasks?focus=`      | 登入即可（與其他任務讀取相同）                            |
@@ -109,7 +111,9 @@ root 在「權限設定」頁勾選 / 取消 manager 與 user 的各項權限，
 | `POST / DELETE /api/tasks/:id/relations*`、`POST /api/tasks/:id/duplicate` | 沿用 `tasks.edit`（同屬寫入 `/api/tasks*`，由寫入守門 middleware 檢查）；`GET /api/tasks/:id/relations` 登入即可 |
 | `POST /api/tasks/:id/restore`                                  | `tasks.edit`（同上寫入守門）；還原軟刪除的任務（復原用），未刪除時冪等回傳、不存在 404 |
 | `GET /api/automations*`、`GET /api/tasks/:id/automations`        | 全員（登入即可） |
-| `POST / PATCH / DELETE /api/automations*`                       | `tasks.edit`（寫入守門）；規則為全域（`scope = global`）時另需 `automations.manage`（[design/automations.md](design/automations.md)） |
+| `POST / PATCH / DELETE /api/automations*`                       | `tasks.edit`（寫入守門）；規則為全域（`scope = global`）時另需 `automations.manage`，修改 / 刪除**別人建立的**全域規則再需 `automations.manage_all`（否則 403「只能修改或刪除自己建立的全域規則」；[design/automations.md](design/automations.md)） |
+| `GET /api/automations/schedule`                                 | 全員（登入即可）：日期觸發的排程設定與上次檢查 |
+| `POST /api/automations/scan`                                    | `automations.manage_all`（另受 `tasks.edit` 寫入守門）；body 的 `at`（假的現在時間）只在伺服器設 `AUTOMATION_TEST_CLOCK=true`（E2E）時接受，否則 400 |
 | `POST / PATCH / DELETE /api/tasks/:id/dependencies*`             | `tasks.edit`（沿用上一列的寫入守門）；讀取 `GET /api/tasks/:id/dependencies`、`GET /api/tasks/delay-chains` 登入即可（[design/delay-link.md](design/delay-link.md)） |
 | `PATCH /api/tasks/:id` 或 `POST /api/tasks` 帶 `descriptionLocked` | 另需 `tasks.lock`                                     |
 | `PATCH /api/tasks/:id` 修改已鎖定任務的 `description`（內容有變） | 另需 `tasks.lock`；否則 403「描述已由管理者鎖定，請把補充寫在討論區」 |

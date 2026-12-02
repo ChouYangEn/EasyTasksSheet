@@ -398,10 +398,9 @@ def deliver(
     if "inbox" in wanted:
         from . import notify_inbox
 
-        out.inbox = pick("inbox")
-        notify_inbox.add(
+        out.inbox = notify_inbox.add(
             conn,
-            user_ids=out.inbox,
+            user_ids=pick("inbox"),
             event=event,
             task=task,
             actor_id=actor_id,

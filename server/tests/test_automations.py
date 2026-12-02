@@ -473,8 +473,8 @@ def test_permissions_global_vs_task_rules():
     member = login_as(t, member_user)
     own, w = mk(member, "成員的任務"), mk(member, "被監看")
     g = {"scope": "global", "trigger": {"type": "task_created"}, "actions": [{"type": "add_comment", "target": "trigger", "body": "x"}]}
-    # 成員不能建立全域規則，但可以建立單一任務規則
-    assert member.request("POST", "/api/automations", g).status_code == 403
+    # 成員預設可以建立全域規則（只能改自己的；見 test_automation_schedule.py），也可以建立單一任務規則
+    assert member.request("POST", "/api/automations", g).status_code == 200
     tr = task_rule(member, own["id"], w["id"], [{"type": "set_status", "target": "task", "taskId": own["id"], "statusId": DONE}])
     gr = rule(mgr, **g)
     assert member.request("PATCH", f"/api/automations/{gr['id']}", {"enabled": False}).status_code == 403
@@ -485,13 +485,15 @@ def test_permissions_global_vs_task_rules():
     root = login_as(t, create_test_user(t.db, role="root"))
     root.request("PUT", "/api/admin/permissions", {"changes": [{"role": "user", "capability": "tasks.edit", "allowed": False}]})
     assert member.request("PATCH", f"/api/automations/{tr['id']}", {"enabled": True}).status_code == 403
-    # 授予成員 automations.manage 後可以建全域規則（tasks.edit 仍需要）
+    assert member.request("POST", "/api/automations", g).status_code == 403  # 全域規則同樣需要 tasks.edit
+    # 收回 automations.manage 後不能建全域規則（單一任務規則照常）
     root.request(
         "PUT",
         "/api/admin/permissions",
-        {"changes": [{"role": "user", "capability": "tasks.edit", "allowed": True}, {"role": "user", "capability": "automations.manage", "allowed": True}]},
+        {"changes": [{"role": "user", "capability": "tasks.edit", "allowed": True}, {"role": "user", "capability": "automations.manage", "allowed": False}]},
     )
-    assert member.request("POST", "/api/automations", g).status_code == 200
+    assert member.request("POST", "/api/automations", g).status_code == 403
+    assert member.request("PATCH", f"/api/automations/{tr['id']}", {"enabled": True}).status_code == 200
     # 未登入
     assert client(t).get("/api/automations").status_code == 401
 

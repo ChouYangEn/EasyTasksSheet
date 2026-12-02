@@ -27,6 +27,9 @@ MERGE_WINDOW_MS = DAY_MS
 MERGE_EVENTS = frozenset({"commented"})
 #: 每人每天最多產生幾則到期提醒（依到期日由早到晚）
 DUE_MAX_PER_USER = 50
+#: 防洪：同一人一小時內最多收到幾則「自動化規則」的站內通知（全域規則全員都能建，避免被規則洗版）
+RULE_HOURLY_CAP = 50
+HOUR_MS = 3_600_000
 PAGE_MAX = 100
 SYSTEM_NAME = "系統"
 
@@ -47,11 +50,24 @@ def add(
     line: str,
     excerpt: str | None,
     now: int,
-) -> int:
-    """給每位收件人寫一則站內通知（收件人須已經過 filter_recipients）。回傳寫入筆數。"""
+) -> list[int]:
+    """給每位收件人寫一則站內通知（收件人須已經過 filter_recipients）。回傳實際寫入的收件人。
+    自動化規則的通知（event = rule）每人每小時最多 RULE_HOURLY_CAP 則，超過的略過。"""
     ids = list(dict.fromkeys(user_ids))
     if not ids:
-        return 0
+        return []
+    if event == "rule":
+        ids = [
+            uid
+            for uid in ids
+            if conn.execute(
+                "SELECT count(*) FROM inbox_notifications WHERE user_id = ? AND event = 'rule' AND created_at > ?",
+                (uid, now - HOUR_MS),
+            ).fetchone()[0]
+            < RULE_HOURLY_CAP
+        ]
+        if not ids:
+            return []
     clip = notify.clip(excerpt)
     for uid in ids:
         count = 1
@@ -71,7 +87,7 @@ def add(
             (uid, event, task["id"], actor_id, actor_name, task["title"], line, clip, count, now),
         )
     _notify_changed(conn, ids, now, actor_id)
-    return len(ids)
+    return ids
 
 
 # ── 讀取 ─────────────────────────────────────────────────

@@ -386,3 +386,36 @@ def test_due_line():
     assert notify_inbox.due_line("2026-01-05", "2026-01-05") == "今天到期"
     assert notify_inbox.due_line("2026-01-04", "2026-01-05") == "已逾期 1 天（到期日 2026-01-04）"
     assert notify_inbox.due_line("bad", "2026-01-05") == "已逾期（到期日 bad）"
+
+
+def test_rule_notifications_are_capped_per_hour():
+    """全域規則全員都能建：自動化的站內通知每人每小時最多 RULE_HOURLY_CAP 則"""
+    e = Env()
+    bob, _ = e.user("小華")
+    _, aapi = e.user("小明")
+    t1 = mk(aapi, "被規則洗版的任務")
+    cap = notify_inbox.RULE_HOURLY_CAP
+
+    def fire() -> list[int]:
+        with e.t.db.tx() as conn:
+            return notify.deliver(
+                conn,
+                event="rule",
+                task_id=t1["id"],
+                candidates=[bob["id"]],
+                actor_id=None,
+                actor_name="自動化「洗版」",
+                line="洗版",
+                subject="洗版",
+                now=e.clock.now(),
+                exclude_actor=False,
+                channels=["inbox"],
+            ).inbox
+
+    for _ in range(cap):
+        assert fire() == [bob["id"]]
+    assert fire() == []
+    assert len(rows(e, event="rule")) == cap
+    # 一小時後恢復；其他事件不受影響
+    e.clock.advance(61 * 60_000)
+    assert fire() == [bob["id"]]

@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import type { AutomationRule } from '../../../shared/automations.ts';
+import { useCurrentUser } from '../../lib/auth.ts';
+import { formatDateTime, formatRelative } from '../../lib/format.ts';
 import { useCan } from '../../lib/permissions.ts';
-import { Button, EmptyState, ErrorState, Icon, Skeleton } from '../../ui/index.ts';
-import { useAutomationRules, useRecentRuns } from './api.ts';
+import { notifySuccess } from '../../lib/toast.ts';
+import { Button, EmptyState, ErrorState, Icon, Skeleton, Tooltip } from '../../ui/index.ts';
+import { useAutomationRules, useAutomationSchedule, useRecentRuns, useScanNow } from './api.ts';
+import { canEditGlobalRule, isScheduledTrigger } from './model.ts';
 import { RuleEditorDialog } from './RuleEditorDialog.tsx';
 import { RuleRow, RunList } from './RuleRow.tsx';
 import { mergeRefs, useLookups } from './useLookups.ts';
@@ -11,17 +15,22 @@ import './automations.css';
 
 /**
  * 「自動化」頁（/automations；docs/design/automations.md §5.2）：
- * 全域規則（需 automations.manage 才能新增 / 修改）、各任務的規則一覽、最近執行紀錄。讀取全員可。
+ * 全域規則（automations.manage 可新增並管理自己建立的；automations.manage_all 可管理全部）、各任務的規則一覽、
+ * 日期觸發的排程（每天幾點檢查、立即檢查）、最近執行紀錄。讀取全員可。
  */
 export function AutomationsPage() {
   const q = useAutomationRules('all');
   const canManage = useCan('automations.manage');
+  const canManageAll = useCan('automations.manage_all');
   const canEditTasks = useCan('tasks.edit');
+  const me = useCurrentUser();
   const [creating, setCreating] = useState(false);
   const rules = q.data ?? [];
   const lk = useLookups(mergeRefs(rules));
   const global = rules.filter((r) => r.scope === 'global');
   const local = rules.filter((r) => r.scope === 'task');
+  const hasScheduled = rules.some((r) => isScheduledTrigger(r.trigger.type));
+  const canAdd = canManage && canEditTasks;
 
   let body;
   if (q.isPending) body = <ListSkeleton />;
@@ -35,7 +44,7 @@ export function AutomationsPage() {
               全域規則
             </h2>
             <span className="auto-muted">任何任務發生這件事都會檢查</span>
-            {canManage && (
+            {canAdd && (
               <Button
                 variant="primary"
                 size="sm"
@@ -47,14 +56,19 @@ export function AutomationsPage() {
               </Button>
             )}
           </div>
+          {hasScheduled && <ScheduleBar canScan={canManageAll && canEditTasks} />}
           <RuleList
             rules={global}
             lk={lk}
-            canEdit={canManage && canEditTasks}
+            canEdit={(r) =>
+              canEditTasks &&
+              canEditGlobalRule(r, me?.id ?? null, { manage: canManage, manageAll: canManageAll })
+            }
+            showCreator
             empty={
-              canManage
-                ? '還沒有全域規則。例如：「任何任務變成完成時，在討論區留言通知」。'
-                : '還沒有全域規則（由管理者設定）。'
+              canAdd
+                ? '還沒有全域規則。例如：「任何任務變成完成時，在討論區留言通知」「任務到期前 1 天且未完成，就通知負責人」。'
+                : '還沒有全域規則。'
             }
           />
         </section>
@@ -68,7 +82,7 @@ export function AutomationsPage() {
           <RuleList
             rules={local}
             lk={lk}
-            canEdit={canEditTasks}
+            canEdit={() => canEditTasks}
             showOwner
             empty="還沒有任務設定自動化。打開任務詳情，在「自動化」區按「當其他任務完成時，自動完成本任務」就能建立。"
           />
@@ -96,21 +110,66 @@ function RuleList({
   lk,
   canEdit,
   showOwner = false,
+  showCreator = false,
   empty,
 }: {
   rules: AutomationRule[];
   lk: ReturnType<typeof useLookups>;
-  canEdit: boolean;
+  canEdit: (rule: AutomationRule) => boolean;
   showOwner?: boolean;
+  showCreator?: boolean;
   empty: string;
 }) {
   if (rules.length === 0) return <p className="auto-muted auto-empty">{empty}</p>;
   return (
     <ul className="auto-rules adm-card auto-card">
       {rules.map((r) => (
-        <RuleRow key={r.id} rule={r} lk={lk} viewerTaskId={null} canEdit={canEdit} showOwner={showOwner} />
+        <RuleRow
+          key={r.id}
+          rule={r}
+          lk={lk}
+          viewerTaskId={null}
+          canEdit={canEdit(r)}
+          showOwner={showOwner}
+          showCreator={showCreator}
+        />
       ))}
     </ul>
+  );
+}
+
+/** 日期觸發（到期 / 逾期 / 開始日）的排程：每天幾點檢查、上次檢查；管理者可「立即檢查」 */
+function ScheduleBar({ canScan }: { canScan: boolean }) {
+  const s = useAutomationSchedule().data;
+  const scan = useScanNow();
+  return (
+    <div className="auto-schedule-bar" data-testid="auto-schedule-bar">
+      <Icon name="clock" size={14} />
+      <span>
+        到期、逾期、開始日的規則{s ? `每天 ${s.time} ` : '每天固定時間'}檢查一次
+        {s && !s.enabled && '（伺服器未啟用排程）'}
+      </span>
+      {s?.lastScanAt != null && (
+        <Tooltip content={formatDateTime(s.lastScanAt)}>
+          <span tabIndex={0}>上次檢查 {formatRelative(s.lastScanAt)}</span>
+        </Tooltip>
+      )}
+      {canScan && (
+        <Button
+          variant="secondary"
+          size="sm"
+          loading={scan.isPending}
+          onClick={() =>
+            scan.mutate(undefined, {
+              onSuccess: (r) =>
+                notifySuccess(r.fired ? `已檢查，觸發了 ${r.fired} 次` : '已檢查，沒有需要觸發的任務'),
+            })
+          }
+        >
+          立即檢查
+        </Button>
+      )}
+    </div>
   );
 }
 

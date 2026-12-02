@@ -9,7 +9,8 @@
 **本輪完成**
 
 - 兩種範圍：**全域規則**（任何任務發生這件事都檢查）與**單一任務規則**（綁在某個任務上，監看某一個任務）。
-- 觸發：任務**狀態改變**（從 X 變 Y，X、Y 可為「任何」；Y 也可選「完成」＝任何完成類狀態）、**被指派**（給某人或任何人）、**建立任務**（只有全域規則）。
+- 觸發：任務**狀態改變**（從 X 變 Y，X、Y 可為「任何」；Y 也可選「完成」＝任何完成類狀態）、**被指派**（給某人或任何人）、**建立任務**（只有全域規則）、
+  **日期觸發**：到期前 N 天、已逾期、開始日到了（每天固定時間由背景排程檢查，§13；2026-12-02 加入）。
 - 條件（只有全域規則；全部都要符合，未設定不限制）：專案、負責人（含「未指派」）、優先度、單選 / 多選自訂欄位（標籤）含某些選項。
 - 動作：**改狀態**、**改負責人**、**在討論區留言**（系統訊息，可用 `{task}` `{status}` `{actor}` 範本與 `@帳號` 提及）。
   動作可作用在「觸發的那個任務」、「本任務」或「指定的其他任務」；一條規則最多 10 個動作，依序執行。
@@ -19,9 +20,8 @@
 
 **後續（未做）**
 
-- **到期日到達 / 逾期**觸發：需要背景排程（每隔幾分鐘掃描、以「規則 × 任務 × 日期」去重），並要處理時區與伺服器重啟補跑。
-  成本不低，且目前唯一的排程是每日修剪，這輪先不做；擴充方式見 §13。
-- ~~寄 Email / 發 webhook 通知動作~~：已依 §12 加上「通知成員（Email）」`notify_users` 與「貼到頻道」`post_to_channel`（[notifications.md](notifications.md)）。
+- ~~**到期日到達 / 逾期**觸發~~：已做（§13）。
+- ~~寄 Email / 發 webhook 通知動作~~：已依 §12 加上「通知成員」`notify_users`（2026-12-02 起支援站內通知，見 notifications.md §15） 與「貼到頻道」`post_to_channel`（[notifications.md](notifications.md)）。
   通知也訂閱了本引擎的事件匯流（`add_task_listener` / `add_comment_listener`），不另做第二套掛點。
 - 規則複製、規則範本、「立即試跑」。
 
@@ -29,7 +29,7 @@
 
 | 名詞 | 說明 |
 | --- | --- |
-| 觸發（trigger） | 什麼事發生時：`status_changed`、`assignee_changed`、`task_created` |
+| 觸發（trigger） | 什麼事發生時：`status_changed`、`assignee_changed`、`task_created`；日期觸發 `due_soon`、`overdue`、`start_reached`（§13） |
 | 條件（conditions） | 觸發的任務要符合的篩選（只有全域規則在介面上提供） |
 | 動作（actions） | 要做的事；`type` 決定其餘欄位（註冊表） |
 | 範圍（scope） | `global`：任何任務；`task`：綁在 `task_id`（所屬任務）上，監看 `trigger.taskId` |
@@ -90,6 +90,8 @@
 ```
 
 `assignee_changed` 的設定是 `{ "assigneeId": 3 | null }`（null = 任何人；改成「未指派」不算被指派）。
+日期觸發：`{ "type": "due_soon", "days": 1 }`（0–60，0 = 到期當天）、`{ "type": "overdue" }`、`{ "type": "start_reached" }`；
+單一任務規則同樣帶 `taskId`（監看的任務）。
 驗證由後端 `normalize_trigger / normalize_conditions / normalize_actions` 負責，失敗回 400 `VALIDATION_ERROR`，
 `details[0].path` 指出欄位（例如 `["actions", 0, "statusId"]`）。
 
@@ -107,13 +109,16 @@
 
 ### 5.2 自動化頁 `/automations`（側欄「自動化」，全員可看）
 
-- 全域規則：有 `automations.manage` 才有「新增全域規則」與編輯 / 停用 / 刪除。
+- 全域規則：有 `automations.manage`（預設全員）就有「新增全域規則」；每條規則顯示「建立者」，自己建立的可編輯 / 停用 / 刪除，
+  別人建立的要有 `automations.manage_all`（預設管理者以上）才有這些按鈕。
+- 有日期觸發的規則時，全域規則標題下顯示排程說明列：「到期、逾期、開始日的規則每天 08:00 檢查一次 · 上次檢查 …」，
+  有 `automations.manage_all` 的人另有「立即檢查」。
 - 單一任務的規則：所有任務的規則，「屬於『某任務』」可點開該任務。
 - 最近執行紀錄（全部規則最近 50 筆）：結果、規則名稱、時間、事件（點開任務）、結果或失敗原因、是否由其他規則連鎖觸發。
 
 ### 5.3 編輯對話框
 
-由上而下：名稱 →「當…」（哪個任務 / 發生什麼事 / 從 / 變成）→「而且（可不填）」（全域規則才有）→「就…」（動作清單，
+由上而下：名稱 →「當…」（哪個任務 / 發生什麼事 / 從 / 變成；日期觸發另有「到期前幾天」與排程說明）→「而且（可不填）」（全域規則才有）→「就…」（動作清單，
 每個動作：類型、對哪個任務、該類型的欄位；可再加動作）→「啟用這條規則」→ **預覽**（整句話，即時更新）。
 只用既有 UI 元件（`Dialog`、`Field`、`Select`、`MultiSelect`、`Input`、`Textarea`、`Checkbox`、`Button`）與 design token。
 
@@ -177,7 +182,13 @@
 | --- | --- |
 | 讀取規則、執行紀錄、自動化頁 | 登入即可 |
 | 建立 / 修改 / 停用 / 刪除**單一任務規則** | `tasks.edit`（`/api/automations*` 的寫入守門；與能改任務的人一致） |
-| 建立 / 修改 / 停用 / 刪除**全域規則** | 另需新的 `automations.manage`（預設 manager 以上；root 可在權限設定調整） |
+| 建立**全域規則**，修改 / 停用 / 刪除**自己建立的**全域規則 | 另需 `automations.manage`（2026-12-02 起預設**全員**；root 可在權限設定調整） |
+| 修改 / 停用 / 刪除**別人建立的**全域規則 | 再需 `automations.manage_all`（預設 manager 以上） |
+| 「立即檢查」日期觸發（`POST /api/automations/scan`） | `automations.manage_all` |
+
+全域規則開放給成員時採「先簡單就好」：沒有審核流程，只保護「不能改別人的」，列表顯示建立者；稽核記下誰建了什麼。
+已知風險：成員可以建立「通知成員」寄給某角色全體的全域規則（受通知的每人每小時 20 封 / 全站每天上限保護）；
+若成為問題，root 可在權限設定收回成員的 `automations.manage`。
 
 規則執行時不再檢查權限（系統代為執行）：建立規則的人本來就能做這些修改；單一任務規則改到別人的任務，
 與「全員可互改任務」的既有政策一致。
@@ -214,11 +225,65 @@
 測試可參考 `server/tests/test_automations.py::test_custom_action_handler_and_after_commit`（自訂 handler + commit 後執行）。
 新的動作類型不需要 migration（`actions` 是 JSON）。伺服器不認得的動作類型在前端顯示為「執行「type」」，執行時記失敗。
 
-## 13. 擴充觸發（例如到期日）
+## 13. 日期觸發（到期前 N 天、已逾期、開始日到了）
+
+2026-12-02 加入；程式在 `server/app/automation_schedule.py`，背景迴圈在 `server/app/background.py`。
+
+| 觸發 | 什麼時候算符合（「今天」以站台時區 `TZ` 計，預設 Asia/Taipei） | 句子 |
+| --- | --- | --- |
+| `due_soon`（`days` = N，0–60） | 距到期日剩 0…N 天（含到期當天）且未完成 | 當任務到期前 1 天且未完成；N = 0 時「到期當天」 |
+| `overdue` | 到期日早於今天且未完成 | 當任務已逾期且未完成 |
+| `start_reached` | 開始日是今天或更早且未完成 | 當任務的開始日到了且未完成 |
+
+- **未完成**：狀態類別不是完成類。已完成、已軟刪除的任務不觸發；沒有日期或日期格式不對的不觸發。
+- 動作沿用全部既有動作（改狀態、改負責人、留言、通知成員、貼到頻道），可作用在觸發的任務或指定任務；單一任務規則也能用
+  （監看某個任務，例如「當本任務到期前 1 天且未完成，就通知負責人」）。條件（專案 / 負責人 / 優先度 / 標籤）照常適用於全域規則。
+- 訊息範本多一個 `{due}`（到期日）；觸發者 `{actor}` 是「自動化」。執行紀錄的事件寫「『X』已逾期（到期日 2026-12-01）」等。
+- 動作造成的修改照常產生事件、可連鎖觸發其他規則（例如逾期 → 改成「審查中」→ 觸發「變成審查中就留言」）。
+  日期事件本身**不**送給事件匯流的訂閱者（通知的「每日摘要」已另外寄到期 / 逾期清單）。
+
+### 13.1 排程（每天固定時間＋補跑）
+
+- 背景迴圈每分鐘呼叫 `Scheduler.tick()`；每天 `AUTOMATION_SCAN_TIME`（預設 `08:00`，站台時區）掃描一次。
+- **補跑**：`automation_schedule_state.lastScanDay`（最後一次排定掃描的日期）早於「應掃描日」就立刻掃描；
+  應掃描日 = 現在已過今天的掃描時間 ? 今天 : 昨天。服務啟動後第一輪就會檢查，停機期間錯過的會立刻補上。
+  條件本身是日期區間（剩 0…N 天、已過期），停機那幾天該觸發的任務在補跑時仍找得到（`due_soon` 只要還沒過到期日）。
+- 「立即檢查」（管理者，`POST /api/automations/scan`）與 CLI `python -m server.cli automation-scan [--at …]` 會立刻掃描一次，
+  **不改** `lastScanDay`（不影響每天的排程）。
+- `AUTOMATION_SCHEDULE_ENABLED=false` 時不自動掃描（畫面標示「伺服器未啟用排程」），仍可手動檢查。
+
+### 13.2 去重
+
+`automation_schedule_fired`（migration `0023_automation_schedule.sql`）：每條規則 × 每個任務一列，`fired_for` = 觸發時依據的日期。
+
+- 任務目前的日期等於 `fired_for` → 不再觸發（同一個到期日只觸發一次，每天掃描也不重複）。
+- 到期日（或開始日）被改了 → 下一次掃描符合時再觸發一次，並更新 `fired_for`。
+- 條件不符（例如還沒指派）時**不**記去重，之後符合時照常觸發；已完成的任務也不記，重新打開後仍會觸發。
+- 動作失敗也算觸發過（執行紀錄記失敗原因），不會每天重試。
+- 規則或任務刪除時去重列由外鍵一併刪除；修改規則（例如把 1 天改成 3 天）不清除去重。
+- 新建立的 `overdue` / `start_reached` 規則會在下一次掃描時對**目前已符合**的任務各觸發一次（例如所有已逾期的任務）。
+
+### 13.3 執行緒與資料庫鎖（單一 uvicorn worker）
+
+- 全站只有一個背景迴圈（`background.run_jobs`，FastAPI lifespan 啟動），通知發送與日期觸發是其中兩個工作、依序執行；
+  不另開迴圈或執行緒（通知原本的 `run_forever` 已併入）。
+- 掃描整段以 `_scan_lock` 序列化（背景排程與手動檢查不會同時跑）；先在資料庫鎖內讀出候選（規則 × 任務），
+  再每 25 筆一個 transaction 觸發，批次之間放開資料庫鎖，不會長時間卡住其他請求。
+- 每一筆在 transaction 內重新確認（規則仍啟用、任務仍未完成、日期仍符合、尚未觸發），讀出候選後的變動不會造成誤觸發或重複。
+  CLI 是另一個行程：`BEGIN IMMEDIATE` 加上同樣的重新確認避免重複。
+- 去重列在規則的 SAVEPOINT 之外寫入：規則失敗（`ActionFailed`）或引擎出錯被撤回時，去重仍保留。
+
+### 13.4 測試用的時間注入
+
+- pytest：`automation_schedule.scan(db, now, tz)`、`Scheduler(db, now, settings).tick()` 都吃注入的時間（`FakeClock`），不 sleep。
+- E2E：伺服器設 `AUTOMATION_TEST_CLOCK=true` 時，`POST /api/automations/scan` 接受 `{ "at": "2026-12-03T09:00" }`（站台時區）。
+  正式環境預設 `false`，帶 `at` 回 400「只有測試環境可以指定時間」；端點本身仍需 `automations.manage_all`。
+
+### 13.5 新增其他觸發
 
 在 `TRIGGER_TYPES` 加類型、`normalize_trigger()` 驗證設定、`trigger_matches()` 比對；事件來源若不是任務 API
-（例如排程），自行組 `TaskEvent` 後用 `_Chain(conn, now)` 跑（同樣有循環保護與執行紀錄）。前端在 `TRIGGER_LABELS`、
-`describeTrigger()` 與對話框的 `TriggerFields` 加對應欄位。到期日觸發需另外記「規則 × 任務 × 到期日」是否已觸發過，避免每次掃描重複執行。
+（例如排程），自行組 `TaskEvent` 後呼叫 `run_events(conn, events, now)`（同樣有循環保護與執行紀錄；
+`TaskEvent.only_rule` 可限定只交給某一條規則）。前端在 `TRIGGER_LABELS`、`describeTrigger()` 與對話框的 `TriggerFields` 加對應欄位。
 
 ## 14. 匯出 / 匯入、sync-push
 
@@ -238,6 +303,8 @@
 | `GET /api/automations/:id/runs?limit=` | 該規則的執行紀錄（新到舊，最多 200） |
 | `GET /api/automations/runs?limit=` | 全部規則最近的執行紀錄（含 `ruleName`） |
 | `GET /api/tasks/:id/automations` | `{ rules: 本任務的規則, related: 其他任務中監看或會改到本任務的規則 }` |
+| `GET /api/automations/schedule` | 日期觸發的排程：`enabled`、`time`（HH:MM）、`timeZone`、`lastScanAt`、`lastScan`（`{day, fired, success, failed, skipped}`）、`testClock` |
+| `POST /api/automations/scan` | 立即檢查一次（`automations.manage_all`）；body `{}`，或測試環境的 `{ "at": "YYYY-MM-DDTHH:MM" }`；回 `{day, fired, success, failed, skipped}` |
 
 ## 16. 測試
 
@@ -245,6 +312,13 @@
   三種動作、連鎖、互相觸發的循環、深度上限、失敗撤回、停用、所屬任務軟刪除與還原、狀態被刪、紀錄上限、引擎錯誤不影響操作、
   自訂動作 + commit 後執行、驗證錯誤、任務的規則清單、修改 / 刪除與稽核、權限、匯出與取代匯入。
 - 前端 `src/web/features/automations/model.test.ts`：句子、狀態選項編碼、草稿 ↔ API、檢查、快速規則、自動化標記。
+- 後端 `server/tests/test_automation_schedule.py`：日期判斷、到期前 N 天（含 0 天）、逾期、同一個到期日只觸發一次、
+  改到期日後再觸發、已完成 / 已刪除不觸發、開始日、單一任務規則、條件不符不記去重、停用規則、連鎖與失敗不重試、驗證、
+  每日排程與停機補跑、掃描時間前重啟補前一天、時區邊界（台北 00:01 vs UTC）、背景迴圈（啟動 / 叫醒）、立即檢查 API 與測試時鐘、CLI、
+  成員只能管理自己建立的全域規則。
+- 前端 `model.test.ts` 另測日期觸發的句子、送出欄位與檢查、`canEditGlobalRule`。
+- E2E `tests/e2e/automation-due.spec.ts`：對話框建立「逾期就留系統訊息」全域規則（限測試專案）→ 測試時鐘把現在設成明天觸發掃描 →
+  任務討論區出現系統訊息、再掃不重複；成員建立並編輯自己的全域規則、別人的規則沒有編輯按鈕且 API 403。
 - E2E `tests/e2e/automations.spec.ts`：在 A 的詳情一鍵建立「B 完成時完成本任務」→ 成員在清單把 B 改成完成 →
   兩個瀏覽器都即時看到 A 完成（含觸發者自己）、抽屜標示自動化、活動歷史、執行紀錄、自動化頁；
-  再以對話框建立全域留言規則並確認討論區的系統訊息；成員看不到「新增全域規則」。
+  再以對話框建立全域留言規則並確認討論區的系統訊息；成員看得到「新增全域規則」。

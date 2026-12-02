@@ -6,9 +6,11 @@ import type {
   AutomationScope,
   AutomationTrigger,
   RunStatus,
+  ScheduledTriggerType,
   StatusCategory,
   TriggerType,
 } from '../../../shared/automations.ts';
+import { DUE_SOON_MAX_DAYS, SCHEDULED_TRIGGER_TYPES } from '../../../shared/automations.ts';
 import { TASK_PRIORITY_LABELS, type TaskPriority } from '../../../shared/tasks.ts';
 import { actionDef, type Lookups } from './actions.ts';
 
@@ -20,7 +22,18 @@ export const TRIGGER_LABELS: Record<TriggerType, string> = {
   status_changed: '狀態改變時',
   assignee_changed: '被指派時',
   task_created: '建立任務時',
+  due_soon: '到期日前幾天（未完成）',
+  overdue: '已逾期（過了到期日仍未完成）',
+  start_reached: '開始日到了（未完成）',
 };
+
+/** 日期觸發（到期 / 逾期 / 開始日）：每天固定時間檢查一次，不是即時觸發 */
+export function isScheduledTrigger(type: TriggerType | string): type is ScheduledTriggerType {
+  return (SCHEDULED_TRIGGER_TYPES as readonly string[]).includes(type);
+}
+
+/** 預設的「到期前幾天」 */
+export const DEFAULT_DUE_SOON_DAYS = 1;
 
 export const CATEGORY_LABELS: Record<StatusCategory, string> = {
   todo: '任何待處理類狀態',
@@ -78,7 +91,9 @@ export function taskNoun(id: number | null | undefined, lk: Lookups, ownerTaskId
 }
 
 function subject(trigger: AutomationTrigger, scope: AutomationScope, lk: Lookups, owner: number | null) {
-  return scope === 'task' ? taskNoun(trigger.taskId, lk, owner) : '任何任務';
+  if (scope === 'task') return taskNoun(trigger.taskId, lk, owner);
+  // 日期觸發讀成「當任務到期前 1 天且未完成」
+  return isScheduledTrigger(trigger.type) ? '任務' : '任何任務';
 }
 
 export function describeTrigger(
@@ -106,6 +121,14 @@ export function describeTrigger(
         : `當${who}被指派給某人`;
     case 'task_created':
       return '當有新任務建立';
+    case 'due_soon': {
+      const n = trigger.days ?? DEFAULT_DUE_SOON_DAYS;
+      return n === 0 ? `當${who}到期當天且未完成` : `當${who}到期前 ${n} 天且未完成`;
+    }
+    case 'overdue':
+      return `當${who}已逾期且未完成`;
+    case 'start_reached':
+      return `當${who}的開始日到了且未完成`;
     default:
       return `當發生「${String((trigger as { type: string }).type)}」`;
   }
@@ -248,6 +271,8 @@ export function cleanTrigger(t: AutomationTrigger, scope: AutomationScope): Auto
     out.toStatusId = out.toCategory ? null : (t.toStatusId ?? null);
   } else if (t.type === 'assignee_changed') {
     out.assigneeId = t.assigneeId ?? null;
+  } else if (t.type === 'due_soon') {
+    out.days = t.days ?? DEFAULT_DUE_SOON_DAYS;
   }
   return out;
 }
@@ -291,6 +316,11 @@ export function validateDraft(d: RuleDraft): string | null {
   if (d.scope === 'task') {
     if (d.trigger.type === 'task_created') return '單一任務規則不能用「建立任務」觸發';
     if (d.trigger.taskId == null) return '請選擇要監看的任務';
+  }
+  if (d.trigger.type === 'due_soon') {
+    const n = d.trigger.days;
+    if (n == null || !Number.isInteger(n) || n < 0 || n > DUE_SOON_MAX_DAYS)
+      return `到期前天數須為 0–${DUE_SOON_MAX_DAYS} 的整數（0 = 到期當天）`;
   }
   if (d.actions.length === 0) return '請至少加入一個動作';
   if (d.actions.length > 10) return '每條規則最多 10 個動作';
@@ -336,6 +366,19 @@ export function firstDoneStatusId(
     .filter((s) => s.category === 'done')
     .sort((a, b) => a.sortOrder - b.sortOrder);
   return done[0]?.id ?? null;
+}
+
+/**
+ * 全域規則能否修改 / 停用 / 刪除：有 automations.manage_all 可管理全部；
+ * 只有 automations.manage 時只能管理自己建立的（docs/permissions.md）。單一任務規則只看 tasks.edit（不經這裡）。
+ */
+export function canEditGlobalRule(
+  rule: Pick<AutomationRule, 'createdBy'>,
+  meId: number | null,
+  caps: { manage: boolean; manageAll: boolean },
+): boolean {
+  if (!caps.manage) return false;
+  return caps.manageAll || (meId != null && rule.createdBy === meId);
 }
 
 /** 規則提到的任務中有已刪除的（畫面提示規則可能不會動作） */

@@ -34,7 +34,7 @@ from .features import automations
 from .features import insights
 from .features import notifications
 from .features import inbox
-from . import notify_dispatch
+from . import automation_schedule, background as background_jobs, notify_dispatch
 from .notify_send import Senders, origin_hosts
 
 #: 不需登入的路由。/api/eng/worktrees/report 由端點自行以 WORKTREE_REPORT_TOKEN 驗證（仍受 CSRF 檢查約束）
@@ -66,16 +66,25 @@ def create_app(
     """建立 app。now：可注入時鐘（unix ms）；settings：AuthSettings 欄位覆寫（測試用）；
     static_dir：正式模式提供前端靜態檔與 SPA fallback 的目錄（None = 不提供）；
     base_path：子路徑前綴（BASE_PATH，例如 /easytasks；空 = 根目錄）；
-    background：啟動常駐的通知發送迴圈（正式進入點 main.py 為 True；測試建立的 app 不啟動，改直接呼叫 Dispatcher.tick()）。"""
+    background：啟動常駐的背景迴圈（background.py：通知發送、自動化的日期觸發排程）。正式進入點 main.py 為 True；
+    測試建立的 app 不啟動，改直接呼叫 Dispatcher.tick() / Scheduler.tick()。"""
 
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
         task = None
+        jobs: list[background_jobs.Job] = []
         if background and config.NOTIFY_ENABLED:
             dispatcher = notify_dispatch.Dispatcher(
                 app.state.db, lambda: app.state.now(), lambda: app.state.notify_senders, app.state.notify_dispatch_settings
             )
-            task = asyncio.create_task(notify_dispatch.run_forever(dispatcher))
+            jobs.append(notify_dispatch.background_job(dispatcher))
+        if background and config.AUTOMATION_SCHEDULE_ENABLED:
+            scheduler = automation_schedule.Scheduler(
+                app.state.db, lambda: app.state.now(), app.state.automation_schedule_settings
+            )
+            jobs.append(automation_schedule.background_job(scheduler))
+        if jobs:
+            task = asyncio.create_task(background_jobs.run_jobs(jobs))
         try:
             yield
         finally:
@@ -93,6 +102,10 @@ def create_app(
         self_hosts=origin_hosts(config.APP_ORIGIN, config.PUBLIC_BASE_URL),
     )
     app.state.notify_dispatch_settings = notify_dispatch.DispatchSettings()
+    # 自動化的日期觸發（docs/design/automations.md §13）：排程設定；test_clock 僅限 E2E（允許「立即檢查」指定假時間）
+    app.state.automation_schedule_settings = automation_schedule.ScheduleSettings()
+    app.state.automation_schedule_enabled = background and config.AUTOMATION_SCHEDULE_ENABLED
+    app.state.automation_test_clock = config.AUTOMATION_TEST_CLOCK
     app.state.settings = auth_settings_from(config).with_overrides(**(settings or {}))
     install_error_handlers(app)
 

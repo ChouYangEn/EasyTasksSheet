@@ -134,7 +134,7 @@
 ## 6. 佇列、重試、單一 worker
 
 - **先寫 outbox，再送**：通知列與任務變更同一個 transaction；API 不連網（資料庫是單一連線＋RLock，鎖內做網路 I/O 會卡住全站）。
-- **背景迴圈**（`notify_dispatch.py`）：`create_app(background=True)`（只有 `server/app/main.py` 這麼做；測試建立的 app 不啟動）以 FastAPI lifespan 建立 asyncio task；每 5 秒一輪（有新通知時提早叫醒），在執行緒池跑 `Dispatcher.tick()`：
+- **背景迴圈**（`notify_dispatch.py` 提供工作，迴圈本身在 `background.py`，與自動化的日期觸發排程共用同一個迴圈）：`create_app(background=True)`（只有 `server/app/main.py` 這麼做；測試建立的 app 不啟動）以 FastAPI lifespan 建立 asyncio task；每 5 秒一輪（有新通知時提早叫醒），在執行緒池跑 `Dispatcher.tick()`：
   1. transaction 內取出到期的組（每輪最多 20 組）、套用防洪、組信 / payload、標 `sending`；
   2. **放開資料庫鎖**後送出；
   3. 再開 transaction 記結果。每分鐘檢查一次每日摘要；每天修剪一次 30 天前的 sent / failed / skipped。
@@ -172,8 +172,8 @@
 | `notify_channels` | `kind`（email 全站一列，有唯一索引；discord / slack / teams / google_chat / webhook）、`name`、`config`（非機密 JSON；通用 webhook 的簽章密鑰也加密放這裡）、`secret_enc`、`secret_hint`、`enabled`、`fail_count`、`paused_until`、`last_ok_at`、`last_error(_at)`、`last_sent_at` |
 | `notify_outbox` | `event`、`task_id`、`actor_id/name`、`user_id`（email）或 `channel_id`（頻道）、`payload`（title、line、subject、excerpt）、`group_key`、`not_before`、`status`（pending / sending / sent / failed / skipped / digest）、`attempts`、`next_attempt_at`、`last_error`、`sent_at`、`batch_id`（同一封信 / 訊息的列共用，計算封數用） |
 | `notify_settings` | 全站鍵值設定（`includeCommentBody`） |
-| `inbox_notifications`（0023） | 站內通知：`user_id`、`event`、`task_id`、`actor_id/name`、`title`（寫入時的任務標題快照）、`line`、`excerpt`、`count`（合併則數）、`created_at`、`read_at`（§15） |
-| `notification_prefs.inbox_events`、`inbox_due_on`（0023） | 站內的逐項開關（只存與預設不同的鍵）、當天是否已產生到期提醒 |
+| `inbox_notifications`（0024） | 站內通知：`user_id`、`event`、`task_id`、`actor_id/name`、`title`（寫入時的任務標題快照）、`line`、`excerpt`、`count`（合併則數）、`created_at`、`read_at`（§15） |
+| `notification_prefs.inbox_events`、`inbox_due_on`（0024） | 站內的逐項開關（只存與預設不同的鍵）、當天是否已產生到期提醒 |
 
 ## 9. API
 
@@ -225,7 +225,7 @@
 | `server/app/notify_render.py` | 組 email（純文字＋HTML、每日摘要）與各平台 payload |
 | `server/app/notify_send.py` | `send_email`（smtplib）、`Senders.post_json`（SSRF 檢查、釘 IP、不轉址）、簽章 |
 | `server/app/notify_secrets.py` | AES-GCM 加解密與金鑰 |
-| `server/app/notify_dispatch.py` | `Dispatcher`（tick、摘要、重試、暫停、修剪）、`run_forever` |
+| `server/app/notify_dispatch.py` | `Dispatcher`（tick、摘要、重試、暫停、修剪）、`background_job`（交給 `background.py` 的共用迴圈） |
 | `server/app/features/notifications.py` | `/api/notifications`、`/api/admin/integrations` |
 | `src/shared/notifications.ts` | 型別與名稱表 |
 | `src/web/features/inbox/` | `InboxBell.tsx`（頂欄鈴鐺與面板）、`api.ts`、`desktop.ts`（桌面通知）、`model.ts`（+ test）、`inbox.css` |
@@ -272,7 +272,7 @@
 - **自動化「通知成員」**：多一個 `channels`（`["inbox"]`、`["email"]` 或兩者），新規則預設 `["inbox"]`；沒設定寄信時編輯器的 Email 不能勾，
   已勾 Email 但寄信未設定時執行紀錄寫「Email：尚未設定寄信，未寄出」。第一期建立、沒有 `channels` 欄位的舊規則視為兩者都要（原本就是要通知這些人）。
   規則通知不受逐項開關影響（站內一律送；Email 的「關閉」仍有效）。Email 的防洪（每人每小時 20 封、全站每天上限）照舊適用；
-  站內通知不連外、不耗任何額度，規則本身的執行次數限制（[automations.md](automations.md)）就是它的上限。
+  站內另有防洪：同一人一小時內最多收到 50 則自動化規則的站內通知（`notify_inbox.RULE_HOURLY_CAP`，超過的略過、執行紀錄註明），因為全域規則全員都能建（[automations.md](automations.md) §10）。內建事件不受這個上限影響。
 - **到期提醒**（`due`）：每天在個人的「每日提醒時間」（`digest_hour`，預設 9 點，與 Email 每日摘要同一個設定），為每個「由自己負責、今天到期或已逾期、未完成」的任務各產生一則
   （「今天到期」/「已逾期 3 天（到期日 2026-11-29）」），同一任務尚未讀的舊提醒被新的取代（不會每天疊一則），每人每天最多 50 則。
   由背景工作每分鐘檢查（`Dispatcher.inbox_due`），**不需要寄信設定**；`inbox_due_on` 記錄當天已產生過。

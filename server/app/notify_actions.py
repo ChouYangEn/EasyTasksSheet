@@ -146,7 +146,11 @@ class NotifyUsersAction(ActionHandler):
         )
         parts: list[str] = []
         if "inbox" in channels:
-            parts.append(f"站內通知 {self._names(ctx.conn, sent.inbox)}" if sent.inbox else "站內通知：沒有符合的對象")
+            parts.append(
+                f"站內通知 {self._names(ctx.conn, sent.inbox)}"
+                if sent.inbox
+                else "站內通知：沒有符合的對象（或對方這一小時已收到太多自動化通知）"
+            )
         if "email" in channels:
             if not email_ok:
                 parts.append("Email：尚未設定寄信，未寄出")

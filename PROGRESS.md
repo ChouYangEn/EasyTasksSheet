@@ -212,3 +212,38 @@ fable 三方審查與修正：
 驗收數字（實測）：`npm run check` 全過（lint、typecheck、vitest 533 / 46 檔、pytest 873、build）；`E2E_PORT=4015 npx playwright test` 110/110（retries 0、無 skip；設 `SHOTS_DIR` 可輸出通知與串聯頁、個人設定通知卡片的 1440 / 768 截圖）。
 
 已知限制 / 待決策：152 本機的對外 SMTP / HTTPS 尚未實測（上線前跑 `Test-NetConnection smtp.gmail.com -Port 587`，DEPLOY-152.md 有步驟）；各家聊天工具只以通用 JSON 與本機接收端驗證，真實 Discord / Slack / Teams / Google Chat 未實測；Telegram、ntfy、關注者、退訂連結屬第二期。
+
+## 自動化：到期 / 逾期觸發＋全域規則開放給成員（2026-12-02，分支 `claude/automation-due`）
+
+使用者決定：(1) 「到期日 / 逾期」觸發現在就做；(2) 全域規則開放給一般成員，「先簡單就好」。規格見 [docs/design/automations.md](docs/design/automations.md) §13、§10。
+
+做了什麼：
+1. **三種日期觸發**：「到期日前 N 天（未完成）」（N = 0–60，0 = 到期當天）、「已逾期（過了到期日仍未完成）」、「開始日到了（未完成）」；全域與單一任務規則都能用，條件與五種動作照舊。句子讀成「當任務到期前 1 天且未完成，就寄 Email 通知負責人」。留言範本多一個 `{due}`。
+2. **每日排程＋補跑**：每天 `AUTOMATION_SCAN_TIME`（預設 08:00，站台時區 Asia/Taipei）檢查一次；服務停機錯過時，啟動後第一輪立刻補跑（以「最後一次排定掃描的日期」判斷）。管理者可在自動化頁按「立即檢查」，server 上也可 `python -m server.cli automation-scan [--at …]`。
+3. **去重**：同一條規則 × 同一個任務 × 同一個日期只觸發一次（`automation_schedule_fired`）；到期日改了就能再觸發；已完成 / 已刪除的任務不觸發；條件不符不記去重；動作失敗也算觸發過（不每天重試）。
+4. **共用背景迴圈**：新增 `server/app/background.py`，通知發送與日期觸發是同一個 lifespan 迴圈的兩個工作（通知原本的 `run_forever` 併入，不各做一套）。掃描以鎖序列化、分批 transaction、每筆在 transaction 內重新確認，不長時間占住資料庫鎖。
+5. **全域規則開放給成員**：`automations.manage` 預設改為全員（能建立全域規則、改 / 停用 / 刪除自己建立的）；新 capability `automations.manage_all`（預設管理者以上）管理別人建立的規則與「立即檢查」。自動化頁每條全域規則顯示建立者，別人的規則沒有編輯 / 停用按鈕，API 回 403「只能修改或刪除自己建立的全域規則」。root 仍可在權限設定調整。沒有審核流程。
+6. migration `0023_automation_schedule`（`automation_schedule_fired`、`automation_schedule_state`）；新環境變數 `AUTOMATION_SCHEDULE_ENABLED`、`AUTOMATION_SCAN_TIME`、`AUTOMATION_TEST_CLOCK`（僅 E2E，允許「立即檢查」指定假的現在時間；正式環境帶 `at` 回 400）。沒有新增套件。
+
+測試：pytest 新增 `test_automation_schedule.py`（全部以注入的時間驅動，不 sleep）；vitest 補日期觸發句子 / 檢查與編輯權限；E2E 新增 `automation-due.spec.ts`（對話框建立「逾期就留系統訊息」規則 → 測試時鐘觸發掃描 → 討論區出現系統訊息、再掃不重複；成員建立並編輯自己的全域規則、不能改別人的），`automations.spec.ts` 改成「成員看得到新增全域規則」。
+
+驗收數字（實測）：`npm run check` 全過（lint、typecheck、vitest 536 / 46 檔、pytest 895（新增 `test_automation_schedule.py` 17 個）、build）；`E2E_PORT=4012 npx playwright test` 112/112（retries 0、無 skip；新增 `automation-due.spec.ts` 2 個，設 `SHOTS_DIR` 可輸出編輯對話框、自動化頁的 1440 / 768 截圖）。
+
+已知限制 / 待決策：日期觸發一天只檢查一次（不是即時；改了到期日要等下一次檢查或按「立即檢查」）；新建「已逾期」「開始日到了」規則時，目前已符合的任務會在下一次檢查各觸發一次；成員建立的全域規則沒有審核（可用「通知成員」寄給某角色全體，受既有每人每小時 / 全站每日上限保護），若成為問題 root 可在權限設定收回 `automations.manage`；152 上的每日排程尚未實測（需部署後隔天確認「上次檢查」時間）。
+
+## 站內通知中心（2026-12-02，分支 `claude/inbox`）
+
+使用者回饋：不想申請 Gmail 等帳號；實驗室用 Microsoft Teams，但 Teams 的 Workflows webhook 不好用。需要「完全不用外部帳號」的通知方式。規格見 [docs/design/notifications.md](docs/design/notifications.md) §15、§16。
+
+做了什麼：
+1. **頂欄鈴鐺＋未讀數**：通知清單（誰、做了什麼、哪個任務、時間、留言摘錄；全部 / 未讀、全部標為已讀、載入更多）；點一則開啟任務抽屜，同一任務的未讀一併標為已讀。即時更新走現有 SSE（新的 `notification` 流水只送給收件人本人）。
+2. **同一套事件、兩種投遞管道**：新增 `notify.deliver()` 為唯一投遞入口，內建事件（被指派、被 @、相關任務新留言、完成（預設關））與自動化「通知成員」依每個人的偏好分流到「站內」與「Email」；沒有第二套事件定義。同一任務未讀的「新留言」24 小時內合併成一則。
+3. **每日到期 / 逾期提醒**：在個人的提醒時間（預設 9 點）為每個「我負責、今天到期或已逾期、未完成」的任務各一則，舊的未讀提醒被取代；由現有背景工作（通知的 job）每分鐘檢查，不需要寄信設定。
+4. **個人設定「通知方式」**：事件 × 管道表（站內 / Email 分別勾；Email 沒設定 SMTP、自己關閉或沒填 Email 時整欄停用並寫出原因）、每日提醒時間、桌面通知按鈕。
+5. **自動化「通知成員」**：新增「通知方式」（站內 / Email，預設站內；沒設定寄信時 Email 不能勾）；第一期舊規則（沒有 channels）視為兩者都送。站內防洪：同一人一小時最多 50 則自動化通知。
+6. **桌面通知**：用頁面內的 `Notification` API（分頁開著時才有效，分頁在背景才跳）；實測 Chrome / Edge 158 在自簽憑證、已略過警告的 https 頁面 `isSecureContext = true`、授權後能跳出通知，Service Worker 註冊失敗所以不做 Web Push。
+7. **保留期限**：已讀 90 天、未讀 365 天後清除（背景工作每天一次）。成員停用不再收新通知、舊的保留；任務刪除時通知隱藏、還原後重現。JSON 匯出 / 匯入與 sync-push 不帶通知；.db 備份與搬家包是整份資料庫，會帶著。
+8. migration `0024_inbox`（`inbox_notifications`、`notification_prefs.inbox_events` / `inbox_due_on`）；沒有新增套件、沒有新環境變數。手機寬度頂欄隱藏頁面標題與使用者選單箭頭，放得下鈴鐺。
+9. 文件：notifications.md 加 §15 站內通知、§16「為什麼不用 Teams webhook」與「寄到 Teams 頻道信箱」的查證；HANDOFF、permissions、sync 同步更新。
+
+測試：pytest 新增 `test_inbox.py`（收件人、偏好分流、合併、已讀、分頁、只能讀寫自己的、流水只給收件人、刪除 / 還原、保留期限、到期提醒、自動化動作、防洪）；vitest 新增 `inbox/model.test.ts`、補 `integrations/model.test.ts`；E2E 新增 `inbox.spec.ts`（A 指派給 B → B 鈴鐺即時 1 → 點開跳到任務、歸零；@提及同理；全部標為已讀；設定頁與 375px 版面）。

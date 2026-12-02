@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AutomationRule } from '../../../shared/automations.ts';
 import { ACTION_DEFS, actionDef, type Lookups } from './actions.ts';
 import {
+  canEditGlobalRule,
   changeActionType,
   cleanTrigger,
   decodeStatusPick,
@@ -14,6 +15,7 @@ import {
   encodeStatusPick,
   firstDoneStatusId,
   hasDeletedTask,
+  isScheduledTrigger,
   lastAutomation,
   newAction,
   quickDoneRule,
@@ -260,5 +262,67 @@ describe('其他', () => {
     expect(actionDef('set_assignee').describe({ type: 'set_assignee', assigneeId: 7 }, '本任務', lk)).toBe(
       '把本任務指派給 Bob',
     );
+  });
+});
+
+describe('日期觸發（到期 / 逾期 / 開始日）', () => {
+  it('句子讀成「當任務到期前 1 天且未完成，就…」', () => {
+    const notify = { type: 'notify_users', to: ['assignee'], channels: ['inbox'] };
+    expect(
+      ruleSentence(
+        rule({ scope: 'global', taskId: null, trigger: { type: 'due_soon', days: 1 }, actions: [notify] }),
+        lk,
+      ),
+    ).toBe('當任務到期前 1 天且未完成，就站內通知負責人');
+    expect(describeTrigger({ type: 'due_soon', days: 0 }, 'global', lk)).toBe('當任務到期當天且未完成');
+    expect(describeTrigger({ type: 'overdue' }, 'global', lk)).toBe('當任務已逾期且未完成');
+    expect(describeTrigger({ type: 'start_reached' }, 'global', lk)).toBe('當任務的開始日到了且未完成');
+    // 單一任務規則：從所屬任務看是「本任務」
+    expect(describeTrigger({ type: 'due_soon', taskId: 10, days: 3 }, 'task', lk, 10)).toBe(
+      '當本任務到期前 3 天且未完成',
+    );
+    expect(
+      ruleSentence(
+        rule({
+          scope: 'global',
+          taskId: null,
+          trigger: { type: 'overdue' },
+          actions: [{ type: 'add_comment', target: 'trigger', body: '{task} 逾期了' }],
+        }),
+        lk,
+      ),
+    ).toBe('當任務已逾期且未完成，就在該任務的討論區留言「{task} 逾期了」');
+    expect(isScheduledTrigger('overdue')).toBe(true);
+    expect(isScheduledTrigger('status_changed')).toBe(false);
+  });
+
+  it('送出與檢查：到期前天數 0–60 的整數', () => {
+    expect(cleanTrigger({ type: 'due_soon', days: 2, toCategory: 'done' }, 'global')).toEqual({
+      type: 'due_soon',
+      days: 2,
+    });
+    expect(cleanTrigger({ type: 'due_soon' }, 'global')).toEqual({ type: 'due_soon', days: 1 });
+    expect(cleanTrigger({ type: 'overdue', taskId: 10 }, 'task')).toEqual({ type: 'overdue', taskId: 10 });
+    const d = emptyDraft('global', null, 4);
+    expect(validateDraft({ ...d, trigger: { type: 'due_soon', days: 0 } })).toBeNull();
+    expect(validateDraft({ ...d, trigger: { type: 'due_soon', days: 61 } })).toMatch('0–60');
+    expect(validateDraft({ ...d, trigger: { type: 'due_soon', days: 1.5 } })).toMatch('整數');
+    expect(validateDraft({ ...d, trigger: { type: 'due_soon' } })).toMatch('到期前天數');
+    // 單一任務規則也可以用日期觸發（仍需選監看的任務）
+    const t = emptyDraft('task', 10, 4);
+    expect(validateDraft({ ...t, trigger: { type: 'overdue', taskId: null } })).toBe('請選擇要監看的任務');
+    expect(validateDraft({ ...t, trigger: { type: 'overdue', taskId: 10 } })).toBeNull();
+  });
+});
+
+describe('全域規則的編輯權限', () => {
+  it('成員只能改自己建立的；manage_all 可改全部；沒有 manage 都不行', () => {
+    const r = rule({ scope: 'global', taskId: null, createdBy: 5 });
+    expect(canEditGlobalRule(r, 5, { manage: true, manageAll: false })).toBe(true);
+    expect(canEditGlobalRule(r, 6, { manage: true, manageAll: false })).toBe(false);
+    expect(canEditGlobalRule(r, 6, { manage: true, manageAll: true })).toBe(true);
+    expect(canEditGlobalRule({ createdBy: null }, 6, { manage: true, manageAll: false })).toBe(false);
+    expect(canEditGlobalRule(r, 5, { manage: false, manageAll: true })).toBe(false);
+    expect(canEditGlobalRule(r, null, { manage: true, manageAll: false })).toBe(false);
   });
 });

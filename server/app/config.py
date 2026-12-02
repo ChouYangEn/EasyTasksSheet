@@ -92,6 +92,13 @@ class Config:
     #: 通知裡任務連結的前綴（例如 https://140.112.180.152/easytasks）；空 = APP_ORIGIN + BASE_PATH，兩者都沒有就不放連結
     PUBLIC_BASE_URL: str | None = None
 
+    #: 自動化規則的日期觸發（到期前 N 天、已逾期、開始日到了；docs/design/automations.md §13）：
+    #: 背景排程開關、每天掃描的時間（站台時區 TZ，HH:MM）
+    AUTOMATION_SCHEDULE_ENABLED: bool = True
+    AUTOMATION_SCAN_TIME: str = "08:00"
+    #: 僅限 E2E 測試：允許「立即掃描」API 指定假的現在時間（at）。正式環境請勿開啟
+    AUTOMATION_TEST_CLOCK: bool = False
+
     @property
     def is_production(self) -> bool:
         return self.NODE_ENV == "production"
@@ -118,6 +125,8 @@ _BOOL = {
     "LINK_PREVIEW_ALLOW_PRIVATE",
     "NOTIFY_ENABLED",
     "NOTIFY_WEBHOOK_ALLOW_PRIVATE",
+    "AUTOMATION_SCHEDULE_ENABLED",
+    "AUTOMATION_TEST_CLOCK",
 }
 _POSITIVE_FLOAT = {
     "ATTACHMENT_MAX_MB",
@@ -146,6 +155,15 @@ _NON_NEGATIVE_INT = {"NOTIFY_COALESCE_SECONDS"}
 
 
 _BASE_PATH_RE = re.compile(r"^(/[A-Za-z0-9._~-]+)+$")
+_HHMM_RE = re.compile(r"^([01]?[0-9]|2[0-3]):([0-5][0-9])$")
+
+
+def parse_hhmm(raw: str) -> tuple[int, int]:
+    """"8:00"、"08:30" → (8, 0)、(8, 30)；格式不對時 ValueError"""
+    m = _HHMM_RE.match(raw.strip())
+    if not m:
+        raise ValueError(raw)
+    return int(m.group(1)), int(m.group(2))
 
 
 def normalize_base_path(raw: str) -> str:
@@ -174,6 +192,9 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
                 values[name] = raw
             elif name == "BASE_PATH":
                 values[name] = normalize_base_path(raw)
+            elif name == "AUTOMATION_SCAN_TIME":
+                h, m = parse_hhmm(raw)
+                values[name] = f"{h:02d}:{m:02d}"
             elif name in _BOOL:
                 if raw not in ("true", "false"):
                     raise ValueError(raw)

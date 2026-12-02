@@ -1,7 +1,8 @@
 """背景發送迴圈（docs/design/notifications.md §佇列）。
 
 只有一個 uvicorn worker（HANDOFF §7），所以迴圈只有一個，不需要跨行程的鎖。
-`create_app(background=True)` 以 lifespan 啟動 `run_forever()`；測試直接建 `Dispatcher` 並呼叫 `tick()`。
+`create_app(background=True)` 以 lifespan 啟動共用的背景迴圈（background.py，本模組提供 `background_job()`）；
+測試直接建 `Dispatcher` 並呼叫 `tick()`。
 
 每一輪（約 5 秒，或有新通知時被 `wake()` 提早叫醒）：
 1. 在 transaction 內取出到期的組（同一個 group_key：同一人或同一頻道 × 同一任務，最早一筆的合併等待期已過），
@@ -15,7 +16,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import secrets as _secrets
@@ -554,29 +554,16 @@ class Dispatcher:
         )
 
 
-# ── 常駐迴圈（lifespan 啟動）─────────────────────────────
+# ── 常駐迴圈（background.py 的工作之一，lifespan 啟動）──────────
 
 
-async def run_forever(dispatcher: Dispatcher) -> None:
-    from starlette.concurrency import run_in_threadpool
+def background_job(dispatcher: Dispatcher):  # type: ignore[no-untyped-def]
+    """給 background.run_jobs 的工作：啟動時回復送出中斷的通知，之後每 POLL_SECONDS 一輪（wake() 提早叫醒）"""
+    from .background import Job
 
-    try:
-        n = await run_in_threadpool(dispatcher.recover)
+    def startup() -> None:
+        n = dispatcher.recover()
         if n:
             log.info("通知：%s 筆送出中斷的通知改回待送", n)
-    except Exception:  # noqa: BLE001
-        log.exception("通知：啟動時回復佇列失敗")
-    steps = int(POLL_SECONDS / 0.25)
-    while True:
-        try:
-            await run_in_threadpool(dispatcher.tick)
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001
-            log.exception("通知發送迴圈錯誤")
-        for _ in range(steps):
-            if _wake.is_set():
-                _wake.clear()
-                await asyncio.sleep(0.05)
-                break
-            await asyncio.sleep(0.25)
+
+    return Job("notify", dispatcher.tick, POLL_SECONDS, startup=startup, wake=_wake)
