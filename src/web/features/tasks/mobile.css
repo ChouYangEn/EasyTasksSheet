@@ -1,0 +1,314 @@
+/*
+ * 任務清單的手機卡片列與任務詳情的手機版（寬度 < 768px，docs/design/ui-b-p4.md §4、§5）。
+ * 桌面版的樣式在 tasks.css；這裡只用 tokens.css 的變數。
+ */
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* ── 清單卡片列（ListCards.tsx） ─────── */
+  /* 外框交給每張卡片：清單頁原本包住表格的白底卡片在這裡拿掉 */
+  .tl-block.tl-block--cards {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .lc-root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  .lc-group-head {
+    margin: 0 0 var(--space-2);
+    font: inherit;
+  }
+  .lc-group-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: 44px;
+    padding: 0 var(--space-1);
+    border: none;
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    text-align: left;
+    cursor: pointer;
+  }
+  .lc-group-toggle > svg {
+    flex: none;
+    color: var(--color-text-tertiary);
+  }
+  .lc-group-toggle:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+  }
+  .lc-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lc-card {
+    display: flex;
+    align-items: flex-start;
+    min-width: 0;
+    padding: 6px 12px 10px 2px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xs);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color var(--duration-fast) var(--ease-standard);
+  }
+  .lc-card:active {
+    border-color: var(--color-border-strong);
+  }
+  .lc-card[data-temp='true'] {
+    opacity: 0.7;
+    cursor: default;
+  }
+  /* 完成圈：點擊區 44 × 44，圓圈本身 22px */
+  .lc-check {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-full);
+    background: none;
+    color: transparent;
+    cursor: pointer;
+  }
+  .lc-check:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+  .lc-check-ring {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 1.5px solid var(--color-border-strong);
+    border-radius: var(--radius-full);
+    background: var(--color-surface);
+    transition:
+      border-color var(--duration-fast) var(--ease-standard),
+      background-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
+  }
+  .lc-check:active .lc-check-ring {
+    border-color: var(--color-success);
+    background: var(--color-success-soft);
+    color: var(--color-success-text);
+  }
+  .lc-check[data-checked='true'] .lc-check-ring {
+    border-color: var(--color-success);
+    background: var(--color-success);
+    color: var(--color-text-on-accent);
+  }
+  .lc-check:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -4px;
+  }
+  .lc-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .lc-title {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    /* 單行標題在 44px 的點擊區裡垂直置中：上下各 11px（行高 22px） */
+    padding: 11px 0;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    font-weight: var(--font-medium);
+    text-align: left;
+    cursor: pointer;
+  }
+  /* 標題最多兩行 */
+  .lc-title-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .lc-title:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+  }
+  .lc-card[data-done='true'] .lc-title {
+    color: var(--color-text-tertiary);
+    text-decoration: line-through;
+  }
+  .lc-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    min-width: 0;
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    color: var(--color-text-secondary);
+  }
+  .lc-due,
+  .lc-assignee,
+  .lc-project {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .lc-due > svg {
+    flex: none;
+    color: var(--color-text-tertiary);
+  }
+  .lc-ellipsis {
+    min-width: 0;
+    max-width: 12em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .lc-more {
+    align-self: stretch;
+    min-height: 44px;
+    margin-top: var(--space-2);
+    padding: 0 var(--space-3);
+    border: 1px dashed var(--color-border-strong);
+    border-radius: var(--radius-lg);
+    background: none;
+    color: var(--color-text-secondary);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+  .lc-more:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
+  }
+  .lc-group > .lc-more {
+    width: 100%;
+  }
+
+  /* ── 任務詳情：手機全螢幕（TaskDrawer.tsx） ─────── */
+  /* 左上角「‹ 返回」 */
+  .td-back {
+    flex: none;
+    height: 44px;
+    padding: 0 12px 0 6px;
+    gap: 2px;
+    font-size: var(--text-base);
+    color: var(--color-text-secondary);
+  }
+  /* 狀態：一排大按鈕；狀態多時自動折成兩排 */
+  .td-status-seg {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .td-status-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 8px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: var(--font-medium);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
+  }
+  .td-status-btn .ui-dot {
+    flex: none;
+    color: var(--status-dot);
+  }
+  .td-status-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* 選中的那一顆：底色＋同色邊框＋粗體（不只靠顏色分辨） */
+  .td-status-btn[aria-pressed='true'] {
+    background: var(--status-soft);
+    border-color: var(--status-dot);
+    color: var(--status-text);
+    font-weight: var(--font-semibold);
+    box-shadow: inset 0 0 0 1px var(--status-dot);
+  }
+  .td-status-btn:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
+  }
+  .td-status-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  @media (max-width: 767px) {
+    /* 標題列的圖示鈕（標記、更多動作）：點擊區 44px */
+    .task-drawer .task-drawer-head .ui-btn--icon {
+      width: 44px;
+      height: 44px;
+    }
+    .task-drawer .task-drawer-id {
+      text-align: right;
+      padding-right: 4px;
+    }
+    /* 欄位列、可收合列：列高 44px */
+    .task-drawer .task-field,
+    .task-drawer .tl-drawer-field,
+    .task-drawer .tl-drawer-value,
+    .task-drawer .td-toggle,
+    .task-drawer .td-more > .aud-history > .aud-history-toggle {
+      min-height: 44px;
+    }
+    .task-drawer .td-sec-body > .task-drawer-section > .tl-section-title {
+      height: 44px;
+    }
+    /* 欄位名稱的欄寬縮一點，把寬度留給值 */
+    .task-drawer .task-field {
+      grid-template-columns: 80px 1fr;
+    }
+    .task-drawer .td-props > .td-toggle > .td-toggle-name {
+      width: 80px;
+    }
+    .task-drawer .task-drawer-title {
+      font-size: var(--text-lg);
+      line-height: var(--text-lg--line-height);
+    }
+  }
+}

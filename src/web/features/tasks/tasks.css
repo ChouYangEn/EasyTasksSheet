@@ -887,6 +887,7 @@
   @media (min-height: 641px) {
     .td-disc-full[data-fresh='true'] > .disc[data-mode='normal']:not([data-empty]) {
       --disc-height: clamp(200px, 28vh, 240px);
+      height: var(--disc-height);
     }
   }
 

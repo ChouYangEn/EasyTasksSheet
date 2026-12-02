@@ -484,3 +484,126 @@
     }
   }
 }
+
+/* ── 手機（< 768px）：未排程提醒（docs/design/ui-b-p4.md §7） ── */
+@layer components {
+  .tc-remind {
+    margin-bottom: var(--space-3);
+    background: var(--color-accent-soft);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 24%, transparent);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xs);
+    overflow: hidden;
+  }
+  .tc-remind-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: 48px;
+    padding: 0 var(--space-3);
+    border: none;
+    background: none;
+    color: var(--color-accent-text);
+    font: inherit;
+    font-size: var(--text-base);
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tc-remind-toggle > svg {
+    flex: none;
+  }
+  .tc-remind-toggle:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+    border-radius: var(--radius-lg);
+  }
+  .tc-remind-text {
+    flex: 1;
+    min-width: 0;
+    font-weight: var(--font-medium);
+  }
+  .tc-remind-text b {
+    font-weight: var(--font-semibold);
+    font-variant-numeric: tabular-nums;
+  }
+  .tc-remind-action {
+    flex: none;
+    font-size: var(--text-sm);
+  }
+  .tc-remind-body {
+    padding: 0 var(--space-3) var(--space-3);
+    background: var(--color-surface);
+    border-top: 1px solid color-mix(in srgb, var(--color-accent) 24%, transparent);
+  }
+  .tc-remind-desc {
+    margin: 0;
+    padding: var(--space-2) 0;
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    color: var(--color-text-secondary);
+  }
+  .tc-remind-list {
+    display: flex;
+    flex-direction: column;
+    max-height: 46vh;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-y: auto;
+  }
+  .tc-remind-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 48px;
+    border-top: 1px solid var(--color-border-subtle);
+  }
+  .tc-remind-open {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 48px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--text-sm);
+    text-align: left;
+    cursor: pointer;
+  }
+  .tc-remind-open:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+    border-radius: var(--radius-md);
+  }
+  .tc-remind-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tc-remind-date.ui-btn {
+    flex: none;
+    height: 44px;
+  }
+  .tc-remind-more.ui-btn {
+    width: 100%;
+    height: 44px;
+    margin-top: var(--space-2);
+  }
+
+  @media (max-width: 767px) {
+    /* 月曆標題列的上一期 / 下一期 / 今天：點擊區 44px */
+    .tc-page .tc-head .ui-btn {
+      height: 44px;
+    }
+    .tc-page .tc-head .ui-btn--icon {
+      width: 44px;
+    }
+  }
+}

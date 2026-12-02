@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -19,7 +20,7 @@ import { useProjectsById, useStatusesById, useTasks, useUpdateTask, useUsersById
 import { openTask } from '../../lib/openTask.ts';
 import { useCan } from '../../lib/permissions.ts';
 import { isEditableTarget } from '../../lib/shortcuts.ts';
-import { readStorage, useMediaQuery, writeStorage } from '../../lib/storage.ts';
+import { readStorage, useIsMobile, useMediaQuery, writeStorage } from '../../lib/storage.ts';
 import type { UndoHandleRef } from '../../lib/taskUndo.ts';
 import { toast, truncate } from '../../lib/toast.ts';
 import { performUndoEntry } from '../../lib/undo.ts';
@@ -76,6 +77,9 @@ export function CalendarPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const narrow = useMediaQuery('(max-width: 1023px)');
   const wide = useMediaQuery('(min-width: 1280px)');
+  // 手機（< 768px）：未排程改成月曆上方的一條提醒，點開是清單（docs/design/ui-b-p4.md §7）
+  const mobile = useIsMobile();
+  const [remindOpen, setRemindOpen] = useState(false);
   const [today] = useState(() => todayString());
 
   const setParams = useCallback(
@@ -132,7 +136,7 @@ export function CalendarPage() {
     const v = readStorage(SIDE_KEY);
     return v == null ? null : v === '1';
   });
-  const sideIsOpen = sideOpen ?? !narrow;
+  const sideIsOpen = !mobile && (sideOpen ?? !narrow);
   const [sideLimit, setSideLimit] = useState(SIDE_PAGE);
   const [announce, setAnnounce] = useState('');
   const pendingFocus = useRef<number | null>(null);
@@ -382,6 +386,21 @@ export function CalendarPage() {
         </Alert>
       )}
 
+      {mobile && unscheduled.length > 0 && (
+        <UnscheduledReminder
+          tasks={unscheduled}
+          open={remindOpen}
+          onToggle={() => setRemindOpen((v) => !v)}
+          limit={sideLimit}
+          onShowMore={() => setSideLimit((n) => n + SIDE_PAGE)}
+          editable={canEdit}
+          describe={describe}
+          barStyle={barStyle}
+          onOpen={(t) => openTask(t.id)}
+          onRequestDates={openDates}
+        />
+      )}
+
       <div className="tc-layout" data-side={sideIsOpen ? 'open' : 'closed'}>
         <section className="tc-cal" aria-label="任務月曆" data-mode={mode}>
           <div className="tc-head">
@@ -408,7 +427,7 @@ export function CalendarPage() {
               今天
             </Button>
             <span className="tc-head-spacer" />
-            {!sideIsOpen && (
+            {!sideIsOpen && !mobile && (
               <Button variant="secondary" size="sm" icon="inbox" onClick={() => setSide(true)}>
                 未排程 <Badge count>{unscheduled.length}</Badge>
               </Button>
@@ -793,6 +812,102 @@ function UnscheduledPanel({
         </Button>
       )}
     </aside>
+  );
+}
+
+/**
+ * 手機的未排程提醒：月曆上方一條「還有 N 件沒排日期」，點開是清單。
+ * 拖曳在手機不好用，所以每一列直接放一顆「排入日期」按鈕（開啟與桌面版相同的日期面板）。
+ * 沒有未排程的任務時整條不顯示。
+ */
+function UnscheduledReminder({
+  tasks,
+  open,
+  onToggle,
+  limit,
+  onShowMore,
+  editable,
+  describe,
+  barStyle,
+  onOpen,
+  onRequestDates,
+}: {
+  tasks: Task[];
+  open: boolean;
+  onToggle: () => void;
+  limit: number;
+  onShowMore: () => void;
+  editable: boolean;
+  describe: (t: Task) => string;
+  barStyle: (t: Task) => CSSProperties;
+  onOpen: (t: Task) => void;
+  onRequestDates: (t: Task, anchor: HTMLElement | null) => void;
+}) {
+  const listId = useId();
+  const shown = tasks.slice(0, limit);
+  return (
+    <section className="tc-remind" aria-label="未排程任務" data-open={open || undefined}>
+      <button
+        type="button"
+        className="tc-remind-toggle"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        data-testid="tc-remind"
+        onClick={onToggle}
+      >
+        <Icon name="calendar" />
+        <span className="tc-remind-text">
+          還有 <b>{tasks.length}</b> 件沒排日期
+        </span>
+        <span className="tc-remind-action">{open ? '收起' : '看清單'}</span>
+        <Icon name={open ? 'chevronDown' : 'chevronRight'} />
+      </button>
+      {open && (
+        <div id={listId} className="tc-remind-body">
+          <p className="tc-remind-desc">
+            {editable
+              ? '這些任務還沒有開始日與到期日，排了日期才會出現在月曆上。'
+              : '這些任務還沒有開始日與到期日。'}
+          </p>
+          <ul className="tc-remind-list">
+            {shown.map((t) => (
+              <li
+                key={t.id}
+                className="tc-remind-item"
+                style={barStyle(t)}
+                data-testid={`tc-remind-item-${t.id}`}
+              >
+                <button
+                  type="button"
+                  className="tc-remind-open"
+                  aria-label={`開啟任務：${describe(t)}`}
+                  onClick={() => onOpen(t)}
+                >
+                  <span className="tc-side-dot" aria-hidden="true" />
+                  <span className="tc-remind-title">{t.title}</span>
+                </button>
+                {editable && (
+                  <Button
+                    variant="secondary"
+                    icon="calendar"
+                    className="tc-remind-date"
+                    aria-label={`排入日期：${t.title}`}
+                    onClick={(e) => onRequestDates(t, e.currentTarget)}
+                  >
+                    排入日期
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {tasks.length > shown.length && (
+            <Button variant="ghost" className="tc-remind-more" onClick={onShowMore}>
+              再顯示 {Math.min(SIDE_PAGE, tasks.length - shown.length)} 筆（共 {tasks.length} 筆）
+            </Button>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 

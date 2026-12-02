@@ -30,3 +30,9 @@ export function useMediaQuery(query: string): boolean {
   }, [query]);
   return matches;
 }
+
+/** 手機外殼的寬度門檻：小於 768px（底部分頁列、全螢幕任務詳情、清單卡片；docs/design/ui-b-p4.md） */
+export const MOBILE_QUERY = '(max-width: 767px)';
+
+/** 目前是否為手機寬度（< 768px） */
+export const useIsMobile = (): boolean => useMediaQuery(MOBILE_QUERY);

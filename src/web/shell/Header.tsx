@@ -7,17 +7,22 @@ import { QuickAdd } from '../features/tasks/QuickAdd.tsx';
 import { UndoButtons } from '../features/undo/UndoButtons.tsx';
 import { logout, useCurrentUser } from '../lib/auth.ts';
 import { ROLE_BADGE_TONES, ROLE_LABELS } from '../lib/permissions.ts';
-import { Avatar, Badge, Button, Icon, Menu } from '../ui/index.ts';
+import { Avatar, Badge, Icon, Menu } from '../ui/index.ts';
 import { ChangePasswordDialog } from './ChangePasswordDialog.tsx';
 
-/** 頂欄：頁面標題、全域 QuickAdd、復原 / 重做、在線成員、通知鈴鐺、使用者選單（變更密碼、登出） */
+/**
+ * 頂欄：頁面標題、搜尋鈕、全域 QuickAdd、復原 / 重做、在線成員、通知鈴鐺、使用者選單（變更密碼、登出）。
+ * 手機（mobile，docs/design/ui-b-p4.md §2）只留標題、鈴鐺、頭像：搜尋在「更多」選單裡，
+ * 新增改由底部分頁列的「＋」；復原 / 重做與在線成員仍然掛載（復原衝突對話框、回報自己的動態要靠它們），
+ * 只是用 CSS 藏起來（shell.css）。
+ */
 export function Header({
   title,
-  onOpenMenu,
+  mobile = false,
   onPasswordChanged,
 }: {
   title: string;
-  onOpenMenu: () => void;
+  mobile?: boolean;
   onPasswordChanged: () => void;
 }) {
   const user = useCurrentUser();
@@ -25,20 +30,14 @@ export function Header({
   const navigate = useNavigate();
   return (
     <header className="header">
-      <Button
-        variant="ghost"
-        iconOnly
-        icon="menu"
-        aria-label="開啟導覽選單"
-        className="header-menu-btn"
-        onClick={onOpenMenu}
-      />
       <h1 className="header-title">{title}</h1>
       {/* 命令面板入口（等同 Ctrl+K；docs/design/ui-b-p6.md） */}
-      {user && <SearchButton />}
-      <div className="header-quickadd">
-        <QuickAdd global fullWidth />
-      </div>
+      {user && !mobile && <SearchButton />}
+      {!mobile && (
+        <div className="header-quickadd">
+          <QuickAdd global fullWidth />
+        </div>
+      )}
       {user && <UndoButtons />}
       {user && <PresenceStack title={title} />}
       {user && <InboxBell />}

@@ -1,0 +1,507 @@
+/*
+ * 手機外殼（寬度 < 768px，docs/design/ui-b-p4.md）：底部分頁列、「更多」選單、底部新增面板、
+ * 手機頂欄、全螢幕任務詳情的外框。768px 以上的版面不受這個檔案影響（除了瀏海裝置的左右安全區）。
+ * 只用 tokens.css 的變數。
+ */
+@layer components {
+  :root {
+    --bottom-nav-height: 56px;
+    /* iPhone 底部的橫條、瀏海：需要 index.html 的 viewport-fit=cover 才有值 */
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* 瀏海裝置橫放：內容避開左右的安全區（一般裝置為 0） */
+  .shell {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  /* ── 底部分頁列 ───────────────────────── */
+  .bottom-nav {
+    position: fixed;
+    /* 蓋在「更多」選單的遮罩之上（開著選單時仍可直接換分頁），在任務詳情（全螢幕）之下 */
+    z-index: calc(var(--z-sidebar) + 1);
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: calc(var(--bottom-nav-height) + var(--safe-bottom));
+    padding: 0 env(safe-area-inset-right, 0px) var(--safe-bottom) env(safe-area-inset-left, 0px);
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-border);
+  }
+  /* 螢幕鍵盤開著：整列收起，不佔鍵盤上方的空間（lib/keyboardInset.ts） */
+  html[data-kb='open'] .bottom-nav {
+    display: none;
+  }
+  .bottom-nav-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-text-secondary);
+    font: inherit;
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: var(--font-medium);
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color var(--duration-fast) var(--ease-standard);
+  }
+  .bottom-nav-item:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -3px;
+    border-radius: var(--radius-md);
+  }
+  .bottom-nav-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 28px;
+    border-radius: var(--radius-full);
+    transition: background-color var(--duration-fast) var(--ease-standard);
+  }
+  /* 目前所在的那一格：圖示底下一顆淺色膠囊＋強調色文字（不只靠顏色：文字加粗） */
+  .bottom-nav-item[aria-current='page'],
+  .bottom-nav-item[data-current='true'],
+  .bottom-nav-item[aria-expanded='true'] {
+    color: var(--color-accent-text);
+    font-weight: var(--font-semibold);
+  }
+  .bottom-nav-item[aria-current='page'] .bottom-nav-icon,
+  .bottom-nav-item[data-current='true'] .bottom-nav-icon,
+  .bottom-nav-item[aria-expanded='true'] .bottom-nav-icon {
+    background: var(--color-accent-soft);
+  }
+  /* 「更多」選單開著：只標示「更多」 */
+  .bottom-nav[data-more-open='true'] .bottom-nav-item[aria-current='page'] {
+    color: var(--color-text-secondary);
+    font-weight: var(--font-medium);
+  }
+  .bottom-nav[data-more-open='true'] .bottom-nav-item[aria-current='page'] .bottom-nav-icon {
+    background: transparent;
+  }
+  .bottom-nav-plus {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: var(--radius-full);
+    background: var(--color-accent);
+    color: var(--color-text-on-accent);
+    box-shadow: var(--shadow-sm);
+    transition: background-color var(--duration-fast) var(--ease-standard);
+  }
+  .bottom-nav-add:active .bottom-nav-plus {
+    background: var(--color-accent-active);
+  }
+  .bottom-nav-badge {
+    position: absolute;
+    top: -3px;
+    left: calc(50% + 4px);
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: var(--radius-full);
+    background: var(--color-danger);
+    color: var(--color-text-on-accent);
+    font-size: 10px;
+    line-height: 16px;
+    font-weight: var(--font-semibold);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    box-shadow: 0 0 0 2px var(--color-surface);
+  }
+
+  /* ── 「更多」選單（從右側滑出） ───────── */
+  .more-drawer {
+    position: fixed;
+    z-index: var(--z-sidebar);
+    top: 0;
+    right: 0;
+    bottom: calc(var(--bottom-nav-height) + var(--safe-bottom));
+    width: min(320px, 86vw);
+    display: flex;
+    flex-direction: column;
+    background: var(--color-bg);
+    border-left: 1px solid var(--color-border);
+    box-shadow: var(--shadow-lg);
+    animation: more-drawer-in var(--duration-base) var(--ease-enter);
+  }
+  @keyframes more-drawer-in {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  .more-drawer-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: var(--header-height);
+    padding: 0 4px 0 18px;
+  }
+  .more-drawer-head .ui-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .more-drawer-title {
+    font-size: var(--text-lg);
+    font-weight: var(--font-semibold);
+  }
+  .more-search {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    margin: 0 12px 8px;
+    padding: 0 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-xs);
+    color: var(--color-text-tertiary);
+    font: inherit;
+    font-size: var(--text-base);
+    text-align: left;
+    cursor: pointer;
+  }
+  .more-search:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
+    border-color: var(--color-accent);
+  }
+  .more-drawer .nav-item {
+    height: 44px;
+    font-size: var(--text-base);
+  }
+  .more-drawer .sidebar-section--toggle {
+    height: 44px;
+  }
+  .more-drawer .nav-section + .nav-section {
+    margin-top: 10px;
+  }
+  .more-drawer-foot {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 0;
+    border-top: 1px solid var(--color-border);
+  }
+
+  /* ── 底部新增面板 ─────────────────────── */
+  /* 看不見的替身：讓「focus 頂欄快速新增」的既有程式在手機改成打開新增面板（shell/AddSheet.tsx） */
+  .add-sheet-proxy {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .add-sheet {
+    position: fixed;
+    /* 貼著畫面底部；鍵盤彈出時墊高到鍵盤上緣 */
+    inset: auto 0 var(--kb-inset, 0px) 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - var(--kb-inset, 0px) - 24px);
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: var(--shadow-lg);
+    overflow-y: auto;
+  }
+  .add-sheet::backdrop {
+    background: var(--color-overlay);
+  }
+  .add-sheet[open] {
+    animation: add-sheet-in var(--duration-base) var(--ease-enter);
+  }
+  .add-sheet[open]::backdrop {
+    animation: ui-fade-in var(--duration-base) var(--ease-enter);
+  }
+  @keyframes add-sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  .add-sheet-body {
+    display: flex;
+    flex-direction: column;
+    padding: 8px 16px calc(16px + var(--safe-bottom));
+  }
+  html[data-kb='open'] .add-sheet-body {
+    padding-bottom: 12px;
+  }
+  .add-sheet-grab {
+    align-self: center;
+    width: 36px;
+    height: 4px;
+    border-radius: var(--radius-full);
+    background: var(--color-border-strong);
+  }
+  .add-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+  }
+  .add-sheet-title {
+    margin: 0;
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    font-weight: var(--font-semibold);
+  }
+  .add-sheet-close {
+    width: 44px;
+    height: 44px;
+    margin-right: -12px;
+  }
+  /* 16px：iOS 對小於 16px 的輸入框會在聚焦時自動放大整個畫面 */
+  .add-sheet .qa-sheet-input {
+    height: 48px;
+    padding: 0 14px;
+    font-size: 16px;
+  }
+  .add-sheet .qa-panel--sheet {
+    position: static;
+    z-index: auto;
+    width: auto;
+    gap: 10px;
+    padding: 12px 0 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+  }
+  .add-sheet .qa-chips,
+  .add-sheet .qa-pick {
+    gap: 8px;
+  }
+  .add-sheet .qa-chip {
+    height: 36px;
+    padding: 0 4px 0 12px;
+    border: none;
+    border-radius: var(--radius-md);
+    font: inherit;
+  }
+  .add-sheet .qa-chip:not(:has(.qa-chip-x)) {
+    padding-right: 12px;
+  }
+  .add-sheet .qa-chip--pick {
+    cursor: pointer;
+  }
+  .add-sheet .qa-chip--pick:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
+  }
+  .add-sheet .qa-chip-x {
+    position: relative;
+    width: 32px;
+    height: 32px;
+  }
+  /* 點擊區補到 44px */
+  .add-sheet .qa-chip-x::after,
+  .add-sheet .qa-chip--pick::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+  .add-sheet .qa-chip--pick {
+    position: relative;
+  }
+  .add-sheet .qa-cand {
+    height: 44px;
+    padding: 0 14px;
+    border-radius: var(--radius-md);
+  }
+  .add-sheet .qa-cand[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    background: var(--color-accent-soft);
+    color: var(--color-accent-text);
+  }
+  .add-sheet .qa-link {
+    min-height: 44px;
+    padding: 0 4px;
+  }
+  .add-sheet .qa-submit {
+    height: 48px;
+    margin-top: 4px;
+  }
+
+  @media (max-width: 767px) {
+    /* 內容區讓出底部分頁列；鍵盤開著時分頁列已收起，改讓出鍵盤蓋住的高度 */
+    .shell[data-mobile='true'] .shell-main {
+      padding-bottom: calc(var(--bottom-nav-height) + var(--safe-bottom));
+    }
+    html[data-kb='open'] .shell[data-mobile='true'] .shell-main {
+      padding-bottom: var(--kb-inset, 0px);
+    }
+
+    /* 頂欄只留：頁面標題、通知鈴鐺、頭像 */
+    .header {
+      gap: 0;
+      padding: 0 6px 0 16px;
+    }
+    .header-title {
+      display: block;
+    }
+    /* 復原 / 重做、在線成員：元件要留著（復原衝突對話框、回報自己的動態），只把畫面上的東西收起來 */
+    .shell[data-mobile='true'] .header .undo-buttons > :not(dialog),
+    .shell[data-mobile='true'] .header .pr-stack {
+      display: none;
+    }
+    .shell[data-mobile='true'] .header .ib-bell {
+      width: 44px;
+      height: 44px;
+    }
+    .shell[data-mobile='true'] .header .ib-badge {
+      top: 6px;
+      right: 4px;
+    }
+    .shell[data-mobile='true'] .header .user-trigger {
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+    }
+
+    /* ── 任務區的頁籤列：頁籤可橫向滑動，右側控制項收進「⋯」（shell/ViewTabs.tsx） ── */
+    .view-tabs {
+      position: relative;
+      gap: 0;
+      padding: 0 4px 0 8px;
+    }
+    .view-tabs-nav {
+      flex: 1;
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .view-tabs-nav::-webkit-scrollbar {
+      display: none;
+    }
+    .view-tab {
+      flex: none;
+      padding: 0 12px;
+    }
+    /* 四個頁籤加「⋯」在 360px 寬也要放得下：圖示收起來，只留文字 */
+    .view-tab > svg {
+      display: none;
+    }
+    .view-tabs-more {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border: none;
+      border-radius: var(--radius-md);
+      background: none;
+      color: var(--color-text-secondary);
+      cursor: pointer;
+    }
+    .view-tabs-more[aria-expanded='true'] {
+      background: var(--color-surface-active);
+      color: var(--color-text);
+    }
+    .view-tabs-more:focus-visible {
+      outline: 2px solid var(--color-focus-ring);
+      outline-offset: -2px;
+    }
+    /* 這個檢視沒有任何控制項時不顯示「⋯」 */
+    .view-tabs:not(:has(.view-tabs-actions > *)) .view-tabs-more {
+      display: none;
+    }
+    .view-tabs .view-tabs-actions {
+      display: none;
+    }
+    .view-tabs .view-tabs-actions[data-open='true'] {
+      position: absolute;
+      z-index: var(--z-popover);
+      top: calc(100% + 4px);
+      right: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      width: min(280px, calc(100vw - 16px));
+      margin: 0;
+      padding: 12px;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+    }
+    /* 面板裡的控制項：一列一個、佔滿寬度、高度 44px */
+    .view-tabs-actions[data-open='true'] .gantt-actions {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+    .view-tabs-actions[data-open='true'] .ui-popover-anchor,
+    .view-tabs-actions[data-open='true'] .ui-tooltip-anchor,
+    .view-tabs-actions[data-open='true'] .ui-select-trigger,
+    .view-tabs-actions[data-open='true'] .gantt-actions .gantt-group-select,
+    .view-tabs-actions[data-open='true'] .tc-color-select,
+    .view-tabs-actions[data-open='true'] .tl-group-select {
+      display: flex;
+      width: 100%;
+      max-width: none;
+    }
+    .view-tabs-actions[data-open='true'] .ui-select-trigger,
+    .view-tabs-actions[data-open='true'] .ui-btn,
+    .view-tabs-actions[data-open='true'] .view-tabs-entry {
+      height: 44px;
+      justify-content: flex-start;
+    }
+    .view-tabs-actions[data-open='true'] .ui-select-trigger {
+      justify-content: space-between;
+    }
+    .view-tabs-actions[data-open='true'] .gantt-scale {
+      display: flex;
+    }
+    .view-tabs-actions[data-open='true'] .gantt-scale button {
+      flex: 1;
+      height: 42px;
+    }
+    .view-tabs-actions[data-open='true'] .ui-checkbox-label,
+    .view-tabs-actions[data-open='true'] .dep-toggle {
+      min-height: 44px;
+      padding: 0 4px;
+    }
+
+    /* 提示訊息：排在底部分頁列上方、左右留白 */
+    .toast-viewport {
+      left: 12px;
+      right: 12px;
+      bottom: calc(var(--bottom-nav-height) + var(--safe-bottom) + 12px);
+      align-items: stretch;
+    }
+    .toast-viewport .ui-toast {
+      width: 100%;
+    }
+    html[data-kb='open'] .toast-viewport {
+      bottom: calc(var(--kb-inset, 0px) + 12px);
+    }
+  }
+}

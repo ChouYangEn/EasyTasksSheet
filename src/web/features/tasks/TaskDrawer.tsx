@@ -4,12 +4,13 @@ import type { Task } from '../../../shared/tasks.ts';
 import { ApiError } from '../../lib/api.ts';
 import { useCurrentUser } from '../../lib/auth.ts';
 import { useCan } from '../../lib/permissions.ts';
-import { useProperties, useTask, useUsersById } from '../../lib/hooks.ts';
+import { statusStyle, statusTone } from '../../lib/colors.ts';
+import { useProperties, useStatuses, useTask, useUsersById } from '../../lib/hooks.ts';
 import { fxAttr, motionMs, prefersReducedMotion, useItemFx, type ItemFx } from '../../lib/motion.ts';
 import { closeTask, readTaskParam } from '../../lib/openTask.ts';
 import { noticeText, useRemoteTaskChanges } from '../../lib/remoteNotice.ts';
 import { isEditableTarget } from '../../lib/shortcuts.ts';
-import { readStorage, writeStorage } from '../../lib/storage.ts';
+import { readStorage, useIsMobile, writeStorage } from '../../lib/storage.ts';
 import { notifySuccess, quoteName, truncate } from '../../lib/toast.ts';
 import { useTaskFilters } from '../../lib/useTaskFilters.ts';
 import {
@@ -54,18 +55,22 @@ import {
 } from './drawerSections.ts';
 import { EditableField, type EditState } from './EditableField.tsx';
 import type { FieldCol } from './fields.tsx';
+import { useFieldCommit } from './useFieldCommit.ts';
 import { Checklist } from './Checklist.tsx';
 import { applicableProperties, propertyColumn } from './model.ts';
 import { Popover } from './Popover.tsx';
 import { NewPropertyForm } from './PropertyPanel.tsx';
 import { useTaskRelations } from './relationData.ts';
 import './tasks.css';
+import './mobile.css';
 import { withBase } from '../../lib/base.ts';
 
 /**
  * 插槽：任務詳情抽屜（T1 升級為可編輯）。
  * 由網址 `?task=<id>` 驅動（以 openTask(id) 開啟）；由 AppShell 全域掛載，任何頁面皆可開啟。
  * 關閉：✕、Esc（編輯中的 Esc 優先取消編輯）、移除 ?task 或瀏覽器上一頁。
+ * 手機（< 768px，docs/design/ui-b-p4.md §4）：佔滿整個螢幕，左上角「‹ 返回」取代 ✕，狀態是一排大按鈕；
+ * 內部區塊的順序與展開規則和桌面版相同。
  */
 export function TaskDrawer() {
   const [sp] = useSearchParams();
@@ -110,6 +115,7 @@ function TaskDrawerPanel({ id, leaving = false }: { id: number; leaving?: boolea
   const query = useTask(id, { enabled: active });
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
+  const mobile = useIsMobile();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
   const [backTo] = useState(() => backTargetFor(id));
@@ -224,7 +230,21 @@ function TaskDrawerPanel({ id, leaving = false }: { id: number; leaving?: boolea
         style={{ outline: 'none' }}
       >
         <div className="task-drawer-head">
-          {backTo && (
+          {mobile && (
+            // 手機：左上角一律是「返回」。從相關任務跳過來的回到上一個任務，否則關閉詳情回到原本的頁面
+            <Button
+              ref={closeRef}
+              variant="ghost"
+              icon="chevronLeft"
+              className="td-back"
+              data-testid="drawer-back"
+              aria-label={backTo ? `返回「${backTo.title}」` : '返回'}
+              onClick={() => (backTo ? goBackFrom(id) : closeTask())}
+            >
+              返回
+            </Button>
+          )}
+          {backTo && !mobile && (
             <Button
               variant="ghost"
               size="sm"
@@ -261,15 +281,17 @@ function TaskDrawerPanel({ id, leaving = false }: { id: number; leaving?: boolea
               ]}
             />
           )}
-          <Button
-            ref={closeRef}
-            variant="ghost"
-            size="sm"
-            iconOnly
-            icon="x"
-            aria-label="關閉任務詳情"
-            onClick={closeTask}
-          />
+          {!mobile && (
+            <Button
+              ref={closeRef}
+              variant="ghost"
+              size="sm"
+              iconOnly
+              icon="x"
+              aria-label="關閉任務詳情"
+              onClick={closeTask}
+            />
+          )}
         </div>
         {task && remote.notice && (
           <div className="rt-notice tl-rt-notice">
@@ -346,7 +368,37 @@ function FieldRow({ label, fx, children }: { label: string; fx?: ItemFx; childre
   );
 }
 
+/**
+ * 手機的狀態列：每個狀態一顆大按鈕，點一下就改好（開詳情一次、改狀態一次，共兩次點擊）。
+ * 狀態多到一排放不下時自動折成兩排。寫入與桌面版的狀態欄位相同（useFieldCommit：樂觀更新、可復原）。
+ */
+function StatusSegment({ task }: { task: Task }) {
+  const statuses = [...(useStatuses().data ?? [])].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+  const commit = useFieldCommit();
+  return (
+    <div className="td-status-seg" role="group" aria-label="狀態" data-testid="drawer-status-seg">
+      {statuses.map((s) => (
+        <button
+          key={s.id}
+          type="button"
+          className="td-status-btn"
+          style={statusStyle(statusTone(s))}
+          aria-pressed={s.id === task.statusId}
+          disabled={task.id < 0}
+          onClick={() => {
+            if (s.id !== task.statusId) void commit(task, STATUS, s.id);
+          }}
+        >
+          <span className="ui-dot" />
+          <span className="td-status-name">{s.name}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function TaskDetail({ task, titleId }: { task: Task; titleId: string }) {
+  const mobile = useIsMobile();
   const [editing, setEditing] = useState<{ key: string; state: EditState } | null>(null);
   const properties = useProperties().data;
   const usersById = useUsersById();
@@ -389,7 +441,9 @@ function TaskDetail({ task, titleId }: { task: Task; titleId: string }) {
       <h2 id={titleId} className="task-drawer-title tl-drawer-title" {...fxAttr(fieldFx('title'))}>
         {field(TITLE, 'tl-drawer-title-field', null)}
       </h2>
-      <div {...fxAttr(fieldFx('status'))}>{field(STATUS, 'tl-drawer-status')}</div>
+      <div {...fxAttr(fieldFx('status'))}>
+        {mobile ? <StatusSegment task={task} /> : field(STATUS, 'tl-drawer-status')}
+      </div>
       <SourceReportLink taskId={task.id} />
       <div className="task-drawer-section td-props" style={{ marginTop: 16 }}>
         {PRIMARY_FIELDS.map(row)}

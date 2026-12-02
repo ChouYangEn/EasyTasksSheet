@@ -23,7 +23,7 @@ import { dueChipText, parseQuickAdd, pickDefaultProject, type QuickMatch } from 
 import { GLOBAL_QUICKADD_ATTR } from '../../lib/shortcuts.ts';
 import { notifyTaskCreated } from '../../lib/toast.ts';
 import { useTaskFilters } from '../../lib/useTaskFilters.ts';
-import { Icon, Input, Kbd } from '../../ui/index.ts';
+import { Button, Icon, Input, Kbd } from '../../ui/index.ts';
 import { useOptimisticCreate } from './data.ts';
 import { parseTitle, TITLE_MAX } from './model.ts';
 import { rememberLastProject, useLastProject } from './quickAddPrefs.ts';
@@ -52,6 +52,13 @@ export type QuickAddProps = {
   onEscape?: () => void;
   /** 無障礙名稱（預設：全域實例「快速新增任務」，其餘同 placeholder） */
   label?: string;
+  /**
+   * 手機底部新增面板用（docs/design/ui-b-p4.md §3）：聰明模式，標籤面板直接排在輸入框下方（不浮動、一直顯示），
+   * 多一顆「建立」按鈕，專案標籤可以點開改選。送出後呼叫 onSubmitted（面板據此關閉）。
+   */
+  sheet?: boolean;
+  /** 送出被接受（通過檢查、已開始建立）時的回呼 */
+  onSubmitted?: () => void;
 };
 
 type Notice = { kind: 'outside'; id: number } | { kind: 'error'; message: string } | null;
@@ -83,8 +90,10 @@ export function QuickAdd({
   bare,
   onEscape,
   label,
+  sheet,
+  onSubmitted,
 }: QuickAddProps) {
-  const smartOn = smart ?? !!global;
+  const smartOn = smart ?? (!!global || !!sheet);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [active, setActive] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
@@ -93,6 +102,9 @@ export function QuickAdd({
   /** 使用者點掉「指派給 我」/ 預設專案：連續新增時保持，離開且輸入框是空的才恢復 */
   const [noSelf, setNoSelf] = useState(false);
   const [noProject, setNoProject] = useState(false);
+  /** 底部新增面板：從專案標籤點選的專案（優先於預設專案，打了 #專案 時以打的為準） */
+  const [pickedProject, setPickedProject] = useState<number | null>(null);
+  const [pickingProject, setPickingProject] = useState(false);
   const create = useOptimisticCreate();
   const { filters } = useTaskFilters();
   const statuses = useStatuses().data;
@@ -164,8 +176,13 @@ export function QuickAdd({
     availableIds: projects ? new Set(liveProjects.map((p) => p.id)) : null,
   });
   const defaultProject = noProject && defaultProjectRaw?.source !== 'context' ? null : defaultProjectRaw;
-  const projectId = typedProject?.id ?? defaultProject?.id;
+  const chosenProject =
+    pickedProject != null ? (liveProjects.find((p) => p.id === pickedProject) ?? null) : null;
+  const projectId = typedProject?.id ?? chosenProject?.id ?? defaultProject?.id;
   const fallbackProject = liveProjects[0];
+  /** 底部新增面板的專案標籤上顯示的專案（點選的 → 預設的 → 系統預設） */
+  const sheetProject =
+    chosenProject ?? liveProjects.find((p) => p.id === defaultProject?.id) ?? fallbackProject;
 
   /** 還沒決定的 @ / #（符合好幾個、尚未點選） */
   const unresolved: { kind: 'assignee' | 'project'; raw: string } | null =
@@ -226,6 +243,7 @@ export function QuickAdd({
     setNotice(null);
     setPending((n) => n + 1);
     focusInput();
+    onSubmitted?.();
     // 「重試」以相同參數重送（toast 動作）
     const retry = (): Promise<unknown> =>
       create(input, temp, filters).then(
@@ -254,6 +272,8 @@ export function QuickAdd({
     setNotice(null);
     setNoSelf(false);
     setNoProject(false);
+    setPickedProject(null);
+    setPickingProject(false);
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -269,7 +289,7 @@ export function QuickAdd({
       resetAll();
       if (onEscape) onEscape();
       else inputRef.current?.blur();
-    } else if (e.key === 'Tab' && !e.shiftKey) {
+    } else if (e.key === 'Tab' && !e.shiftKey && !sheet) {
       // 標籤面板在 body 底下（portal），Tab 順序接不到；手動把焦點送進去
       const first = panelRef.current?.querySelector<HTMLElement>('button');
       if (first) {
@@ -286,7 +306,8 @@ export function QuickAdd({
       focusInput();
       return;
     }
-    if (e.key !== 'Tab') return;
+    // 底部新增面板的標籤就在輸入框後面，Tab 照文件順序走
+    if (e.key !== 'Tab' || sheet) return;
     const buttons = [...(panelRef.current?.querySelectorAll<HTMLElement>('button') ?? [])];
     const index = buttons.indexOf(document.activeElement as HTMLElement);
     if (e.shiftKey && index === 0) {
@@ -370,11 +391,13 @@ export function QuickAdd({
     </span>
   ) : null;
 
-  const panelOpen = smartOn && (active || message != null);
-  const panelStyle = usePanelPosition(wrapRef, panelOpen);
+  // 底部新增面板：標籤一直顯示（不必等輸入框取得焦點），也不需要浮動定位
+  const showing = active || !!sheet;
+  const panelOpen = smartOn && (showing || message != null);
+  const floatStyle = usePanelPosition(wrapRef, panelOpen && !sheet);
 
   let panel: ReactNode = null;
-  if (parsed && panelOpen && panelStyle) {
+  if (parsed && panelOpen && (sheet || floatStyle)) {
     const assigneeName = (id: number) =>
       id === meId ? '我' : (members.find((m) => m.id === id)?.displayName ?? '成員');
     const projectName = (id: number) => liveProjects.find((p) => p.id === id)?.name;
@@ -382,14 +405,14 @@ export function QuickAdd({
     panel = (
       <div
         ref={panelRef}
-        className="qa-panel"
-        style={panelStyle}
+        className={`qa-panel${sheet ? ' qa-panel--sheet' : ''}`}
+        style={sheet ? undefined : (floatStyle ?? undefined)}
         data-quickadd-panel=""
         // 點面板不讓輸入框失焦（點完標籤可以直接繼續打字 / 按 Enter）
         onMouseDown={(e) => e.preventDefault()}
         onKeyDown={onPanelKeyDown}
       >
-        {active && (
+        {showing && (
           <div id={chipsId} className="qa-chips" role="group" aria-label="會建立的任務">
             <span className="qa-lead">會建立：</span>
             {parsed.date && (
@@ -435,7 +458,20 @@ export function QuickAdd({
                 removeLabel={`不要照這個專案，把「${parsed.project!.raw}」留在標題`}
                 onRemove={() => makeLiteral(parsed.project!.raw)}
               />
-            ) : unresolved?.kind === 'project' ? null : defaultProject && defaultProjectName ? (
+            ) : unresolved?.kind === 'project' ? null : sheet && sheetProject ? (
+              <button
+                type="button"
+                className="qa-chip qa-chip--neutral qa-chip--pick"
+                aria-expanded={pickingProject}
+                aria-label={`專案：${sheetProject.name}，點擊改選`}
+                data-testid="qa-project-chip"
+                onClick={() => setPickingProject((v) => !v)}
+              >
+                <span className="qa-chip-name">專案</span>
+                <b className="qa-chip-value">{sheetProject.name}</b>
+                <Icon name="chevronDown" size={12} />
+              </button>
+            ) : defaultProject && defaultProjectName ? (
               <Chip
                 name="專案"
                 value={defaultProjectName}
@@ -454,12 +490,34 @@ export function QuickAdd({
             ) : fallbackProject ? (
               <Chip name="專案" value={fallbackProject.name} title="預設專案（可以打 #專案 指定）" neutral />
             ) : null}
-            <span className="qa-enter">
-              <Kbd>Enter</Kbd>
-            </span>
+            {!sheet && (
+              <span className="qa-enter">
+                <Kbd>Enter</Kbd>
+              </span>
+            )}
           </div>
         )}
-        {active && parsed.assignee && !parsed.assignee.picked && (
+        {sheet && pickingProject && (
+          <div className="qa-pick" role="group" aria-label="選擇專案">
+            <span className="qa-pick-q">放進哪個專案？</span>
+            {liveProjects.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className="qa-cand"
+                aria-pressed={p.id === sheetProject?.id}
+                onClick={() => {
+                  setPickedProject(p.id);
+                  setPickingProject(false);
+                  focusInput();
+                }}
+              >
+                {p.name}
+              </button>
+            ))}
+          </div>
+        )}
+        {showing && parsed.assignee && !parsed.assignee.picked && (
           <Candidates
             match={parsed.assignee}
             question={`「${parsed.assignee.raw}」是哪一位？`}
@@ -470,7 +528,7 @@ export function QuickAdd({
             onLiteral={() => makeLiteral(parsed.assignee!.raw)}
           />
         )}
-        {active && parsed.project && !parsed.project.picked && (
+        {showing && parsed.project && !parsed.project.picked && (
           <Candidates
             match={parsed.project}
             question={`「${parsed.project.raw}」是哪個專案？`}
@@ -480,18 +538,30 @@ export function QuickAdd({
             onLiteral={() => makeLiteral(parsed.project!.raw)}
           />
         )}
-        {active &&
+        {showing &&
           parsed.unmatched.map((u) => (
             <div key={u.raw} className="qa-hint">
               找不到{u.kind === 'assignee' ? '成員' : '專案'}「{u.raw.slice(1)}」，這幾個字會留在標題裡。
             </div>
           ))}
-        {active && !draft.text.trim() && (
+        {showing && !draft.text.trim() && (
           <div className="qa-hint">可以在開頭或結尾加上：明天、下週五、12/5、@人、#專案</div>
         )}
         <div id={msgId} role="status" aria-live="polite" className="qa-message">
           {message}
         </div>
+        {sheet && (
+          <Button
+            variant="primary"
+            size="lg"
+            fullWidth
+            className="qa-submit"
+            disabled={!draft.text.trim()}
+            onClick={submit}
+          >
+            建立
+          </Button>
+        )}
       </div>
     );
   }
@@ -505,14 +575,16 @@ export function QuickAdd({
     >
       <Input
         ref={inputRef}
-        icon="plus"
+        icon={sheet ? undefined : 'plus'}
+        size={sheet ? 'lg' : 'md'}
+        enterKeyHint={sheet ? 'done' : undefined}
         end={end}
         value={draft.text}
         placeholder={placeholder}
         aria-label={label ?? (global ? '快速新增任務' : placeholder)}
         aria-describedby={smartOn ? `${chipsId} ${msgId}` : msgId}
         aria-busy={pending > 0 || undefined}
-        className="ui-input--keep-border"
+        className={`ui-input--keep-border${sheet ? ' qa-sheet-input' : ''}`}
         invalid={isError}
         onChange={(e) => {
           // 整個清空 = 重新開始：之前點掉的字、點選的候選都不再保留
@@ -534,7 +606,11 @@ export function QuickAdd({
         {...(global ? { [GLOBAL_QUICKADD_ATTR]: '' } : {})}
       />
       {smartOn ? (
-        panel && createPortal(panel, document.body)
+        sheet ? (
+          panel
+        ) : (
+          panel && createPortal(panel, document.body)
+        )
       ) : (
         <div
           id={msgId}
