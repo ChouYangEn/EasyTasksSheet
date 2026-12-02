@@ -144,13 +144,17 @@ export function RuleRow({
             <Button
               variant="danger"
               loading={del.isPending}
+              // mutateAsync().then：刪除後這一列隨規則清單重抓而卸載；用 mutate 的呼叫層回呼時，
+              // 只要卸載比刪除的回應早（即時同步先到、或回應較慢），回呼就不會執行，「已刪除」提示會不見
+              // （同 delay-link/DependenciesSection.tsx 的做法）。失敗由全域 toast 提示。
               onClick={() =>
-                del.mutate(rule.id, {
-                  onSuccess: () => {
+                void del
+                  .mutateAsync(rule.id)
+                  .then(() => {
                     setConfirmDelete(false);
                     notifySuccess(`已刪除${quoteName(rule.name)}`);
-                  },
-                })
+                  })
+                  .catch(() => undefined)
               }
             >
               刪除
