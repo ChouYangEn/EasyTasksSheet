@@ -18,7 +18,7 @@
 | capability              | 內容                                                         | user | manager | root |
 | ----------------------- | ------------------------------------------------------------ | :--: | :-----: | :--: |
 | `tasks.edit`            | 任務新增 / 編輯 / 軟刪除（全員可互改）                       |  ✓   |    ✓    |  ✓   |
-| `feedback.edit`         | 問題回饋                                                     |  ✓   |    ✓    |  ✓   |
+| `feedback.edit`         | 回報箱：新增回報；編輯、刪除、標記解決**自己的**回報（[report-box.md](design/report-box.md)） |  ✓   |    ✓    |  ✓   |
 | `personal.edit`         | 個人清單                                                     |  ✓   |    ✓    |  ✓   |
 | `eng.edit`              | 工程追蹤的問題與 worktree 紀錄（含 GitHub 同步 / 匯入 / 建立 issue、移到回收區 / 還原、確認或忽略可疑回報） |  ✓   |    ✓    |  ✓   |
 | `eng.status.manage`     | 工程追蹤的問題 / 工作樹狀態：新增、改名、改色、排序、封存、刪除未使用的自訂狀態（「讓人自己建立」，預設全員） |  ✓   |    ✓    |  ✓   |
@@ -29,6 +29,7 @@
 | `comments.write`        | 任務討論區：留言、回覆、編輯 / 刪除自己的訊息、標記自己發起的討論串已解決（[task-discussion.md](design/task-discussion.md)） |  ✓   |    ✓    |  ✓   |
 | `insights.view`         | 「團隊排程」頁：需要留意的任務與每人每週負載（預設全員可看，root 可收回；[admin-oversight.md](design/admin-oversight.md)） |  ✓   |    ✓    |  ✓   |
 | `automations.manage`    | 建立全域自動化規則（任何任務發生事件、或每天檢查到期 / 逾期時都會檢查），並修改 / 停用 / 刪除**自己建立的**全域規則；單一任務的規則只需 `tasks.edit`。2026-12-02 起預設開放給成員（[automations.md](design/automations.md) §10） |  ✓   |    ✓    |  ✓   |
+| `feedback.manage`       | 回報箱：把回報轉成任務（另需 `tasks.edit`），並可編輯、標記已解決、刪除任何人的回報 |      |    ✓    |  ✓   |
 | `audit.view`            | 後台「稽核紀錄」頁：查看所有重要改動的前後內容               |      |    ✓    |  ✓   |
 | `audit.revert`          | 從稽核紀錄還原改動（另需該項目原本的管理權限，例如還原權限設定需 `permissions.configure`） |      |    ✓    |  ✓   |
 | `members.manage`        | 成員新增 / 停用 / 啟用 / 重設密碼 / 解鎖 / 編輯；角色限 user ↔ manager |      |    ✓    |  ✓   |
@@ -122,7 +123,8 @@ root 在「權限設定」頁勾選 / 取消 manager 與 user 的各項權限，
 | `DELETE /api/tasks/:id/comments/:cid`                          | `comments.write`；刪除他人的訊息另需 `comments.moderate`  |
 | `POST /api/tasks/:id/comments/:rootId/resolve`、`/unresolve`   | `comments.write`；且須為根訊息作者、任務負責人或具 `comments.moderate` |
 | `POST /api/tasks/:id/comments/read`                            | 全員（只更新自己的已讀位置，不受寫入守門）                |
-| 寫入 `/api/feedback*`                                          | `feedback.edit`                                           |
+| 寫入 `/api/feedback*`                                          | `feedback.edit`；修改 / 刪除他人的回報另需 `feedback.manage`（否則 403「只能修改自己回報的項目」） |
+| `POST /api/feedback/:id/convert`、`/unconvert`                 | `feedback.manage` + `tasks.edit`（另受 `feedback.edit` 寫入守門）；轉成任務，見 [report-box.md](design/report-box.md) |
 | 寫入 `/api/personal*`                                          | `personal.edit`                                           |
 | 寫入 `/api/eng/issues*`、`/api/eng/worktree-records*`、`/api/eng/worktrees/pending/*`、`/api/eng/worktrees/paste*` | `eng.edit`（`paste` 為貼上 `git worktree list` 登記；對照 `WRITE_GUARDS`） |
 | `POST / PATCH / DELETE /api/eng/statuses`                      | `eng.status.manage`；內建狀態不可刪除（可封存）、使用中的自訂狀態 → 409（只能封存）、每類至少保留一個未封存狀態 |

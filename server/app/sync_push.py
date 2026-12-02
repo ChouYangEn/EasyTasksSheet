@@ -182,6 +182,7 @@ def parse_push(raw: bytes | str | dict[str, Any]) -> dict[str, Any]:
         if p["status"] is None:
             p["status"] = "done" if p["isDone"] else "todo"
         p["isDone"] = p["status"] == "done"
+    dt.normalize_feedback_items(doc["feedbackItems"])
     issues = []
     for spec in SPECS:
         seen: set[str] = set()

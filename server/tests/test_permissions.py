@@ -40,6 +40,8 @@ def _others_comment(api) -> str:
 PROBES = {
     "tasks.edit": lambda _api: ("POST", "/api/tasks", {"title": "權限測試任務"}),
     "feedback.edit": lambda _api: ("POST", "/api/feedback", {"kind": "bug", "title": "權限測試回饋"}),
+    # 不存在的回報：允許 → 404；拒絕 → 403（權限檢查在找資料之前）
+    "feedback.manage": lambda _api: ("POST", "/api/feedback/999999/convert", {"title": "權限測試轉任務"}),
     "personal.edit": lambda _api: ("POST", "/api/personal", {"title": "權限測試待辦"}),
     "eng.edit": lambda _api: ("POST", "/api/eng/issues", {"title": "權限測試問題"}),
     "projects.create": lambda _api: ("POST", "/api/projects", {"name": _uniq("專案")}),
@@ -143,6 +145,7 @@ def test_matrix_shape():
         "comments.moderate",
         "tasks.lock",
         "automations.manage_all",
+        "feedback.manage",
     }
     assert by_role["root"] - by_role["manager"] == {
         "data.backup_db",

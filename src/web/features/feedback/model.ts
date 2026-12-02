@@ -8,7 +8,7 @@ import {
   type FeedbackUpdateInput,
 } from '../../../shared/feedback.ts';
 
-/** 頁面篩選（存於 URL：kind、status 逗號分隔、month=YYYY-MM） */
+/** 頁面篩選（存於 URL：kind、status 逗號分隔） */
 export type FeedbackFilters = {
   kind: FeedbackKind | null;
   status: FeedbackStatus[];
@@ -25,7 +25,7 @@ export function readFilters(sp: URLSearchParams): FeedbackFilters {
   };
 }
 
-/** 把篩選寫回 URLSearchParams（保留其他參數，如 month、task） */
+/** 把篩選寫回 URLSearchParams（保留其他參數，如 task） */
 export function writeFilters(sp: URLSearchParams, filters: FeedbackFilters): URLSearchParams {
   const next = new URLSearchParams(sp);
   if (filters.kind) next.set('kind', filters.kind);
@@ -45,34 +45,16 @@ export function applyFilters(items: FeedbackItem[], f: FeedbackFilters): Feedbac
 
 export type FeedbackGroups = Record<FeedbackStatus, FeedbackItem[]>;
 
-/** 依狀態分群並排序：未排程（建立新→舊）、已排程（排程日近→遠）、已解決（更新新→舊） */
+/** 依狀態分群並排序：待處理（建立新→舊）、已轉任務（轉換新→舊）、已解決（更新新→舊） */
 export function groupItems(items: FeedbackItem[]): FeedbackGroups {
-  const groups: FeedbackGroups = { open: [], scheduled: [], resolved: [] };
+  const groups: FeedbackGroups = { open: [], converted: [], resolved: [] };
   for (const item of items) groups[item.status].push(item);
   groups.open.sort((a, b) => b.createdAt - a.createdAt || b.id - a.id);
-  groups.scheduled.sort(
-    (a, b) => (a.scheduledDate ?? '').localeCompare(b.scheduledDate ?? '') || a.id - b.id,
+  groups.converted.sort(
+    (a, b) => (b.convertedAt ?? b.updatedAt) - (a.convertedAt ?? a.updatedAt) || b.id - a.id,
   );
   groups.resolved.sort((a, b) => b.updatedAt - a.updatedAt || b.id - a.id);
   return groups;
-}
-
-/** 依排程日分組（月曆用），同日依類型、建立時間排序 */
-export function itemsByDate(items: FeedbackItem[]): Map<string, FeedbackItem[]> {
-  const map = new Map<string, FeedbackItem[]>();
-  for (const item of items) {
-    if (!item.scheduledDate) continue;
-    const list = map.get(item.scheduledDate) ?? [];
-    list.push(item);
-    map.set(item.scheduledDate, list);
-  }
-  for (const list of map.values()) {
-    list.sort(
-      (a, b) =>
-        Number(a.status === 'resolved') - Number(b.status === 'resolved') || a.createdAt - b.createdAt,
-    );
-  }
-  return map;
 }
 
 /** 樂觀更新：在前端套用 PATCH 並以與後端相同規則推導狀態 */
@@ -80,6 +62,22 @@ export function applyPatch(item: FeedbackItem, patch: FeedbackUpdateInput, now =
   const { resolved, ...fields } = patch;
   const next = { ...item, ...fields, updatedAt: now } as FeedbackItem;
   const isResolved = resolved ?? item.status === 'resolved';
-  next.status = deriveFeedbackStatus(isResolved, next.scheduledDate);
+  next.status = deriveFeedbackStatus(isResolved, next.taskId);
   return next;
+}
+
+/** 可否修改（編輯、解決、刪除）：回報者本人，或有 feedback.manage */
+export const canModify = (item: FeedbackItem, meId: number | null | undefined, canManage: boolean) =>
+  canManage || (meId != null && item.reporterId === meId);
+
+/** 可否轉成任務：有權限、尚未轉換（或轉出的任務已刪除）、未解決 */
+export const canConvert = (item: FeedbackItem, canManage: boolean) =>
+  canManage && item.status !== 'resolved' && (item.taskId == null || !!item.taskDeleted);
+
+/** 轉成任務對話框的預填描述：回報內容 + 來源說明（回報人、回報日） */
+export function convertDescription(item: FeedbackItem, reporter: string | null | undefined): string {
+  const d = new Date(item.createdAt);
+  const when = `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+  const source = `（來自回報箱，回報人：${reporter || '—'}，${when} 回報）`;
+  return item.body.trim() ? `${item.body.trim()}\n\n${source}` : source;
 }

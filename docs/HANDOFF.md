@@ -34,12 +34,13 @@ TasksSheets 是給實驗室內部用的多人任務 / 專案管理網站。本�
 | 頁面（路由）                          | 功能                                                                                                                 |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | 總覽 `/`                              | 每位成員的進行中任務卡、近三週完成 / 處理件數；語氣中性、不排名（[product-principles.md](product-principles.md)）；「工程問題」區塊（未結案數 + 最近更新 5 筆，點一筆開到 `/eng?issue=<id>`，[design/gantt-overview.md §B6](design/gantt-overview.md)）   |
-| 任務 `/tasks/list` `kanban` `gantt`   | 清單（就地編輯、快速新增、自訂欄位、拖曳列換群組 / 排序；標題旁徽章放不下時收成「+N」）、看板（拖曳改狀態與排序）、甘特圖；可直接管理狀態與專案。詳情抽屜：相關任務（`task_relations`，0013）與複製任務（`features/task_relations.py`，[design/task-list.md §13](design/task-list.md)）、待辦清單 checklist（`task_checklist_items` 0014，列表 / 看板顯示 ☑ 3/5 徽章，[design/task-list.md §16](design/task-list.md)）、下方討論區（討論串、@提及、未讀徽章）與描述鎖定（[task-discussion.md](design/task-discussion.md)） |
+| 任務 `/tasks/list` `kanban` `gantt` `calendar` | 清單（就地編輯、快速新增、自訂欄位、拖曳列換群組 / 排序；標題旁徽章放不下時收成「+N」）、看板（拖曳改狀態與排序）、甘特圖；可直接管理狀態與專案。詳情抽屜：相關任務（`task_relations`，0013）與複製任務（`features/task_relations.py`，[design/task-list.md §13](design/task-list.md)）、待辦清單 checklist（`task_checklist_items` 0014，列表 / 看板顯示 ☑ 3/5 徽章，[design/task-list.md §16](design/task-list.md)）、下方討論區（討論串、@提及、未讀徽章）與描述鎖定（[task-discussion.md](design/task-discussion.md)） |
 | 延遲鏈 `/tasks/delay-link`          | 任務依賴（前置任務 → 等待中的任務，禁止循環）、看板琥珀色「等待中 · 預計延後 N 天」、整條依賴鏈與最長延遲路徑（[design/delay-link.md](design/delay-link.md)） |
 | 甘特圖依賴 / 任務「只看」             | 甘特圖畫依賴箭頭、等待中與時程衝突標示（琥珀色、提示寫出兩個日期與差幾天），右上「顯示依賴」開關記住選擇；任務區 FilterBar「只看」條件（網址 `focus`：時程衝突 / 關鍵前置任務 / 逾期 / 7 天內到期 / 一陣子沒更新 / 尚未排程），清單 / 看板 / 甘特圖共用；總覽「逾期 查看 →」帶 `focus=overdue`（[design/admin-oversight.md](design/admin-oversight.md)） |
 | 團隊排程 `/insights`                  | 「需要留意」六類任務（數字與「只看」筆數一致、可在清單開啟）＋每人每週負載表（件數、剩餘工時、中性色「偏滿」、點格看明細）；`insights.view`（預設全員）；不發通知、不自動改日期（[design/admin-oversight.md](design/admin-oversight.md)） |
 | 甘特圖拖曳排程 `/tasks/gantt`         | 未排程任務拖到時間軸即排程（預設天數依預估工時、拖到別人的列同時改指派、鍵盤拖曳、可復原；純前端，沿用 `PATCH /api/tasks/:id`；規格見 [design/gantt-overview.md §A7](design/gantt-overview.md)） |
-| 問題回饋 `/feedback`                  | 回饋 / 問題清單與月曆排程（拖曳排程）                                                                                |
+| 任務月曆 `/tasks/calendar`            | 任務第四個檢視：月 / 週、週一起始、跨日色條（跨週切段、堆疊、「+N 更多」展開）、顏色依專案 / 狀態、逾期與今天到期沿用 DueDate 語意；拖整條平移、拖兩端改開始日 / 到期日、未排程側欄拖入設定到期日（樂觀更新、失敗還原、可復原、即時同步）；`D` 改日期、`Alt+方向鍵` 移動；共用 FilterBar 與「只看」（[design/task-calendar.md](design/task-calendar.md)，純前端） |
+| 回報箱 `/feedback`                    | 原「問題回饋」：成員丟問題回報 / 建議，管理者「轉成任務」（同一 transaction 建任務、寫稽核、回報標記已轉任務並互相連結，可復原）或標記已解決；成員只能改自己的回報（`feedback.manage`）；舊排程日保留顯示「原排程」；月曆已移到任務月曆（[design/report-box.md](design/report-box.md)，0026） |
 | 個人清單 `/me`                        | 我的任務、釘選、自由待辦（含延後 / 取消等小狀態）；「產生匯報報告」依日期區間彙整完成事項（`personal_report.py`、`personal_items.done_at` 0020，規格見 [design/personal.md §10](design/personal.md)） |
 | 個人設定 `/settings`                  | 改顯示名稱、帳號、密碼（改密碼後其他裝置登出）；「通知方式」：每類事件分別勾站內 / Email、每日提醒時間、桌面通知（本瀏覽器）、Email 與即時 / 每日摘要 / 關閉、寄測試信（[design/notifications.md](design/notifications.md)） |
 | 通知中心（頂欄鈴鐺）                  | 未讀數、通知清單（全部 / 未讀、全部標為已讀、載入更多），點一則開啟任務抽屜並標為已讀；SSE 即時更新（只送給收件人本人）；每日到期 / 逾期提醒；已讀 90 天、未讀 365 天後清除（[design/notifications.md](design/notifications.md) §15，0025） |
@@ -54,7 +55,7 @@ TasksSheets 是給實驗室內部用的多人任務 / 專案管理網站。本�
 | 全站                                  | 即時同步（SSE）、在線感知（頂欄雲朵頭像）、站內通知鈴鐺、登入逾時與鎖定                                              |
 | 全站外觀                              | 設計 token 與共用元件集中在 `src/web/styles`、`src/web/ui`；英數用隨站附帶的 Inter、中文用系統字型；2026-12 做過一輪視覺精修（[design/ui-polish.md](design/ui-polish.md)）。新頁面的卡片、輔助文字、捲軸等請照該文件第 8 節 |
 | 全站日期選擇 / 到期日顏色             | 所有日期欄位共用 `ui/DatePicker`（可打「明天」「下週五」「+3」、快捷選項、週一起始月曆、鍵盤操作；開始 / 到期成對的欄位標出區間：兩端實心、中間連續色帶、滑鼠 / 鍵盤 / 打字即時預覽、上方「開始 → 結束 · N 天」摘要，甘特與稽核另有一次填兩端的快捷區間）；到期日在清單、看板、抽屜、個人清單、甘特、總覽統一標色：逾期＝overdue 色、今天到期＝warning 色、已完成不標（`ui/DueDate`、`lib/dates.ts`，[design/date-picker.md](design/date-picker.md)） |
-| 全站復原 / 重做                       | `Ctrl+Z` / `Ctrl+Shift+Z`（頂欄按鈕）：任務編輯 / 拖曳 / 新增 / 刪除、個人待辦、回饋新增；純記憶體（[design/undo.md](design/undo.md)） |
+| 全站復原 / 重做                       | `Ctrl+Z` / `Ctrl+Shift+Z`（頂欄按鈕）：任務編輯 / 拖曳 / 新增 / 刪除（含月曆改日期）、個人待辦、回報新增與轉成任務；純記憶體（[design/undo.md](design/undo.md)） |
 
 ## 2. 技術架構與目錄地圖
 
@@ -67,7 +68,7 @@ server/
   cli.py                 管理指令：user-add / backup / restore / export / import / sync-push / scan-worktrees / attachments-prune
   sync_client.py         sync-push 本機端
   e2e_setup.py           E2E 前建立專用 DB 與固定帳號
-  migrations/            0000_init.sql … 0025_inbox.sql（共 26 個，下一個編號 0026），啟動時自動套用
+  migrations/            0000_init.sql … 0026_report_box.sql（共 27 個，下一個編號 0027），啟動時自動套用
   app/
     main.py / app.py     組裝 app、掛全部 router、middleware（CSRF、登入、寫入權限守門）
     config.py            唯一的環境變數來源（預設值、驗證）
@@ -100,7 +101,8 @@ docs/                    規格與說明；docs/design/ 為各頁面介面規格
 | 登入 / 帳號   | `auth.py`、`profile.py`                    | `auth/`、`settings/`          |
 | 任務 / 專案 / 狀態 / 自訂欄位 | `tasks.py`、`projects.py`、`properties.py` | `tasks/`、`kanban/`、`gantt/` |
 | 總覽          | `overview.py`、`_overview_compute.py`      | `overview/`                   |
-| 回饋 / 月曆   | `feedback.py`                              | `feedback/`、`calendar/`      |
+| 回報箱        | `feedback.py`（轉成任務共用 `tasks.insert_task`；0026） | `feedback/`（含任務詳情的 `SourceReportLink`） |
+| 任務月曆      | （沿用 `tasks.py`）                        | `task-calendar/`（`model.ts` 排版與拖曳換算）、`calendar/dates.ts`（日期文字） |
 | 個人清單      | `personal.py`                              | `personal/`                   |
 | 工程追蹤      | `eng.py`、`eng_status.py`、`eng_attach.py`、`eng_paste.py`（+ `worktree_paste.py` 解析器、`worktree_path.py` 路徑編碼 / 亂碼比對、`worktree_scan.py` 掃描） | `eng/`（`projectModel.ts` 專案篩選）；總覽的 `overview/EngIssues.tsx` |
 | 成員 / 權限   | `admin.py`、`users.py`、`permissions_admin.py` | `admin/`                  |
@@ -262,14 +264,14 @@ npx prettier --check .
 10. 同步依各電腦時鐘判斷新舊，時鐘誤差大會誤判；同步單向，中央變更不回寫。
 11. 在線感知：多分頁以最後回報為準；重啟後即時狀態全部視為離線。
 12. 匯入「取代全部」後可能留下沒有對應問題的附件檔，用 `python -m server.cli attachments-prune` 清除。
-13. 稽核紀錄（feat/audit-log，[audit-log.md](design/audit-log.md)）：留言、描述鎖定、待辦清單、相關任務、依賴已接入（範圍見 audit-log.md「記錄範圍」）；匯入與同步只記一筆摘要、不可逐筆還原，同步衝突的手動處理不記錄；個人待辦、問題回饋、工程追蹤不記錄；專案與成員的「建立」、狀態「改移並刪除」不可還原；保留 `AUDIT_RETENTION_DAYS`（預設 365）天後自動刪除。即時更新沿用各資料本身的變更流水（不另寫 `audit` 流水）。
+13. 稽核紀錄（feat/audit-log，[audit-log.md](design/audit-log.md)）：留言、描述鎖定、待辦清單、相關任務、依賴已接入（範圍見 audit-log.md「記錄範圍」）；匯入與同步只記一筆摘要、不可逐筆還原，同步衝突的手動處理不記錄；個人待辦、回報箱（轉成任務建立的任務有記錄）、工程追蹤不記錄；專案與成員的「建立」、狀態「改移並刪除」不可還原；保留 `AUDIT_RETENTION_DAYS`（預設 365）天後自動刪除。即時更新沿用各資料本身的變更流水（不另寫 `audit` 流水）。
 13a. 自動化規則（[design/automations.md](design/automations.md)）：只有任務 API 的建立 / 修改會觸發（匯入、sync-push、稽核還原、狀態改移不觸發）；復原（Ctrl+Z）不會回溯自動化做的改動；規則不隨 JSON 匯出 / sync-push，取代全部匯入會清除規則；日期觸發（到期前 N 天 / 已逾期 / 開始日）每天只在固定時間檢查一次（不是即時；新建的「已逾期」規則會在下一次檢查時對目前已逾期的任務各觸發一次），見設計文件 §13；全域規則開放給成員後沒有審核機制，只保護「不能改別人的」；Email / webhook 動作已加上（「通知成員」「貼到頻道」，見 [design/notifications.md](design/notifications.md)）。
 14. 任務討論區：留言**不透過 sync-push 同步**；JSON 匯出 / 匯入有帶留言（`taskComments`），但**不含各人的已讀位置**（匯入後未讀徽章重新計算）；@提及除了未讀徽章，成員填了 Email 時也會寄信（[design/notifications.md](design/notifications.md)；手機推播 / Telegram 等屬第二期）；「與我有關」篩選只看已載入的討論串；軟刪除的訊息內容仍留在資料庫與匯出檔；資料管理頁尚未顯示留言的匯入統計（API 回應有 `taskComments`）。描述鎖定只在詳情抽屜切換（快速新增未提供「建立後鎖定」）。見 [design/task-discussion.md](design/task-discussion.md) §9。
 
 **UI 小瑕疵（依 PROGRESS，未重驗）**
 
 15. 部分頁面失敗仍用頁內提示列而非 toast；編輯衝突「採用」鈕未做。
-16. 看板 PinButton 一直顯示；768–1023px 回饋頁拖曳時「取消排程」放置列未做（鍵盤可取消）。
+16. 看板 PinButton 一直顯示。任務月曆拖曳時不會自動換月（跨月請先切換期間或按 `D`），也不標示依賴（[design/task-calendar.md](design/task-calendar.md) §8）。
 17. 甘特圖：長條起點在畫面左側外時，條內標題被切；768 寬時分組標頭同時有逾期 Badge，成員名稱會被截斷。
 
 **任務依賴（feat/delay-link，[design/delay-link.md](design/delay-link.md)）**
@@ -310,7 +312,7 @@ npx prettier --check .
 
 1. **後端 router**：在 `server/app/features/<name>.py` 建 `APIRouter`，於 `server/app/app.py` 以 `app.include_router(<name>.router, prefix="/api/<name>")` 掛上；請求內容用 pydantic 驗證（`schemas.py` 或該檔內），錯誤用 `errors.py` 的 `HttpError`。需登入的路由預設就受 `api_guard` 保護；免登入的要加進 `PUBLIC_PATHS`（慎用）。
 2. **寫入要記變更流水**：在 transaction 內呼叫 `record_change(conn, entity_type, id, action, actor, t)`，SSE 才會推給其他使用者；前端 `src/web/lib/sync.ts` 的 `ENTITY_QUERY_KEYS` 依 `entity_type` 重抓對應查詢（新的 entity_type 要在此登記）。
-3. **migration 編號**：在 `server/migrations/` 新增下一個編號（目前為 `0026_<說明>.sql`）（四位數字連號，**已合併的 migration 不要修改**）。純 SQL，語句可用 `--> statement-breakpoint` 分隔；啟動時自動套用。需要的 trigger / uid 欄位參考 `0005_uid.sql`。
+3. **migration 編號**：在 `server/migrations/` 新增下一個編號（目前為 `0027_<說明>.sql`）（四位數字連號，**已合併的 migration 不要修改**）。純 SQL，語句可用 `--> statement-breakpoint` 分隔；啟動時自動套用。需要的 trigger / uid 欄位參考 `0005_uid.sql`。
 4. **權限 capability 登錄**：在 `server/app/permissions.py` 的 `CAPABILITIES` 加入 `名稱: 最低角色`，在 `CAPABILITY_INFO` 補中文名稱 / 說明 / 分組；端點用 `Depends(require("名稱"))`；寫入類的一般協作路徑則加進 `WRITE_GUARDS`。受保護項目加進 `PROTECTED_CAPABILITIES`。前端名稱表 `src/shared/permissions.ts` 要同步（pytest 會比對兩邊一致）。新 capability 不需 migration，自動採預設。更新 [permissions.md](permissions.md) 的矩陣。
 5. **前端 feature 資料夾**：`src/web/features/<name>/` 放頁面元件、`api.ts`（fetch 與 TanStack Query hooks）、`model.ts`（純邏輯，附 `model.test.ts`）、`<name>.css`；在 `src/web/routes.tsx` 註冊路由、`src/shared/<name>.ts` 放 zod schema；導覽項目依 capability 以 `useCan()` 顯示。
 6. **介面規格**：先在 `docs/design/<name>.md` 寫規格（現有 19 份可參考）。
@@ -339,6 +341,8 @@ npx prettier --check .
 | [design/date-picker.md](design/date-picker.md)  | 共用日期選擇器、文字解析、到期日語意顏色     |
 | [design/admin-oversight.md](design/admin-oversight.md) | 甘特圖依賴顯示、任務「只看」條件、團隊排程（需要留意、每週負載） |
 | [research/admin-oversight.md](research/admin-oversight.md) | 管理視角研究報告全文（ClickUp / monday / Notion 等做法與口碑、第二期候選） |
+| [design/task-calendar.md](design/task-calendar.md) | 任務月曆檢視：版面、色條排版、拖曳改日期、鍵盤替代、響應式 |
+| [design/report-box.md](design/report-box.md) | 回報箱（原問題回饋）：名稱、狀態、轉成任務、權限、既有排程資料、匯出入與同步 |
 | [design/notifications.md](design/notifications.md) | 通知：站內通知中心（§15，不需外部帳號）、Email（SMTP）、聊天頻道 webhook、每人偏好、自動化通知動作；含 Gmail 應用程式密碼與各聊天工具 webhook 的設定教學、為什麼不用 Teams webhook 與 Teams 頻道信箱（§16） |
 | [research/integrations.md](research/integrations.md) | 串聯外部服務研究報告全文（Email 服務、聊天 / 推播、LINE、iCal 的比較與 152 的網路條件） |
 | `../PROGRESS.md`、`../PLAN.md`                   | 進度與原始規劃（PLAN 內的 TS 後端為歷史紀錄） |

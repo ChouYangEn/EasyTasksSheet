@@ -40,7 +40,7 @@
 - 格式版本 `schemaVersion` = 2（加入待辦清單、關聯、依賴、討論區、描述鎖定欄位、成員 inOverview、個人清單 doneAt）。
   匯入同時接受 1 與 2：版本 1 的舊檔缺少的鍵 / 欄位以預設值匯入；比系統新的版本會被拒絕並提示「請先更新系統」。
 - 匯出：users（不含密碼雜湊；含 inOverview、email）、statuses、projects、propertyDefs、tasks（含軟刪除，帶 deletedAt；含描述鎖定
-  descriptionLocked / lockedByUsername / lockedAt）、taskChecklistItems（任務待辦清單，以任務 uid 關聯）、feedbackItems、
+  descriptionLocked / lockedByUsername / lockedAt）、taskChecklistItems（任務待辦清單，以任務 uid 關聯）、feedbackItems（回報箱；`taskUid` / `convertedAt` / `convertedByUsername` 為轉成任務的關聯，舊狀態 `scheduled` 匯入時改為 `open`，見 [../sync.md](../sync.md)「回報箱」）、
   personalItems、manualIssues、worktreeRecords、engGithubLinks、taskRelations（相關任務，以兩端任務 uid 表示）、
   taskDependencies（任務依賴，以兩端任務 uid 表示；成環者匯入時略過並列出原因，見 delay-link.md）、
   taskComments（任務討論區，見 task-discussion.md；父留言須同任務且為根訊息、replyTo 須同串，違規者略過並列出原因；

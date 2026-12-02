@@ -193,6 +193,56 @@ async def list_tasks(request: Request):
     return items
 
 
+def insert_task(
+    conn: sqlite3.Connection,
+    user: Any,
+    fields: dict[str, Any],
+    custom: dict[str, Any] | None,
+    t: int,
+    *,
+    audit_note: str | None = None,
+) -> tuple[int, Any]:
+    """在 transaction 內建立任務（POST /api/tasks 與回報箱「轉成任務」共用）：補預設專案 / 狀態 / 排序、
+    寫變更流水與稽核、執行自動化規則。回傳 (任務 id, 自動化結果)；呼叫端在 commit 後執行 auto.run_after_commit。"""
+    uid = user["id"]
+    _check_refs(conn, fields)
+    if "projectId" not in fields:
+        r = conn.execute("SELECT id FROM projects WHERE is_archived = 0 ORDER BY sort_order, id LIMIT 1").fetchone()
+        if r:
+            fields["projectId"] = r["id"]
+    if "statusId" not in fields:
+        r = conn.execute("SELECT id FROM statuses ORDER BY sort_order, id LIMIT 1").fetchone()
+        if r:
+            fields["statusId"] = r["id"]
+    if "projectId" not in fields or "statusId" not in fields:
+        raise bad_request("尚未建立專案或狀態")
+    if "sortOrder" not in fields:
+        fields["sortOrder"] = next_sort_order(conn, "tasks")
+    merged = merge_custom_values(conn, fields["projectId"], {}, custom) if custom else {}
+    # 以 done 類別狀態建立 → 視為此刻完成
+    completed_at = t if _is_done(conn, fields["statusId"]) else None
+    lock_sets: dict[str, Any] = {}
+    _apply_lock(fields, lock_sets, uid, t)
+    fields.pop("descriptionLocked", None)
+    cols = [_COLUMNS[k] for k in fields] + [*lock_sets] + [
+        "custom",
+        "created_by",
+        "updated_by",
+        "created_at",
+        "updated_at",
+        "completed_at",
+    ]
+    values = [*fields.values(), *lock_sets.values(), json.dumps(merged, ensure_ascii=False), uid, uid, t, t, completed_at]
+    cur = conn.execute(f"INSERT INTO tasks ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})", tuple(values))
+    tid = int(cur.lastrowid)  # type: ignore[arg-type]
+    record_change(conn, "task", tid, "create", uid, t)
+    row = conn.execute("SELECT * FROM tasks WHERE id = ?", (tid,)).fetchone()
+    audit_events.task_created(conn, user, row, t, note=audit_note)
+    # 自動化規則（docs/design/automations.md）：同一個 transaction 內執行，回應已含規則造成的改動
+    auto = automations.on_task_written(conn, None, row, uid, t)
+    return tid, auto
+
+
 @router.post("")
 async def create_task(request: Request):
     ctx = get_ctx(request)
@@ -203,44 +253,8 @@ async def create_task(request: Request):
     if "descriptionLocked" in fields and not can(ctx.user, "tasks.lock", ctx.db):
         raise denied()
     with ctx.db.tx() as conn:
-        _check_refs(conn, fields)
-        if "projectId" not in fields:
-            r = conn.execute("SELECT id FROM projects WHERE is_archived = 0 ORDER BY sort_order, id LIMIT 1").fetchone()
-            if r:
-                fields["projectId"] = r["id"]
-        if "statusId" not in fields:
-            r = conn.execute("SELECT id FROM statuses ORDER BY sort_order, id LIMIT 1").fetchone()
-            if r:
-                fields["statusId"] = r["id"]
-        if "projectId" not in fields or "statusId" not in fields:
-            raise bad_request("尚未建立專案或狀態")
-        if "sortOrder" not in fields:
-            fields["sortOrder"] = next_sort_order(conn, "tasks")
-        merged = merge_custom_values(conn, fields["projectId"], {}, custom) if custom else {}
         t = ctx.now()
-        # 以 done 類別狀態建立 → 視為此刻完成
-        completed_at = t if _is_done(conn, fields["statusId"]) else None
-        lock_sets: dict[str, Any] = {}
-        _apply_lock(fields, lock_sets, uid, t)
-        fields.pop("descriptionLocked", None)
-        cols = [_COLUMNS[k] for k in fields] + [*lock_sets] + [
-            "custom",
-            "created_by",
-            "updated_by",
-            "created_at",
-            "updated_at",
-            "completed_at",
-        ]
-        values = [*fields.values(), *lock_sets.values(), json.dumps(merged, ensure_ascii=False), uid, uid, t, t, completed_at]
-        cur = conn.execute(
-            f"INSERT INTO tasks ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})", tuple(values)
-        )
-        tid = int(cur.lastrowid)  # type: ignore[arg-type]
-        record_change(conn, "task", tid, "create", uid, t)
-        row = conn.execute("SELECT * FROM tasks WHERE id = ?", (tid,)).fetchone()
-        audit_events.task_created(conn, ctx.user, row, t)
-        # 自動化規則（docs/design/automations.md）：同一個 transaction 內執行，回應已含規則造成的改動
-        auto = automations.on_task_written(conn, None, row, uid, t)
+        tid, auto = insert_task(conn, ctx.user, fields, custom, t)
         out = task_out(conn, tid, uid, t)
     auto.run_after_commit(ctx.db)
     return JSONResponse(out, status_code=201)

@@ -16,6 +16,7 @@ const paths = {
   plus: 'M12 5v14M5 12h14',
   chevronDown: 'M6 9l6 6 6-6',
   chevronRight: 'M9 6l6 6-6 6',
+  chevronLeft: 'M15 6l-6 6 6 6',
   chevronsLeft: 'M11 17l-5-5 5-5M18 17l-5-5 5-5',
   chevronsRight: 'M13 17l5-5-5-5M6 17l5-5-5-5',
   x: 'M18 6L6 18M6 6l12 12',

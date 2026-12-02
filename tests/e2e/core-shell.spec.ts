@@ -12,7 +12,7 @@ const NEW_PASSWORD = 'e2e-newbie-changed-1';
 // 走訪只確認 URL 與頁面標題（h1）存在；頁面內容由各功能軌道實作，不在此假設
 const NAV_PAGES: { link: string; url: RegExp }[] = [
   { link: '總覽', url: /\/$/ },
-  { link: '問題回饋', url: /\/feedback$/ },
+  { link: '回報箱', url: /\/feedback$/ },
   { link: '個人清單', url: /\/me$/ },
   { link: '工程追蹤', url: /\/eng$/ },
 ];
@@ -21,6 +21,7 @@ const TASK_VIEWS: { link: string; url: RegExp }[] = [
   { link: '清單', url: /\/tasks\/list/ },
   { link: '看板', url: /\/tasks\/kanban/ },
   { link: '甘特圖', url: /\/tasks\/gantt/ },
+  { link: '月曆', url: /\/tasks\/calendar/ },
 ];
 
 const expectPageTitle = async (page: Page) => {

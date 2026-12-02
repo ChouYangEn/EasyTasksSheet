@@ -160,20 +160,25 @@ SPECS: tuple[Spec, ...] = (
     Spec(
         "feedbackItems",
         "feedback_items",
-        "問題回饋",
+        "回報箱",
         "feedback",
         (
             F("projectUid", "project_id", "ref", True, "projects"),
             F("kind", "kind", "str", extra=("problem", "feedback")),
             F("title", "title", "str", extra=500),
             F("body", "body", "str", extra=100_000),
-            F("status", "status", "str", extra=("open", "scheduled", "resolved")),
+            # scheduled 為 0026 之前的舊狀態：讀入時由 normalize_feedback_items 改為 open（排程日照常保留）
+            F("status", "status", "str", extra=("open", "scheduled", "converted", "resolved")),
             F("scheduledDate", "scheduled_date", "date", True),
             F("reporterUsername", "reporter_id", "user", True),
             F("assigneeUsername", "assignee_id", "user", True),
             F("updatedByUsername", "updated_by", "user", True),
             _CREATED,
             _UPDATED,
+            # 回報箱「轉成任務」（0026）：以任務 uid 關聯；舊匯出檔沒有時為未轉換
+            F("taskUid", "task_id", "ref", True, "tasks", default=None),
+            _ts_default("convertedAt", "converted_at"),
+            F("convertedByUsername", "converted_by", "user", True, default=None),
         ),
         title="title",
     ),

@@ -8,24 +8,28 @@ import {
 } from '../../../shared/feedback.ts';
 import { errorMessage } from '../../lib/api.ts';
 import { todayString } from '../../lib/format.ts';
-import { useUsers, useUsersById } from '../../lib/hooks.ts';
+import { useProjects, useUsers, useUsersById } from '../../lib/hooks.ts';
+import { openTask } from '../../lib/openTask.ts';
+import { notifySuccess } from '../../lib/toast.ts';
 import {
   Alert,
   Avatar,
   Badge,
   Button,
+  DateInput,
   Dialog,
   Field,
-  DateInput,
   Input,
   Select,
   Textarea,
   UpdatedAt,
 } from '../../ui/index.ts';
-import { useDeleteFeedback, useUpdateFeedback } from './api.ts';
+import { formatShortYmd } from '../../lib/dates.ts';
+import { useConvertFeedback, useDeleteFeedback, useUpdateFeedback } from './api.ts';
 import { KindSegmented } from './FeedbackList.tsx';
+import { convertDescription } from './model.ts';
 
-const STATUS_TONE = { open: 'neutral', scheduled: 'accent', resolved: 'success' } as const;
+const STATUS_TONE = { open: 'neutral', converted: 'accent', resolved: 'success' } as const;
 const UNASSIGNED = 0;
 
 type Draft = {
@@ -33,7 +37,6 @@ type Draft = {
   title: string;
   body: string;
   assigneeId: number | null;
-  scheduledDate: string;
 };
 
 const toDraft = (item: FeedbackItem): Draft => ({
@@ -41,7 +44,6 @@ const toDraft = (item: FeedbackItem): Draft => ({
   title: item.title,
   body: item.body,
   assigneeId: item.assigneeId,
-  scheduledDate: item.scheduledDate ?? '',
 });
 
 /** 只取出有改動的欄位（PATCH 只送改動欄位） */
@@ -51,44 +53,53 @@ function diff(item: FeedbackItem, d: Draft): FeedbackUpdateInput {
   if (d.title.trim() !== item.title) patch.title = d.title.trim();
   if (d.body !== item.body) patch.body = d.body;
   if (d.assigneeId !== item.assigneeId) patch.assigneeId = d.assigneeId;
-  if ((d.scheduledDate || null) !== item.scheduledDate) patch.scheduledDate = d.scheduledDate || null;
   return patch;
 }
 
-function EditForm({
-  item,
-  onClose,
-  onDelete,
-}: {
-  item: FeedbackItem;
-  onClose: () => void;
-  onDelete: () => void;
-}) {
-  const [draft, setDraft] = useState(() => toDraft(item));
-  const update = useUpdateFeedback();
+function useAssigneeOptions(current: number | null) {
   const users = useUsers();
-  const usersById = useUsersById();
-  const patch = diff(item, draft);
-  const dirty = Object.keys(patch).length > 0;
-  const titleError = draft.title.trim() ? undefined : '請輸入標題';
-  const reporter = item.reporterId != null ? usersById.get(item.reporterId)?.displayName : undefined;
-  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
-
-  const save = () => {
-    if (!dirty || titleError) return;
-    update.mutate({ id: item.id, ...patch }, { onSuccess: onClose });
-  };
-
-  const assigneeOptions = [
+  return [
     { value: UNASSIGNED, label: '未指派', leading: <Avatar size="xs" tooltip={false} /> },
     ...(users.data ?? [])
-      .filter((u) => u.isActive || u.id === item.assigneeId)
+      .filter((u) => u.isActive || u.id === current)
       .map((u) => ({
         value: u.id,
         label: u.displayName,
         leading: <Avatar user={u} size="xs" tooltip={false} />,
       })),
   ];
+}
+
+/** 編輯（回報者本人或管理者）/ 唯讀查看（其他人） */
+function EditForm({
+  item,
+  readOnly,
+  onClose,
+  onDelete,
+  onConvert,
+}: {
+  item: FeedbackItem;
+  readOnly: boolean;
+  onClose: () => void;
+  onDelete: () => void;
+  onConvert: (() => void) | null;
+}) {
+  const [draft, setDraft] = useState(() => toDraft(item));
+  const update = useUpdateFeedback();
+  const usersById = useUsersById();
+  const patch = diff(item, draft);
+  const dirty = !readOnly && Object.keys(patch).length > 0;
+  const titleError = draft.title.trim() ? undefined : '請輸入標題';
+  const reporter =
+    item.reporterName ?? (item.reporterId != null ? usersById.get(item.reporterId)?.displayName : undefined);
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
+  const assigneeOptions = useAssigneeOptions(item.assigneeId);
+
+  const save = () => {
+    if (!dirty || titleError) return;
+    update.mutate({ id: item.id, ...patch }, { onSuccess: onClose });
+  };
+  const noun = FEEDBACK_KIND_LABELS[item.kind];
 
   return (
     <Dialog
@@ -96,28 +107,43 @@ function EditForm({
       size="md"
       dirty={dirty}
       onClose={onClose}
-      title={item.kind === 'problem' ? '編輯問題' : '編輯回饋'}
+      title={readOnly ? noun : `編輯${noun}`}
       actions={
         <>
           <div className="fb-dialog-meta">
-            <Button variant="ghost" size="sm" className="fb-danger-text" onClick={onDelete}>
-              刪除
-            </Button>
+            {!readOnly && (
+              <Button variant="ghost" size="sm" className="fb-danger-text" onClick={onDelete}>
+                刪除
+              </Button>
+            )}
             <span className="fb-dialog-footer-info">
               回報者 {reporter ?? '—'} · <UpdatedAt at={item.updatedAt} by={item.updatedBy} prefix="更新於" />
             </span>
           </div>
-          <Button variant="secondary" onClick={onClose}>
-            取消
-          </Button>
-          <Button
-            variant="primary"
-            disabled={!dirty || !!titleError}
-            loading={update.isPending}
-            onClick={save}
-          >
-            儲存
-          </Button>
+          {onConvert && (
+            <Button variant="secondary" onClick={onConvert}>
+              轉成任務…
+            </Button>
+          )}
+          {readOnly ? (
+            <Button variant="primary" onClick={onClose}>
+              完成
+            </Button>
+          ) : (
+            <>
+              <Button variant="secondary" onClick={onClose}>
+                取消
+              </Button>
+              <Button
+                variant="primary"
+                disabled={!dirty || !!titleError}
+                loading={update.isPending}
+                onClick={save}
+              >
+                儲存
+              </Button>
+            </>
+          )}
         </>
       }
     >
@@ -129,6 +155,7 @@ function EditForm({
         }}
       >
         {update.isError && <Alert tone="danger">{errorMessage(update.error)}</Alert>}
+        {readOnly && <p className="fb-readonly-note">只有回報者本人或管理者可以修改這則回報。</p>}
         <div className="ui-field">
           <span className="ui-label">類型</span>
           <KindSegmented<FeedbackKind>
@@ -138,33 +165,166 @@ function EditForm({
               value: k,
               label: FEEDBACK_KIND_LABELS[k],
             }))}
-            onChange={(k) => set('kind', k)}
+            onChange={(k) => !readOnly && set('kind', k)}
           />
         </div>
-        <Field label="標題" error={titleError}>
-          <Input value={draft.title} onChange={(e) => set('title', e.target.value)} data-autofocus />
+        <Field label="標題" error={readOnly ? undefined : titleError}>
+          <Input
+            value={draft.title}
+            readOnly={readOnly}
+            onChange={(e) => set('title', e.target.value)}
+            data-autofocus
+          />
         </Field>
         <Field label="內容">
-          <Textarea rows={6} value={draft.body} onChange={(e) => set('body', e.target.value)} />
+          <Textarea
+            rows={6}
+            value={draft.body}
+            readOnly={readOnly}
+            onChange={(e) => set('body', e.target.value)}
+          />
         </Field>
         <div className="fb-form-row">
           <Field label="負責人">
             <Select<number>
               options={assigneeOptions}
               value={draft.assigneeId ?? UNASSIGNED}
+              disabled={readOnly}
               onChange={(v) => set('assigneeId', v === UNASSIGNED ? null : v)}
             />
           </Field>
-          <Field label="排程日">
-            <DateInput value={draft.scheduledDate} onChange={(v) => set('scheduledDate', v)} />
+          <div className="ui-field">
+            <span className="ui-label">狀態</span>
+            <span>
+              <Badge tone={STATUS_TONE[item.status]}>{FEEDBACK_STATUS_LABELS[item.status]}</Badge>
+            </span>
+          </div>
+        </div>
+        {item.taskId != null && (
+          <div className="ui-field">
+            <span className="ui-label">轉成的任務</span>
+            {item.taskDeleted ? (
+              <span className="fb-readonly-note">任務已被刪除，可以重新轉成任務</span>
+            ) : (
+              <span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon="listCheck"
+                  onClick={() => {
+                    onClose();
+                    openTask(item.taskId!);
+                  }}
+                >
+                  {item.taskTitle}
+                </Button>
+              </span>
+            )}
+          </div>
+        )}
+        {item.scheduledDate && (
+          <p className="fb-readonly-note">
+            原排程 {formatShortYmd(item.scheduledDate, todayString())}
+            （排程已移到任務月曆；{item.taskId == null ? '轉成任務時會預填為到期日' : '已轉成任務'}）
+          </p>
+        )}
+        <button type="submit" hidden />
+      </form>
+    </Dialog>
+  );
+}
+
+/** 轉成任務：標題、描述（帶入回報內容與回報人）、專案、負責人、到期日 */
+function ConvertForm({ item, onClose }: { item: FeedbackItem; onClose: () => void }) {
+  const usersById = useUsersById();
+  const projects = useProjects();
+  const convert = useConvertFeedback();
+  const reporter =
+    item.reporterName ?? (item.reporterId != null ? usersById.get(item.reporterId)?.displayName : undefined);
+  const activeProjects = (projects.data ?? []).filter((p) => !p.isArchived);
+  const [title, setTitle] = useState(item.title);
+  const [description, setDescription] = useState(() => convertDescription(item, reporter));
+  const [projectId, setProjectId] = useState<number | null>(null);
+  const [assigneeId, setAssigneeId] = useState<number | null>(item.assigneeId);
+  const [dueDate, setDueDate] = useState(item.scheduledDate ?? '');
+  const assigneeOptions = useAssigneeOptions(item.assigneeId);
+  const project = projectId ?? activeProjects[0]?.id ?? null;
+  const titleError = title.trim() ? undefined : '請輸入標題';
+
+  const submit = () => {
+    if (titleError || convert.isPending) return;
+    convert.mutate(
+      {
+        id: item.id,
+        title: title.trim(),
+        description,
+        ...(project != null ? { projectId: project } : {}),
+        assigneeId,
+        dueDate: dueDate || null,
+      },
+      {
+        onSuccess: ({ task }) => {
+          onClose();
+          notifySuccess(`已轉成任務『${task.title}』`);
+        },
+      },
+    );
+  };
+
+  return (
+    <Dialog
+      open
+      size="md"
+      onClose={onClose}
+      title="轉成任務"
+      actions={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            取消
+          </Button>
+          <Button variant="primary" disabled={!!titleError} loading={convert.isPending} onClick={submit}>
+            建立任務
+          </Button>
+        </>
+      }
+    >
+      <form
+        className="fb-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        {convert.isError && <Alert tone="danger">{errorMessage(convert.error)}</Alert>}
+        <p className="fb-convert-source">
+          來源：{FEEDBACK_KIND_LABELS[item.kind]}「{item.title}」· 回報人 {reporter ?? '—'}
+          。建立後這則回報會標記為「已轉任務」並連到新任務。
+        </p>
+        <Field label="任務標題" error={titleError}>
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} data-autofocus />
+        </Field>
+        <Field label="描述">
+          <Textarea rows={5} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </Field>
+        <div className="fb-form-row">
+          <Field label="專案">
+            <Select<number>
+              options={activeProjects.map((p) => ({ value: p.id, label: p.name }))}
+              value={project}
+              onChange={setProjectId}
+            />
+          </Field>
+          <Field label="負責人">
+            <Select<number>
+              options={assigneeOptions}
+              value={assigneeId ?? UNASSIGNED}
+              onChange={(v) => setAssigneeId(v === UNASSIGNED ? null : v)}
+            />
           </Field>
         </div>
-        <div className="ui-field">
-          <span className="ui-label">狀態</span>
-          <span>
-            <Badge tone={STATUS_TONE[item.status]}>{FEEDBACK_STATUS_LABELS[item.status]}</Badge>
-          </span>
-        </div>
+        <Field label="到期日">
+          <DateInput value={dueDate} onChange={setDueDate} />
+        </Field>
         <button type="submit" hidden />
       </form>
     </Dialog>
@@ -187,7 +347,7 @@ function DeleteConfirm({
       open
       role="alertdialog"
       onClose={onClose}
-      title={`刪除這筆${noun}？`}
+      title={`刪除這則${noun}？`}
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -205,53 +365,9 @@ function DeleteConfirm({
       }
     >
       {del.isError && <Alert tone="danger">{errorMessage(del.error)}</Alert>}
-      <p className="fb-confirm-text">「{item.title}」將被刪除，此動作無法復原。</p>
-    </Dialog>
-  );
-}
-
-/** 排入日期…（拖曳的非指標替代路徑） */
-function ScheduleForm({
-  item,
-  onClose,
-  onSubmit,
-}: {
-  item: FeedbackItem;
-  onClose: () => void;
-  onSubmit: (date: string) => void;
-}) {
-  const [date, setDate] = useState(item.scheduledDate ?? todayString());
-  const submit = () => {
-    if (!date) return;
-    onSubmit(date);
-    onClose();
-  };
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title="排入日期"
-      actions={
-        <>
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            取消
-          </Button>
-          <Button variant="primary" size="sm" disabled={!date} onClick={submit}>
-            排入
-          </Button>
-        </>
-      }
-    >
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        <Field label={`「${item.title}」的排程日`}>
-          <DateInput value={date} onChange={setDate} clearable={false} data-autofocus />
-        </Field>
-      </form>
+      <p className="fb-confirm-text">
+        「{item.title}」將被刪除，此動作無法復原。{item.taskId != null && '轉出的任務不受影響。'}
+      </p>
     </Dialog>
   );
 }
@@ -259,7 +375,7 @@ function ScheduleForm({
 export type DialogState =
   | { type: 'edit'; id: number }
   | { type: 'delete'; id: number; from?: 'edit' }
-  | { type: 'schedule'; id: number }
+  | { type: 'convert'; id: number }
   | null;
 
 /** 依目前 dialog 狀態渲染對應的 Dialog（項目以 id 從最新資料取出，避免顯示過期內容） */
@@ -267,12 +383,14 @@ export function FeedbackDialogs({
   state,
   items,
   onChange,
-  onSchedule,
+  isMine,
+  mayConvert,
 }: {
   state: DialogState;
   items: FeedbackItem[];
   onChange: (s: DialogState) => void;
-  onSchedule: (item: FeedbackItem, date: string) => void;
+  isMine: (item: FeedbackItem) => boolean;
+  mayConvert: (item: FeedbackItem) => boolean;
 }) {
   if (!state) return null;
   const item = items.find((i) => i.id === state.id);
@@ -284,8 +402,10 @@ export function FeedbackDialogs({
         <EditForm
           key={item.id}
           item={item}
+          readOnly={!isMine(item)}
           onClose={close}
           onDelete={() => onChange({ type: 'delete', id: item.id, from: 'edit' })}
+          onConvert={mayConvert(item) ? () => onChange({ type: 'convert', id: item.id }) : null}
         />
       );
     case 'delete':
@@ -296,7 +416,7 @@ export function FeedbackDialogs({
           onDeleted={close}
         />
       );
-    case 'schedule':
-      return <ScheduleForm item={item} onClose={close} onSubmit={(d) => onSchedule(item, d)} />;
+    case 'convert':
+      return <ConvertForm key={item.id} item={item} onClose={close} />;
   }
 }

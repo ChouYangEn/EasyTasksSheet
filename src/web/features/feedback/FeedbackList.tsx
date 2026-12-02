@@ -1,5 +1,4 @@
-import { useDroppable } from '@dnd-kit/core';
-import { forwardRef, useEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useState } from 'react';
 import {
   FEEDBACK_KIND_LABELS,
   FEEDBACK_STATUS_LABELS,
@@ -22,7 +21,6 @@ import {
   Skeleton,
   Spinner,
 } from '../../ui/index.ts';
-import { LIST_DROP_ID, type DropData } from './actions.ts';
 import { useCreateFeedback } from './api.ts';
 import { FeedbackCard } from './FeedbackCard.tsx';
 import { groupItems, hasFilters, type FeedbackFilters } from './model.ts';
@@ -69,8 +67,8 @@ const NewItemRow = forwardRef<HTMLInputElement>(function NewItemRow(_props, ref)
           ref={ref}
           wrapperClassName="fb-new-input"
           icon="plus"
-          aria-label="新增問題或回饋"
-          placeholder="新增問題或回饋，按 Enter 建立"
+          aria-label="新增回報"
+          placeholder="發現問題或有建議？輸入後按 Enter 送出"
           value={title}
           readOnly={create.isPending}
           invalid={create.isError}
@@ -118,7 +116,7 @@ const NewItemRow = forwardRef<HTMLInputElement>(function NewItemRow(_props, ref)
   );
 });
 
-/** 類型分段切換：全部｜問題｜回饋 */
+/** 類型分段切換：全部｜問題回報｜建議 */
 export function KindSegmented<T extends string>({
   value,
   options,
@@ -238,7 +236,7 @@ function ListSkeleton() {
   );
 }
 
-/** 清單面板：新增列 + 篩選列 + 三個狀態群組；拖曳月曆 chip 時整體成為「取消排程」放置區 */
+/** 清單面板：新增列 + 篩選列 + 三個狀態群組（待處理、已轉任務、已解決） */
 export const FeedbackList = forwardRef<
   HTMLInputElement,
   {
@@ -250,26 +248,20 @@ export const FeedbackList = forwardRef<
     filters: FeedbackFilters;
     onFiltersChange: (f: FeedbackFilters) => void;
     onClearFilters: () => void;
-    acceptsDrop: boolean;
   }
 >(function FeedbackList(props, inputRef) {
-  const { items, total, isLoading, error, onRetry, filters, onFiltersChange, onClearFilters, acceptsDrop } =
-    props;
-  const data: DropData = { type: 'list' };
-  // 一律註冊為放置區（拖曳中途才啟用會量不到位置）；清單卡片放回清單時由 onDragEnd 忽略
-  const { setNodeRef, isOver } = useDroppable({ id: LIST_DROP_ID, data });
+  const { items, total, isLoading, error, onRetry, filters, onFiltersChange, onClearFilters } = props;
   const groups = groupItems(items);
-  const scrollRef = useRef<HTMLDivElement>(null);
 
   let content;
   if (isLoading) content = <ListSkeleton />;
   else if (error) content = <ErrorState error={error} onRetry={onRetry} />;
   else if (total === 0)
-    content = <EmptyState title="還沒有問題或回饋" description="在上方輸入框新增第一筆" />;
+    content = <EmptyState title="回報箱是空的" description="在上方輸入框送出第一則回報" />;
   else if (items.length === 0)
     content = (
       <EmptyState
-        title="沒有符合條件的項目"
+        title="沒有符合條件的回報"
         action={
           <Button variant="secondary" onClick={onClearFilters}>
             清除篩選
@@ -281,31 +273,18 @@ export const FeedbackList = forwardRef<
     content = (
       <div className="fb-groups">
         <Group status="open" items={groups.open} defaultOpen />
-        <Group status="scheduled" items={groups.scheduled} defaultOpen />
+        <Group status="converted" items={groups.converted} defaultOpen />
         <Group status="resolved" items={groups.resolved} defaultOpen={false} />
       </div>
     );
 
   return (
-    <section
-      ref={setNodeRef}
-      className="fb-panel fb-list-panel"
-      aria-label="問題與回饋清單"
-      data-drop-active={acceptsDrop || undefined}
-      data-drop-over={(acceptsDrop && isOver) || undefined}
-    >
+    <section className="fb-panel fb-list-panel" aria-label="回報清單">
       <div className="fb-list-head">
         <NewItemRow ref={inputRef} />
         <FilterRow filters={filters} onChange={onFiltersChange} onClear={onClearFilters} />
       </div>
-      <div ref={scrollRef} className="fb-list-scroll">
-        {content}
-      </div>
-      {acceptsDrop && (
-        <div className="fb-list-dropzone" aria-hidden="true">
-          放開以取消排程
-        </div>
-      )}
+      <div className="fb-list-scroll">{content}</div>
     </section>
   );
 });

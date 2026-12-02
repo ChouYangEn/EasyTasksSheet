@@ -33,6 +33,7 @@ export const CAPABILITIES = {
   'comments.moderate': 'manager',
   'tasks.lock': 'manager',
   'automations.manage_all': 'manager',
+  'feedback.manage': 'manager',
   // root（damageable-command）
   'data.backup_db': 'root',
   'data.import_replace': 'root',

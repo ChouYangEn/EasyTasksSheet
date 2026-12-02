@@ -45,10 +45,12 @@
 | 建立任務（QuickAdd、useCreateTask） | 軟刪除 | `POST /api/tasks/:id/restore`（內容原封不動） | data.ts useOptimisticCreate、hooks.ts |
 | 刪除任務（抽屜、useDeleteTask） | restore | 再軟刪除 | data.ts useDeleteTaskOptimistic、hooks.ts |
 | 個人待辦：新增 / 欄位與狀態變更 / 刪除 | 刪除 / PATCH 回前值 / 以相同內容重建並放回原位置 | 反向 | `features/personal/api.ts` → `features/undo/simpleUndo.ts` |
-| 問題回饋：新增 | 刪除 | 以相同內容重新建立 | `features/feedback/api.ts` → simpleUndo.ts |
+| 回報箱：新增 | 刪除 | 以相同內容重新建立 | `features/feedback/api.ts` → simpleUndo.ts |
+| 回報箱：轉成任務 | `POST /feedback/:id/unconvert {deleteTask:true}`（解除關聯、軟刪除轉出的任務） | 以相同內容再轉一次（新的任務 id） | `features/feedback/api.ts` → simpleUndo.ts `recordFeedbackConvert` |
+| 任務月曆：拖曳 / 鍵盤改日期、未排程拖入 | 同任務欄位更新 | 同上 | `features/task-calendar/CalendarPage.tsx`（useUpdateTask） |
 
-- 個人待辦與問題回饋後端為**硬刪除**，重建後會是新的 id（以閉包追蹤最新 id），建立時間也會是新的。這兩者不做衝突檢查（個人待辦只有本人能改）。
-- **尚未接入（後續軌道）**：問題回饋的修改 / 刪除（硬刪除，重建會遺失回報者與建立時間）、個人待辦的「清除已完成」與標記、待辦清單（checklist）、相關任務、阻擋 / 依賴關係、自訂欄位定義、狀態 / 專案管理、工程追蹤。
+- 個人待辦與回報箱後端為**硬刪除**，重建後會是新的 id（以閉包追蹤最新 id），建立時間也會是新的。這兩者不做衝突檢查（個人待辦只有本人能改）。
+- **尚未接入（後續軌道）**：回報箱的修改 / 刪除（硬刪除，重建會遺失回報者與建立時間）、個人待辦的「清除已完成」與標記、待辦清單（checklist）、相關任務、阻擋 / 依賴關係、自訂欄位定義、狀態 / 專案管理、工程追蹤。
 
 ## 3. 如何讓新功能支援復原
 

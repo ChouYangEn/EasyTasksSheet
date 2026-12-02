@@ -23,6 +23,7 @@ describe('resolveShortcut', () => {
       pendingG: false,
     });
     expect(resolveShortcut('g', true).action).toEqual({ type: 'goto', path: '/tasks/gantt' });
+    expect(resolveShortcut('c', true).action).toEqual({ type: 'goto', path: '/tasks/calendar' });
     expect(resolveShortcut('o', true).action).toEqual({ type: 'goto', path: '/' });
     expect(resolveShortcut('z', true)).toEqual({ action: null, pendingG: false });
   });
