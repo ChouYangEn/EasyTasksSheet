@@ -163,6 +163,7 @@ async function designShots(browser: Browser, playwright: PlaywrightApi, baseURL:
     data: { title: '回覆廠商關於相機交期的 email', dueDate: day(0) },
   });
   expect(todo.ok()).toBeTruthy();
+  const todoId = ((await todo.json()) as { id: number }).id;
   await phone.reload();
   await expect(phone.getByRole('button', { name: '開啟任務：溫濕度感測器校正' })).toBeVisible();
   await snap(phone, 'mywork-390');
@@ -227,7 +228,6 @@ async function designShots(browser: Browser, playwright: PlaywrightApi, baseURL:
   await expect(desk.getByRole('complementary', { name: '未排程任務' })).toBeVisible();
   await snap(desk, 'calendar-1280');
   // 個人待辦是成員自己的，用成員的登入刪掉
-  const todoId = ((await todo.json()) as { id: number }).id;
   await desk.request.delete(`/api/personal/${todoId}`);
   await deskCtx.close();
 
