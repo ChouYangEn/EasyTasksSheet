@@ -282,3 +282,21 @@ fable 三方審查與修正：
 驗收數字（實測，已併入 main 的自動化到期觸發與日期選擇器小優化後重跑）：`npm run check` 全過（lint、typecheck、vitest 557、pytest 917（新增 `test_eng_worktree_fix.py` 22 個）、build）；`E2E_PORT=4014 npx playwright test` 115/115（retries 0、無 skip；併入日期選擇器小優化後重跑 eng 相關 5 個 spec + gantt-overview + date-picker 共 20/20）。
 
 使用者那筆亂碼紀錄怎麼修：`?` 處原字已遺失，無法從資料庫還原。三種方式擇一：(a) 在那台電腦用 UTF-8 重新複製 `git worktree list`（見貼上對話框說明）貼上，該筆會標「修正亂碼路徑」，登記即改正；(b) 在那台電腦執行回報腳本 `node scripts/report-worktrees.mjs --server <網址>`，回報後自動改正；(c) 「⋯ → 編輯」直接把路徑改成正確的中文路徑。
+
+## 任務月曆檢視＋「問題回饋」改為回報箱（2026-12-02，分支 `claude/calendar-reportbox`）
+
+使用者決定：(A) 任務月曆做「完整版」；(B) 問題回饋頁改成「回報箱」。先做 A 再做 B（B 拿掉回饋頁月曆前，任務月曆已可用）。規格：[docs/design/task-calendar.md](docs/design/task-calendar.md)、[docs/design/report-box.md](docs/design/report-box.md)。
+
+做了什麼：
+1. **任務月曆** `/tasks/calendar`：任務區第四個檢視（清單 / 看板 / 甘特圖 / 月曆，`G` `C` 快捷）。月 / 週切換、今天、上一 / 下一期間（`PageUp` / `PageDown` / `T`），週一起始。開始日 + 到期日畫成跨日色條（跨週切段、同格堆疊、超出「+N 更多」展開整週）；只有到期日 / 開始日的放在當天。顏色依專案（預設）或依狀態，逾期 / 今天到期沿用 `DueDate` 語意色並有圖例。
+2. **拖曳改日期**：拖整條平移（保持長度）、拖右端改到期日、拖左端改開始日；只有到期日的卡片拖曳改到期日。右側「未排程」側欄（可收合）拖進某天設定到期日。樂觀更新、失敗還原 + 重試、`Ctrl+Z` 復原（沿用 useUpdateTask）、即時同步。鍵盤替代：`D` 開啟改日期、`Alt + 方向鍵` 移動一天 / 一週、`Enter` 開詳情。共用 FilterBar、「只看」與搜尋（存網址），`cal` / `date` / `color` 也存網址。只排版可見範圍；768 寬側欄移到下方。純前端、沒有 migration。
+3. **回報箱**（原問題回饋，路由沿用 `/feedback`）：頁首說明用途；類型改稱「問題回報 / 建議」（避免與工程追蹤的「問題」撞名）；狀態「待處理 / 已轉任務 / 已解決」；拿掉月曆與排程拖曳（`features/calendar/MonthCalendar.tsx` 刪除）。
+4. **轉成任務**：管理者（新 capability `feedback.manage`，另需 `tasks.edit`）一鍵開小對話框（預填標題、描述 + 回報人、專案、負責人、到期日）→ `POST /api/feedback/:id/convert` 同一個 transaction 建立任務（與 `POST /api/tasks` 共用 `insert_task`：稽核 note 寫來源、自動化與通知照常）並把回報標記已轉任務、連到任務；卡片顯示「任務：X」可點開；任務詳情顯示「來自回報箱：…」連回回報。`Ctrl+Z` 復原 = 取消轉換並軟刪除轉出的任務。
+5. **權限**：一般成員可新增回報、編輯 / 刪除 / 解決自己的；他人的回報唯讀（後端 403）。
+6. **既有資料**：migration `0026_report_box`（取號時 main 已到 0025）只新增 `task_id`、`converted_at`、`converted_by`，舊 `scheduled` 狀態改為 `open`，**排程日與更新時間原封保留**；卡片顯示「原排程 12/24」，轉任務時預填為到期日。匯出入 / sync-push 帶 `taskUid` 等欄位，舊狀態自動正規化（[docs/sync.md](docs/sync.md)「回報箱」）。
+
+測試：vitest 新增 `task-calendar/model.test.ts`（可見範圍、跨週切段、堆疊、+N、拖曳換算等 24 個），改寫 `feedback/model.test.ts`；pytest 改寫 `test_feedback.py`（轉成任務、權限、關聯、取消轉換、migration 保留排程資料、匯入正規化），`test_permissions.py` 加 `feedback.manage`；E2E 新增 `task-calendar.spec.ts`（色條 → 拖右端改到期日 → 另一個瀏覽器即時看到、平移 + 復原、未排程拖入、鍵盤、篩選、週檢視、768），`report-box.spec.ts` 取代 `feedback-calendar.spec.ts`（成員新增 / 篩選 / 編輯 / 解決 / 他人唯讀 / 刪除；管理者轉成任務 → 任務出現、回報已轉任務可點過去、任務詳情連回、復原 / 重做；舊排程預填到期日）；`core-shell`、`presence`、`delay-link` 依新名稱 / 分頁更新。
+
+驗收數字（實測，已合併最新 main 後）：`npm run check` 全過（lint、typecheck、vitest 591 / 50 檔、pytest 943、build）；`E2E_PORT=4015 npx playwright test` 122/122（retries 0、無 skip；新增 `task-calendar.spec.ts` 2 個、`report-box.spec.ts` 3 個取代原 `feedback-calendar.spec.ts` 2 個；設 `CAL_SHOTS` / `SHOTS_DIR` 可輸出月曆 1440 / 拖曳中 / 週 / 768 與回報箱 1280 / 轉成任務 / 任務詳情 / 768 截圖）。
+
+已知限制：月曆拖曳不會自動換月、不標示依賴、不能在月曆上新增任務或拖回側欄清空日期；回報沒有討論區、回報本身不寫稽核；轉換的復原不另外詢問衝突。
