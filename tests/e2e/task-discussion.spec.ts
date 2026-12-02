@@ -198,7 +198,8 @@ test('大量訊息：討論區高度固定、不撐開抽屜，可載入更早�
   await expect(disc.getByText('展開全文')).toBeVisible();
   const scroll = disc.locator('.disc-scroll');
 
-  // 高度固定：clamp(240px, 42vh, 460px)；800 高 → 336px。抽屜本身不捲動、不超出視窗
+  // 高度跟著留言多寡，上限 clamp(240px, 42vh, 460px)；這裡有 60 則留言，長到上限：800 高 → 336px。
+  // （只有一兩則留言時比較矮，見 mobile-shell.spec.ts。）抽屜本身不捲動、不超出視窗
   const discBox = (await disc.boundingBox())!;
   expect(Math.round(discBox.height)).toBe(336);
   const drawerBox = (await drawer.boundingBox())!;

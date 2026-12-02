@@ -60,6 +60,7 @@ TasksSheets 是給實驗室內部用的多人任務 / 專案管理網站。本�
 | 全站復原 / 重做                       | `Ctrl+Z` / `Ctrl+Shift+Z`（頂欄按鈕）：任務編輯 / 拖曳 / 新增 / 刪除（含月曆改日期）、個人待辦、回報新增與轉成任務；純記憶體（[design/undo.md](design/undo.md)） |
 | 頂欄快速新增（`N`）                   | 預設指派給自己；看得懂寫在開頭或結尾的日期（明天、下週五、+3、12/5…，重用日期選擇器的解析）、`@人`、`#專案`，解析結果以標籤顯示在輸入框下方、可點 × 拿掉（解析出來的字留回標題；預設的「指派給 我」變未指派）；`@` / `#` 不唯一時給候選、不猜；專案預設＝頁面篩選 → 上次使用的專案 → 系統預設；輸入法組字中的 Enter 不送出。清單插入列與看板欄尾維持照群組 / 欄帶入；命令面板（Ctrl+K）的「新增任務」用同一套解析（`lib/quickParse.ts`、`features/tasks/QuickAdd.tsx`，[design/ui-b-p1.md](design/ui-b-p1.md)；介面大更新方向 B 第 1 期） |
 | 載入速度 / 空畫面（2026-12-02 介面大更新第 7 期） | 首頁那一包只留登入、我的工作、通知、任務清單與外框，其餘 16 頁進入時才載入（`lib/lazyPage.tsx`；常用頁面閒置時背景預抓、管理頁不預抓）；程式檔抓不到時（網站剛更新、舊分頁）顯示「重新整理」而不是空白；清單 / 看板 / 月曆 / 甘特圖 / 團隊近況 / 回報箱 / 自動化 / 工程追蹤的空畫面有一句說明與主要按鈕（依權限）。改前改後的 bundle 數字、樣式順序的規則見 [design/ui-b-p7.md](design/ui-b-p7.md) |
+| 手機外殼（寬度 < 768px；2026-12-02 介面大更新第 4 期） | 底部分頁列「我的 / 任務 / ＋ / 通知 / 更多」取代側欄與漢堡選單；「更多」從右側滑出其餘頁面（同一份導覽清單、依權限）、搜尋與個人設定；頂欄只留標題、鈴鐺、頭像；「＋」從底部滑出新增面板（重用快速新增的解析，預設指派給自己）；任務詳情全螢幕、左上「返回」、狀態是一排大按鈕；任務清單改卡片列（完成圈一次點擊完成、可復原）；任務區頁籤列右側的控制項收進「⋯」、篩選列收成一列；月曆上方「還有 N 件沒排日期」提醒與「排入日期」；鍵盤彈出時分頁列收起、底部的輸入框墊到鍵盤上方；點擊區 44px。768px 以上版面不變。另：討論區高度改成跟著留言多寡（上限仍是視窗的 42%，桌面也適用）。規格見 [design/ui-b-p4.md](design/ui-b-p4.md) |
 
 ## 2. 技術架構與目錄地圖
 
@@ -250,6 +251,7 @@ npx prettier --check .
 - 側欄「管理」區預設收起：斷言管理連結前先呼叫 `tests/helpers/e2e.ts` 的 `openAdminNav(page)`（等權限即時生效用 `adminNavLink()`）。
 - 只跑一支 spec 時，Playwright 的條件是比對**完整路徑**的正規表示式：worktree 資料夾名稱剛好含同樣的字（例如在 `TasksSheets-wt/ui-perf` 裡下 `npx playwright test ui-perf`）會整套全跑，要寫成 `npx playwright test "ui-perf\.spec"`。
 - 空畫面的 E2E 用 `page.route` 把清單 API 的回應換成空的（測試資料庫裡一定有任務），見 `tests/e2e/ui-perf.spec.ts`。
+- E2E 手機寬度（390 × 844）：`tests/e2e/mobile-shell.spec.ts`；共用動作（登入、分頁列、更多選單、新增面板、量點擊區、等動畫停下來再量位置）在 `tests/helpers/mobile.ts`。
 - E2E 專用 DB 路徑必須含 `e2e`（`e2e_setup.py` 會拒絕其他路徑，避免誤刪正式資料）。
 
 ## 11. 已知問題與限制
@@ -331,6 +333,7 @@ npx prettier --check .
 7. **測試**：後端 `server/tests/test_<name>.py`（pytest，共用設定在 `server/tests/conftest.py`、`helpers.py`）；前端純邏輯 vitest；關鍵流程加 `tests/e2e/<name>.spec.ts`，帳號用 `tests/helpers/e2eUsers.ts`。新增的環境變數要同時寫進 `config.py`、`.env.example`、README 的環境變數表。
 8. 新增功能前先對照 [product-principles.md](product-principles.md)（尤其總覽相關：不排名、不比較）。
 9. **任務詳情抽屜加新區塊**：查詢鍵放在 `['tasks','detail',id,…]` 之下（或在 `src/web/lib/sync.ts` 的 `isTaskDetailOf` 登記），hook 接 `useDrawerActive()`（否則刪除任務後會重抓到 404）；少用的區塊包進 `TaskDrawer.tsx` 的 `MoreSection` 並把筆數傳給 `count`（有內容才自動展開）。規則見 [design/ui-b-p3.md](design/ui-b-p3.md) §2.3、§3；E2E 要操作收合的區塊用 `tests/helpers/drawer.ts`。
+10. **手機外殼（< 768px）**：判斷手機寬度一律用 `lib/storage.ts` 的 `useIsMobile()` 或 CSS 的 `@media (max-width: 767px)`（同一個門檻；外框在手機寬度有 `data-mobile="true"`）。新頁面放進 `shell/nav.ts` 就會出現在「更多」選單；任務檢視的控制項照舊放進 `<ViewTabsActions>`，手機會自動收進「⋯」；要叫出新增任務的入口一律呼叫 `lib/quickAddFocus.ts` 的 `focusGlobalQuickAdd()`（手機會改開底部新增面板）；貼在畫面底部的固定元素要讓出 `--bottom-nav-height` 與 `--safe-bottom`，鍵盤開著時改用 `--kb-inset`（`styles/mobile.css`）；手機上的主要操作點擊區至少 44px。E2E 在手機寬度登入用 `tests/helpers/mobile.ts` 的 `loginMobile()`（`loginViaUi` 以側欄判斷登入完成，手機沒有側欄）。規則見 [design/ui-b-p4.md](design/ui-b-p4.md) §12。
 
 ## 14. 開發流程紀錄
 
@@ -358,6 +361,7 @@ npx prettier --check .
 | [design/ui-b-p5.md](design/ui-b-p5.md) | 介面大更新第 5 期：側欄分組、預設首頁、團隊近況兩頁籤、「可以接新任務」、延遲鏈入口、**新舊網址對照表** |
 | [design/ui-b-p6.md](design/ui-b-p6.md) | 介面大更新第 6 期：命令面板（Ctrl+K）的比對與排序規則、鍵盤與無障礙、快捷鍵說明表（?）、頂欄搜尋鈕 |
 | [design/ui-b-p7.md](design/ui-b-p7.md) | 介面大更新第 7 期：進入時才載入的頁面（改前改後 bundle 數字、背景預抓、載入失敗畫面、樣式順序規則、子路徑實測）、各空畫面的說明與主要按鈕對照表、刪除規則提示的修正 |
+| [design/ui-b-p4.md](design/ui-b-p4.md) | 介面大更新第 4 期：手機外殼（底部分頁列與更多選單、頂欄、新增面板、全螢幕詳情與大狀態鈕、清單卡片列、頁籤列「⋯」與篩選列、月曆未排程提醒、鍵盤與 iPhone 底部留白、44px 點擊區）、討論區高度、和提案的差異、截圖 |
 | [design/task-calendar.md](design/task-calendar.md) | 任務月曆檢視：版面、色條排版、拖曳改日期、鍵盤替代、響應式 |
 | [design/ui-b-p2.md](design/ui-b-p2.md) | 介面大更新 B・P2「我的工作」：時間分組規則、摘要句、完成圈與復原、個人待辦混排、等我回覆的推算方式、和提案的差異、截圖 |
 | [design/report-box.md](design/report-box.md) | 回報箱（原問題回饋）：名稱、狀態、轉成任務、權限、既有排程資料、匯出入與同步 |
