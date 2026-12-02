@@ -442,3 +442,47 @@ test('通知頁：側欄有未讀數，內容與鈴鐺同一份，點一則開�
   await mgr.context().close();
   await mem.context().close();
 });
+
+test('命令面板（Ctrl+K）找得到新的導覽項目：我的工作、通知、團隊近況、延遲鏈', async ({ browser }) => {
+  const page = await openAs(browser, E2E_USERS.member, '/feedback');
+  const palette = page.getByRole('dialog', { name: '搜尋或跳到' });
+  const selected = palette.locator('[role="option"][aria-selected="true"]');
+  const open = async () => {
+    await page.locator('#main').click({ position: { x: 5, y: 300 } });
+    await page.keyboard.press('Control+k');
+    await expect(palette).toBeVisible();
+  };
+
+  // 空輸入：「前往」清單跟著側欄更新，舊名稱不再出現
+  await open();
+  for (const name of [
+    /^前往 我的工作/,
+    /^前往 通知/,
+    /^前往 團隊近況/,
+    /^前往 任務 › 月曆/,
+    /^前往 甘特圖 › 延遲鏈/,
+  ])
+    await expect(palette.getByRole('option', { name })).toHaveCount(1);
+  for (const old of [/^前往 總覽/, /^前往 個人清單/, /^前往 團隊排程/, /^前往 任務 › 延遲鏈/])
+    await expect(palette.getByRole('option', { name: old })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  const jump = async (text: string, name: RegExp, url: RegExp) => {
+    await open();
+    await page.keyboard.type(text);
+    await expect(selected).toHaveAccessibleName(name);
+    await page.keyboard.press('Enter');
+    await expect(palette).toBeHidden();
+    await expect(page).toHaveURL(url);
+  };
+  await jump('團隊近況', /^前往 團隊近況/, /\/team$/);
+  await jump('通知', /^前往 通知/, /\/inbox$/);
+  await jump('我的工作', /^前往 我的工作/, /\/me$/);
+  await jump('延遲鏈', /^前往 甘特圖 › 延遲鏈/, /\/tasks\/delay-link$/);
+  // G O 到團隊近況（原本到總覽）
+  await page.locator('#main').click({ position: { x: 5, y: 300 } });
+  await page.keyboard.press('g');
+  await page.keyboard.press('o');
+  await expect(page).toHaveURL(/\/team$/);
+  await page.context().close();
+});
