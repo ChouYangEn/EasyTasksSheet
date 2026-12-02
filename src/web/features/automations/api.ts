@@ -4,6 +4,8 @@ import type {
   AutomationRuleInput,
   AutomationRuleUpdate,
   AutomationRun,
+  AutomationScanResult,
+  AutomationSchedule,
   AutomationScope,
   TaskAutomations,
 } from '../../../shared/automations.ts';
@@ -21,6 +23,7 @@ export const automationKeys = {
   task: (taskId: number) => ['automations', 'task', taskId] as const,
   runs: (ruleId: number) => ['automations', 'runs', ruleId] as const,
   recentRuns: ['automations', 'runs', 'recent'] as const,
+  schedule: ['automations', 'schedule'] as const,
 };
 
 export function useAutomationRules(scope: AutomationScope | 'all' = 'all') {
@@ -55,6 +58,28 @@ export function useRecentRuns(enabled = true) {
     queryFn: ({ signal }) => api.get<AutomationRun[]>('/automations/runs?limit=50', { signal }),
     enabled,
     refetchInterval: listPollInterval,
+  });
+}
+
+/** 日期觸發的每日排程（每天幾點檢查、最後一次檢查的結果） */
+export function useAutomationSchedule(enabled = true) {
+  return useQuery({
+    queryKey: automationKeys.schedule,
+    queryFn: ({ signal }) => api.get<AutomationSchedule>('/automations/schedule', { signal }),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+/** 「立即檢查」日期觸發的規則（需 automations.manage_all） */
+export function useScanNow() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<AutomationScanResult>('/automations/scan', {}),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: automationKeys.all });
+      void qc.invalidateQueries({ queryKey: queryKeys.tasks.all });
+    },
   });
 }
 

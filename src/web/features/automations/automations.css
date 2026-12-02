@@ -280,6 +280,24 @@
   .auto-picker-field {
     grid-column: 1 / -1;
   }
+  /* 日期觸發的說明（每天幾點檢查、不重複）：必讀的次要文字用 secondary（ui-polish.md §8） */
+  .auto-schedule-hint {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    color: var(--color-text-secondary);
+  }
+  /* 自動化頁：日期觸發的排程說明列（每天幾點、上次檢查、立即檢查） */
+  .auto-schedule-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    color: var(--color-text-secondary);
+  }
   .auto-conditions {
     display: flex;
     flex-wrap: wrap;

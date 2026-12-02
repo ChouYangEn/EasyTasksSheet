@@ -19,6 +19,7 @@ export function RuleRow({
   viewerTaskId,
   canEdit,
   showOwner = false,
+  showCreator = false,
 }: {
   rule: AutomationRule;
   lk: Lookups;
@@ -26,6 +27,8 @@ export function RuleRow({
   canEdit: boolean;
   /** 顯示「屬於『某任務』」並可點開該任務（自動化頁、其他任務的規則） */
   showOwner?: boolean;
+  /** 顯示建立者（自動化頁的全域規則：成員只能改自己建立的） */
+  showCreator?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [showRuns, setShowRuns] = useState(false);
@@ -63,6 +66,11 @@ export function RuleRow({
         </div>
         <p className="auto-rule-sentence">{ruleSentence(rule, lk, viewerTaskId)}</p>
         <div className="auto-rule-meta">
+          {showCreator && (
+            <span data-testid="auto-rule-creator">
+              建立者 {rule.createdBy != null ? lk.userName(rule.createdBy) : '（已刪除的成員）'}
+            </span>
+          )}
           {showOwner && rule.taskId != null && (
             <span>
               屬於{' '}
