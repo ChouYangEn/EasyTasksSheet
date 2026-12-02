@@ -248,7 +248,7 @@ fable 三方審查與修正：
 
 測試：pytest 新增 `test_inbox.py`（收件人、偏好分流、合併、已讀、分頁、只能讀寫自己的、流水只給收件人、刪除 / 還原、保留期限、到期提醒、自動化動作、防洪）；vitest 新增 `inbox/model.test.ts`、補 `integrations/model.test.ts`；E2E 新增 `inbox.spec.ts`（A 指派給 B → B 鈴鐺即時 1 → 點開跳到任務、歸零；@提及同理；全部標為已讀；設定頁與 375px 版面）。
 
-驗收數字（實測）：`npm run check` 全過（lint、typecheck、vitest 545 / 47 檔、pytest 911、build）；`E2E_PORT=4011 npx playwright test` 114/114（retries 0、無 skip；新增 `inbox.spec.ts` 2 個，設 `SHOTS_DIR` 可輸出鈴鐺面板與設定頁的 1280 / 375 截圖）。開發中曾有一次全套跑時 `undo.spec.ts` 的 Tooltip 斷言失敗，單獨重跑與之後的全套重跑都通過，未再重現。
+驗收數字（實測）：`npm run check` 全過（lint、typecheck、vitest 545 / 47 檔、pytest 911、build；再合入日期選擇器小優化後 vitest 556、pytest 911）；`E2E_PORT=4011 npx playwright test` 114/114（retries 0、無 skip；合入日期選擇器後相關 8 個 spec 22/22 再跑通過；新增 `inbox.spec.ts` 2 個，設 `SHOTS_DIR` 可輸出鈴鐺面板與設定頁的 1280 / 375 截圖）。開發中曾有一次全套跑時 `undo.spec.ts` 的 Tooltip 斷言失敗，單獨重跑與之後的全套重跑都通過，未再重現。
 
 已知限制 / 待決策：桌面通知的「是否允許通知」詢問框能否在 152 的憑證錯誤頁跳出無法用自動化測試驗證（授權後能跳通知已實測）；桌面通知只在分頁開著時有效（不做 Web Push）；Teams 頻道信箱方案仍需一組 SMTP 帳號（臺大計中帳號即可），要不要做「寄到固定信箱」的頻道種類待使用者決定。
 
